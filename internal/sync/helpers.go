@@ -2,11 +2,10 @@ package sync
 
 import (
 	"encoding/json"
-	"fmt"
 	"strings"
-	"time"
 
 	"github.com/emersion/go-imap/v2"
+	"github.com/google/uuid"
 	"github.com/hkdb/aerion/internal/folder"
 	imapPkg "github.com/hkdb/aerion/internal/imap"
 	"github.com/hkdb/aerion/internal/message"
@@ -155,7 +154,10 @@ func extractFolderName(path, delimiter string) string {
 	return parts[len(parts)-1]
 }
 
-// generateID generates a unique ID for attachments
+// generateID generates a unique ID for attachments. Random, not clock-based:
+// bodies are parsed in parallel workers and Windows' wall clock ticks
+// coarsely, so nanosecond timestamps collided and the second row of a
+// message silently failed its UNIQUE insert (#482).
 func generateID() string {
-	return fmt.Sprintf("%d", time.Now().UnixNano())
+	return uuid.New().String()
 }

@@ -96,12 +96,12 @@ func (e *Engine) FetchMessageBody(ctx context.Context, accountID, messageID stri
 		return nil, fmt.Errorf("failed to update message body: %w", err)
 	}
 
-	// Store attachments if present
+	// Store attachments if present. Same reconciling batch path as the
+	// background fetch, so an on-demand fetch of a message that already has
+	// rows (overlapping a background pass) can't double them (#482).
 	if result.HasAttachments && e.attachmentStore != nil {
-		for _, att := range result.Attachments {
-			if err := e.attachmentStore.Create(att); err != nil {
-				e.log.Debug().Err(err).Str("filename", att.Filename).Msg("Failed to save attachment metadata")
-			}
+		if err := e.attachmentStore.CreateBatch(result.Attachments); err != nil {
+			e.log.Warn().Err(err).Str("messageID", messageID).Msg("Failed to save attachment metadata")
 		}
 	}
 

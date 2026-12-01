@@ -4,6 +4,7 @@
 ---
 
 - Fixed attachment filenames being able to escape the chosen folder on "Save all" - @PineappleEmperor - 1
+- Fixed attachments going missing or duplicating after a sync - [#482](https://github.com/hkdb/aerion/issues/482) - @absonsnet
 
 
 **v0.3.6 - 11-03-2026**
