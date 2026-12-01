@@ -3,6 +3,8 @@ package email
 import (
 	"bytes"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -86,5 +88,46 @@ func TestExtractAttachmentContent_FallbackNameLockstep(t *testing.T) {
 	}
 	if !bytes.Equal(got, ics) {
 		t.Errorf("content mismatch: got %q, want %q", got, ics)
+	}
+}
+
+func TestSafeFilename(t *testing.T) {
+	cases := map[string]string{
+		"report.pdf":           "report.pdf",
+		"../.bashrc":           "bashrc",
+		`..\..\x.exe`:          "x.exe",
+		"/etc/passwd":          "passwd",
+		"..":                   "attachment",
+		"":                     "attachment",
+		".hidden":              "hidden",
+		"...":                  "attachment",
+		"sub/dir/file.txt":     "file.txt",
+		`C:\Users\x\y.doc`:     "y.doc",
+		"=?UTF-8?B?5Lit5paH?=": "=?UTF-8?B?5Lit5paH?=",
+	}
+	for in, want := range cases {
+		if got := SafeFilename(in); got != want {
+			t.Errorf("SafeFilename(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestUniquePath(t *testing.T) {
+	dir := t.TempDir()
+
+	if got := UniquePath(dir, "a.txt"); got != filepath.Join(dir, "a.txt") {
+		t.Fatalf("free name: got %q", got)
+	}
+
+	for _, name := range []string{"a.txt", "a_1.txt", "bashrc"} {
+		if err := os.WriteFile(filepath.Join(dir, name), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := UniquePath(dir, "a.txt"); got != filepath.Join(dir, "a_2.txt") {
+		t.Errorf("collision with ext: got %q", got)
+	}
+	if got := UniquePath(dir, "bashrc"); got != filepath.Join(dir, "bashrc_1") {
+		t.Errorf("collision without ext: got %q", got)
 	}
 }

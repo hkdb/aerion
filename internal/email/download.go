@@ -265,21 +265,7 @@ func (d *AttachmentDownloader) SaveAttachment(att *message.Attachment, content [
 			return "", fmt.Errorf("failed to create attachment directory: %w", err)
 		}
 
-		// Generate unique filename to avoid conflicts
-		safeName := filepath.Base(att.Filename)
-		savePath = filepath.Join(subDir, safeName)
-
-		// If file exists, append a number
-		if _, err := os.Stat(savePath); err == nil {
-			ext := filepath.Ext(safeName)
-			base := safeName[:len(safeName)-len(ext)]
-			for i := 1; ; i++ {
-				savePath = filepath.Join(subDir, fmt.Sprintf("%s_%d%s", base, i, ext))
-				if _, err := os.Stat(savePath); os.IsNotExist(err) {
-					break
-				}
-			}
-		}
+		savePath = UniquePath(subDir, SafeFilename(att.Filename))
 	}
 
 	// Write content to file
@@ -288,4 +274,41 @@ func (d *AttachmentDownloader) SaveAttachment(att *message.Attachment, content [
 	}
 
 	return savePath, nil
+}
+
+// SafeFilename reduces a sender-controlled attachment name to a single path
+// element that cannot leave the folder it is joined to: directory parts are
+// dropped (both separator styles, so Windows-style traversal is reduced on
+// every platform), leading dots are removed so mail can never produce a
+// hidden file such as a shell startup file, and anything left that is empty
+// or non-local becomes "attachment". Used for every on-disk name derived
+// from a message; the name used to locate the MIME part is not changed.
+func SafeFilename(name string) string {
+	name = filepath.Base(strings.ReplaceAll(name, "\\", "/"))
+	name = strings.TrimLeft(name, ".")
+	if name == "" || name == "/" || !filepath.IsLocal(name) {
+		return "attachment"
+	}
+	return name
+}
+
+// UniquePath joins dir and name, appending _1, _2, … before the extension
+// while a file with that name already exists, so a save never overwrites.
+func UniquePath(dir, name string) string {
+	savePath := filepath.Join(dir, name)
+	if _, err := os.Stat(savePath); err != nil {
+		return savePath
+	}
+	ext := filepath.Ext(name)
+	if ext == name {
+		// A dotless name like "bashrc" has no extension to keep
+		ext = ""
+	}
+	base := name[:len(name)-len(ext)]
+	for i := 1; ; i++ {
+		savePath = filepath.Join(dir, fmt.Sprintf("%s_%d%s", base, i, ext))
+		if _, err := os.Stat(savePath); os.IsNotExist(err) {
+			return savePath
+		}
+	}
 }

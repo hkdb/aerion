@@ -1,9 +1,9 @@
 # CHANGELOG
 
-**v0.3.7 - 12-03-2026**
+**v0.3.7 - 12-11-2026**
 ---
 
--
+- Fixed attachment filenames being able to escape the chosen folder on "Save all" - @PineappleEmperor - 1
 
 
 **v0.3.6 - 11-03-2026**
