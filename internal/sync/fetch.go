@@ -397,6 +397,37 @@ func (e *Engine) markUnresolvedAsFailed(requestedIDs []string, updates []message
 	e.log.Info().Int("count", len(failedIDs)).Msg("Marked message bodies as parse-failed; excluded from future sync")
 }
 
+// selectBodyBatch picks the next body-fetch batch from candidates in order,
+// skipping IDs already attempted this run and honouring the count and byte
+// limits (at least bodyBatchMinMessages are taken even when the first one
+// alone exceeds maxBytes, so oversized mail still gets fetched). Messages
+// with unknown size count as 10 KB. Returns the IDs and their summed size.
+func selectBodyBatch(candidates []message.MessageWithSize, attempted map[string]struct{}, maxMessages int, maxBytes int64) ([]string, int64) {
+	var ids []string
+	var total int64
+
+	for _, msg := range candidates {
+		if _, done := attempted[msg.ID]; done {
+			continue
+		}
+		msgSize := int64(msg.Size)
+		if msgSize <= 0 {
+			msgSize = 10 * 1024
+		}
+
+		wouldExceedBytes := total+msgSize > maxBytes && len(ids) >= bodyBatchMinMessages
+		wouldExceedCount := len(ids) >= maxMessages
+		if wouldExceedBytes || wouldExceedCount {
+			break
+		}
+
+		ids = append(ids, msg.ID)
+		total += msgSize
+	}
+
+	return ids, total
+}
+
 // FetchBodiesInBackground fetches bodies for messages that don't have them yet.
 // This is called after headers sync to fetch bodies in the background.
 // syncPeriodDays limits body fetching to messages within the sync period (0 = all messages).
@@ -510,10 +541,13 @@ func (e *Engine) FetchBodiesInBackground(ctx context.Context, accountID, folderI
 	fetched := 0
 	failed := 0
 
-	// Note: parse-failure tracking is persisted in messages.body_failed (v39).
-	// Once a fetch returns nothing usable for a message, MarkBodyFailed flags
-	// it and GetMessagesWithoutBodyAndSize excludes it from future queries —
-	// so no in-memory dedup is needed and the cap survives across sessions.
+	// Charged parse failures are persisted in messages.body_failed (v39) and
+	// excluded by GetMessagesWithoutBodyAndSize. Deferred ones are not: a
+	// message that parsed empty but looked truncated keeps body_failed=0, so
+	// the candidate query returns it again immediately. Without this per-run
+	// set the loop re-fetched such a message as fast as the server answered
+	// (#524, Exchange calendar mail). "Retry next sync" means the next run.
+	attempted := make(map[string]struct{})
 
 	// Processing result from goroutine - contains parsed data ready for DB.
 	// requestedIDs is every message the batch asked the server for, so we can
@@ -647,30 +681,14 @@ func (e *Engine) FetchBodiesInBackground(ctx context.Context, accountID, folderI
 			}
 		}
 
-		// Build batch using hybrid byte + count limits
-		var batchIDs []string
-		var batchBytes int64
-
-		for _, msg := range candidates {
-			msgSize := int64(msg.Size)
-			if msgSize <= 0 {
-				msgSize = 10 * 1024 // Assume 10KB for messages with unknown size
-			}
-
-			// Check if adding this message would exceed limits
-			wouldExceedBytes := batchBytes+msgSize > batchMaxBytes && len(batchIDs) >= bodyBatchMinMessages
-			wouldExceedCount := len(batchIDs) >= batchMaxMessages
-
-			if wouldExceedBytes || wouldExceedCount {
-				break // Batch is full
-			}
-
-			batchIDs = append(batchIDs, msg.ID)
-			batchBytes += msgSize
-		}
+		// Build batch using hybrid byte + count limits, skipping anything
+		// already fetched this run
+		batchIDs, batchBytes := selectBodyBatch(candidates, attempted, batchMaxMessages, batchMaxBytes)
 
 		if len(batchIDs) == 0 {
-			e.log.Warn().Msg("No messages selected for batch")
+			e.log.Info().
+				Int("candidates", len(candidates)).
+				Msg("Remaining candidates were already fetched this run (deferred as possibly truncated); will retry next sync")
 			break
 		}
 
@@ -754,6 +772,12 @@ func (e *Engine) FetchBodiesInBackground(ctx context.Context, accountID, folderI
 
 		// Reset failure counters on success
 		failedBatches = 0
+
+		// Only after a successful FETCH: the connection-recovery path above
+		// retries the same batch and must still be able to select it.
+		for _, id := range batchIDs {
+			attempted[id] = struct{}{}
+		}
 
 		// If we got no bodies back, persist the failure for every requested
 		// ID so they are excluded from future syncs forever — otherwise the
