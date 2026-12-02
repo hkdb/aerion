@@ -20,7 +20,9 @@ type xoauth2Auth struct {
 	token    string
 }
 
-// XOAuth2Auth returns an smtp.Auth that implements the XOAUTH2 authentication mechanism
+// XOAuth2Auth returns an smtp.Auth that implements the XOAUTH2 authentication
+// mechanism. It does not inspect server.TLS itself; Client.Login refuses
+// unencrypted connections before any mechanism runs.
 func XOAuth2Auth(username, token string) smtp.Auth {
 	return &xoauth2Auth{
 		username: username,
