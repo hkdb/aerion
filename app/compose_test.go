@@ -1,6 +1,7 @@
 package app
 
 import (
+	"errors"
 	"strings"
 	"testing"
 )
@@ -79,3 +80,31 @@ func TestQuotedHTMLReferencesCID(t *testing.T) {
 		})
 	}
 }
+
+// TestCryptoRequested: a signing/encryption step runs when the per-message
+// toggle asks for it or the account policy is "always"; whether a usable
+// certificate exists is not part of the decision (that failure must surface
+// as a send error, not a silent skip).
+func TestCryptoRequested(t *testing.T) {
+	cases := []struct {
+		name     string
+		policy   string
+		err      error
+		override bool
+		want     bool
+	}{
+		{"override wins over never", "never", nil, true, true},
+		{"override wins over policy error", "", errTestPolicy, true, true},
+		{"always policy", "always", nil, false, true},
+		{"never policy", "never", nil, false, false},
+		{"empty policy", "", nil, false, false},
+		{"policy lookup error", "always", errTestPolicy, false, false},
+	}
+	for _, c := range cases {
+		if got := cryptoRequested(c.policy, c.err, c.override); got != c.want {
+			t.Errorf("%s: cryptoRequested(%q, %v, %v) = %v, want %v", c.name, c.policy, c.err, c.override, got, c.want)
+		}
+	}
+}
+
+var errTestPolicy = errors.New("policy lookup failed")

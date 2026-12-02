@@ -10,6 +10,7 @@
 - S/MIME signatures are now validated against system trust roots, and only trusted signer certificates are cached - @PineappleEmperor - 2
 - Accepted server certificates are now trusted only for the account's mail servers, not globally - @PineappleEmperor - 3
 - Fixed SMTP STARTTLS fallback logic - @PineappleEmperor - 4
+- Fixed sending silently skipping signing or encryption when the sender's certificate or key is unusable - @PineappleEmperor - 5
 
 
 **v0.3.6 - 11-03-2026**

@@ -164,6 +164,25 @@ func (s *Store) GetCertificateByEmail(accountID, email string) (*Certificate, st
 	return cert, certChainPEM, nil
 }
 
+// IdentityCertificate returns the certificate the given sending identity
+// must use for signing and encryption. There is deliberately no fallback to
+// the account default: a message is signed by the address it is sent from
+// or not at all. Missing or expired certificates are errors so a requested
+// signature or encryption fails the send instead of being skipped.
+func (s *Store) IdentityCertificate(accountID, email string) (*Certificate, string, error) {
+	cert, chainPEM, err := s.GetCertificateByEmail(accountID, email)
+	if err != nil {
+		return nil, "", fmt.Errorf("failed to look up certificate for %s: %w", email, err)
+	}
+	if cert == nil {
+		return nil, "", fmt.Errorf("no S/MIME certificate for %s", email)
+	}
+	if cert.IsExpired {
+		return nil, "", fmt.Errorf("S/MIME certificate for %s expired on %s", email, cert.NotAfter.Format("2006-01-02"))
+	}
+	return cert, chainPEM, nil
+}
+
 // GetDefaultCertificate returns the default signing certificate for an account
 func (s *Store) GetDefaultCertificate(accountID string) (*Certificate, string, error) {
 	cert := &Certificate{}

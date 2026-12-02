@@ -35,16 +35,10 @@ func NewSigner(store *Store, credStore *credentials.Store, log zerolog.Logger) *
 // with a CMS detached signature (clear signing).
 // fromEmail selects the certificate matching the sender identity; falls back to the account default.
 func (s *Signer) SignMessage(accountID, fromEmail string, rawMsg []byte) ([]byte, error) {
-	// Try identity-specific certificate first, fall back to account default
-	cert, certChainPEM, err := s.store.GetCertificateByEmail(accountID, fromEmail)
+	// The sending identity's own certificate, valid now — no default fallback
+	cert, certChainPEM, err := s.store.IdentityCertificate(accountID, fromEmail)
 	if err != nil {
-		return nil, fmt.Errorf("failed to look up certificate for %s: %w", fromEmail, err)
-	}
-	if cert == nil {
-		cert, certChainPEM, err = s.store.GetDefaultCertificate(accountID)
-	}
-	if err != nil {
-		return nil, fmt.Errorf("no default certificate for account: %w", err)
+		return nil, err
 	}
 
 	// Parse the certificate chain

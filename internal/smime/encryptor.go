@@ -174,18 +174,18 @@ func (enc *Encryptor) EncryptMessage(accountID, fromEmail string, recipientEmail
 		recipientCerts = append(recipientCerts, cert)
 	}
 
-	// Include sender's own certificate so they can decrypt their own sent mail
-	// Try identity-specific cert first, fall back to account default
-	senderCert, senderPEM, _ := enc.store.GetCertificateByEmail(accountID, fromEmail)
-	if senderCert == nil {
-		senderCert, senderPEM, _ = enc.store.GetDefaultCertificate(accountID)
+	// Include the sender's own certificate so they can read their sent mail.
+	// Required: the identity's valid certificate, no default fallback, and a
+	// failure here fails the send rather than silently dropping encrypt-to-self.
+	_, senderPEM, err := enc.store.IdentityCertificate(accountID, fromEmail)
+	if err != nil {
+		return nil, err
 	}
-	if senderCert != nil {
-		ownCert, parseErr := parseCertificateFromPEM(senderPEM)
-		if parseErr == nil {
-			recipientCerts = append(recipientCerts, ownCert)
-		}
+	ownCert, err := parseCertificateFromPEM(senderPEM)
+	if err != nil {
+		return nil, fmt.Errorf("failed to parse sender certificate: %w", err)
 	}
+	recipientCerts = append(recipientCerts, ownCert)
 
 	// Split the raw message into headers and body
 	headerEnd := bytes.Index(rawMsg, []byte("\r\n\r\n"))

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/hkdb/aerion/internal/logging"
 	"github.com/hkdb/aerion/internal/pgp"
@@ -50,12 +51,15 @@ func (a *App) ImportPGPKeyFromPath(accountID, filePath, passphrase string) (*pgp
 		return nil, err
 	}
 
-	// Check if this is the first key for this account (make it default)
+	// Make the new key the default when there is none yet, or when the
+	// current default is gone or expired — a renewed key must take over
+	// rather than leaving an unusable default in place.
 	existing, err := a.pgpStore.ListKeys(accountID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to check existing keys: %w", err)
 	}
-	if len(existing) == 0 {
+	current, _, _ := a.pgpStore.GetDefaultKey(accountID)
+	if len(existing) == 0 || current == nil || pgpKeyExpired(current, time.Now()) {
 		key.IsDefault = true
 	}
 
@@ -105,6 +109,8 @@ func (a *App) ListPGPKeys(accountID string) ([]*pgp.Key, error) {
 
 // DeletePGPKey removes a PGP key and its private key
 func (a *App) DeletePGPKey(keyID string) error {
+	removed, _, _ := a.pgpStore.GetKey(keyID)
+
 	// Delete private key first
 	if err := a.credStore.DeletePGPPrivateKey(keyID); err != nil {
 		return fmt.Errorf("failed to delete private key: %w", err)
@@ -115,7 +121,36 @@ func (a *App) DeletePGPKey(keyID string) error {
 		return fmt.Errorf("failed to delete key: %w", err)
 	}
 
+	if removed != nil && removed.IsDefault {
+		a.promotePGPDefault(removed.AccountID)
+	}
 	return nil
+}
+
+// pgpKeyExpired reports whether a key has an expiry in the past.
+func pgpKeyExpired(k *pgp.Key, now time.Time) bool {
+	return k.ExpiresAtKey != nil && now.After(*k.ExpiresAtKey)
+}
+
+// promotePGPDefault makes the newest still-valid key the account default
+// (newest of any if all are expired). No-op when none remain.
+func (a *App) promotePGPDefault(accountID string) {
+	keys, err := a.pgpStore.ListKeys(accountID)
+	if err != nil || len(keys) == 0 {
+		return
+	}
+	pick := keys[0]
+	now := time.Now()
+	for _, k := range keys {
+		if !pgpKeyExpired(k, now) {
+			pick = k
+			break
+		}
+	}
+	if err := a.pgpStore.SetDefaultKey(accountID, pick.ID); err != nil {
+		log := logging.WithComponent("app")
+		log.Warn().Err(err).Str("keyID", pick.ID).Msg("Failed to promote PGP default key")
+	}
 }
 
 // SetDefaultPGPKey sets the default signing key for an account

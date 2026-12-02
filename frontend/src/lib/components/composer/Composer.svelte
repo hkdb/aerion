@@ -1193,6 +1193,20 @@
 
   // Pre-send validation - returns true if we should proceed, false if waiting for confirmation
   function validateBeforeSend(): boolean {
+    // Block send if signing/encryption is on but the selected sender has no
+    // valid certificate or key (e.g. a draft saved before the cert expired
+    // or was removed). The backend refuses too; this gives a clear message.
+    const smimeWanted = signMessage || encryptMessage
+    const pgpWanted = pgpSignMessage || pgpEncryptMessage
+    if ((smimeWanted && !(showSignOption || showEncryptOption)) ||
+        (pgpWanted && !(showPGPSignOption || showPGPEncryptOption))) {
+      addToast({
+        type: 'error',
+        message: $_('composer.senderCertUnavailable'),
+      })
+      return false
+    }
+
     // Block send if encrypt is on but recipients are missing certs
     if (encryptMessage && missingCertRecipients.length > 0) {
       addToast({
@@ -1283,9 +1297,11 @@
       onClose?.()
     } catch (err) {
       console.error('Failed to send message:', err)
+      // Surface the backend reason (e.g. "no S/MIME certificate for …") so a
+      // refused signing/encryption step is never a silent failure
       addToast({
         type: 'error',
-        message: $_('composer.failedToSend'),
+        message: $_('composer.failedToSend') + ' ' + ((err as Error)?.message ?? String(err)),
       })
     } finally {
       sending = false

@@ -99,18 +99,18 @@ func (enc *Encryptor) EncryptMessage(accountID, fromEmail string, recipientEmail
 		}
 	}
 
-	// Include sender's own key so they can decrypt their own sent mail
-	// Try identity-specific key first, fall back to account default
-	_, senderArmored, _ := enc.store.GetKeyByEmail(accountID, fromEmail)
-	if senderArmored == "" {
-		_, senderArmored, _ = enc.store.GetDefaultKey(accountID)
+	// Include the sender's own key so they can read their sent mail.
+	// Required: the identity's valid key, no default fallback, and a failure
+	// here fails the send rather than silently dropping encrypt-to-self.
+	_, senderArmored, err := enc.store.IdentityKey(accountID, fromEmail)
+	if err != nil {
+		return nil, err
 	}
-	if senderArmored != "" {
-		senderEntities, parseErr := ParseArmoredKey(senderArmored)
-		if parseErr == nil {
-			recipientEntities = append(recipientEntities, senderEntities...)
-		}
+	senderEntities, err := ParseArmoredKey(senderArmored)
+	if err != nil {
+		return nil, fmt.Errorf("failed to parse sender key: %w", err)
 	}
+	recipientEntities = append(recipientEntities, senderEntities...)
 
 	if len(recipientEntities) == 0 {
 		return nil, fmt.Errorf("no PGP keys available for encryption")

@@ -190,6 +190,25 @@ func (s *Store) GetKeyByEmail(accountID, email string) (*Key, string, error) {
 	return key, publicKeyArmored, nil
 }
 
+// IdentityKey returns the key the given sending identity must use for
+// signing and encryption. No fallback to the account default: a message is
+// signed by the address it is sent from or not at all. Missing or expired
+// keys are errors so a requested signature or encryption fails the send
+// instead of being skipped.
+func (s *Store) IdentityKey(accountID, email string) (*Key, string, error) {
+	key, armored, err := s.GetKeyByEmail(accountID, email)
+	if err != nil {
+		return nil, "", fmt.Errorf("failed to look up PGP key for %s: %w", email, err)
+	}
+	if key == nil {
+		return nil, "", fmt.Errorf("no PGP key for %s", email)
+	}
+	if key.IsExpired {
+		return nil, "", fmt.Errorf("PGP key for %s expired on %s", email, key.ExpiresAtKey.Format("2006-01-02"))
+	}
+	return key, armored, nil
+}
+
 // GetDefaultKey returns the default signing key for an account
 func (s *Store) GetDefaultKey(accountID string) (*Key, string, error) {
 	key := &Key{}

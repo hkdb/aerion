@@ -258,52 +258,16 @@ func (ops *composeOps) hasPGPKey(accountID string) bool {
 	return err == nil && key != nil && !key.IsExpired
 }
 
-// shouldSignMessage determines whether a message should be S/MIME signed.
-func (ops *composeOps) shouldSignMessage(accountID string, perMessageOverride bool) bool {
+// cryptoRequested reports whether a signing or encryption step was asked
+// for: by the per-message toggle, or by an "always" account policy. It
+// deliberately does not check whether a certificate or key exists — when a
+// step is requested it runs, and a missing or expired certificate fails the
+// send with a clear error instead of silently producing plaintext.
+func cryptoRequested(policy string, policyErr error, perMessageOverride bool) bool {
 	if perMessageOverride {
-		return ops.hasSMIMECertificate(accountID)
+		return true
 	}
-	policy, err := ops.smimeStore.GetSignPolicy(accountID)
-	if err != nil || policy != "always" {
-		return false
-	}
-	return ops.hasSMIMECertificate(accountID)
-}
-
-// shouldEncryptMessage determines whether a message should be S/MIME encrypted.
-func (ops *composeOps) shouldEncryptMessage(accountID string, perMessageOverride bool) bool {
-	if perMessageOverride {
-		return ops.hasSMIMECertificate(accountID)
-	}
-	policy, err := ops.smimeStore.GetEncryptPolicy(accountID)
-	if err != nil || policy != "always" {
-		return false
-	}
-	return ops.hasSMIMECertificate(accountID)
-}
-
-// shouldPGPSignMessage determines whether a message should be PGP signed.
-func (ops *composeOps) shouldPGPSignMessage(accountID string, perMessageOverride bool) bool {
-	if perMessageOverride {
-		return ops.hasPGPKey(accountID)
-	}
-	policy, err := ops.pgpStore.GetSignPolicy(accountID)
-	if err != nil || policy != "always" {
-		return false
-	}
-	return ops.hasPGPKey(accountID)
-}
-
-// shouldPGPEncryptMessage determines whether a message should be PGP encrypted.
-func (ops *composeOps) shouldPGPEncryptMessage(accountID string, perMessageOverride bool) bool {
-	if perMessageOverride {
-		return ops.hasPGPKey(accountID)
-	}
-	policy, err := ops.pgpStore.GetEncryptPolicy(accountID)
-	if err != nil || policy != "always" {
-		return false
-	}
-	return ops.hasPGPKey(accountID)
+	return policyErr == nil && policy == "always"
 }
 
 // sendMessage performs the full send flow: build RFC822, sign, encrypt, SMTP send,
@@ -347,7 +311,8 @@ func (ops *composeOps) sendMessage(ctx context.Context, accountID string, msg sm
 	fromEmail := msg.From.Address
 
 	// S/MIME signing (if configured for this account/message)
-	if ops.shouldSignMessage(accountID, msg.SignMessage) {
+	smimeSignPolicy, smimeSignErr := ops.smimeStore.GetSignPolicy(accountID)
+	if cryptoRequested(smimeSignPolicy, smimeSignErr, msg.SignMessage) {
 		signedMsg, signErr := ops.smimeSigner.SignMessage(accountID, fromEmail, rawMsg)
 		if signErr != nil {
 			return nil, fmt.Errorf("failed to sign message: %w", signErr)
@@ -357,7 +322,8 @@ func (ops *composeOps) sendMessage(ctx context.Context, accountID string, msg sm
 	}
 
 	// S/MIME encryption (if configured) — sign-then-encrypt per RFC 5751
-	if ops.shouldEncryptMessage(accountID, msg.EncryptMessage) {
+	smimeEncPolicy, smimeEncErr := ops.smimeStore.GetEncryptPolicy(accountID)
+	if cryptoRequested(smimeEncPolicy, smimeEncErr, msg.EncryptMessage) {
 		encryptedMsg, encErr := ops.smimeEncryptor.EncryptMessage(accountID, fromEmail, msg.AllRecipients(), rawMsg)
 		if encErr != nil {
 			return nil, fmt.Errorf("failed to encrypt message: %w", encErr)
@@ -367,7 +333,8 @@ func (ops *composeOps) sendMessage(ctx context.Context, accountID string, msg sm
 	}
 
 	// PGP signing (mutually exclusive with S/MIME — only if S/MIME sign was not applied)
-	if !msg.SignMessage && ops.shouldPGPSignMessage(accountID, msg.PGPSignMessage) {
+	pgpSignPolicy, pgpSignErr := ops.pgpStore.GetSignPolicy(accountID)
+	if !msg.SignMessage && cryptoRequested(pgpSignPolicy, pgpSignErr, msg.PGPSignMessage) {
 		signedMsg, signErr := ops.pgpSigner.SignMessage(accountID, fromEmail, rawMsg)
 		if signErr != nil {
 			return nil, fmt.Errorf("failed to PGP sign message: %w", signErr)
@@ -377,7 +344,8 @@ func (ops *composeOps) sendMessage(ctx context.Context, accountID string, msg sm
 	}
 
 	// PGP encryption (mutually exclusive with S/MIME — only if S/MIME encrypt was not applied)
-	if !msg.EncryptMessage && ops.shouldPGPEncryptMessage(accountID, msg.PGPEncryptMessage) {
+	pgpEncPolicy, pgpEncErr := ops.pgpStore.GetEncryptPolicy(accountID)
+	if !msg.EncryptMessage && cryptoRequested(pgpEncPolicy, pgpEncErr, msg.PGPEncryptMessage) {
 		encryptedMsg, encErr := ops.pgpEncryptor.EncryptMessage(accountID, fromEmail, msg.AllRecipients(), rawMsg)
 		if encErr != nil {
 			return nil, fmt.Errorf("failed to PGP encrypt message: %w", encErr)
