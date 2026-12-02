@@ -131,6 +131,30 @@ func algorithmName(algo packet.PublicKeyAlgorithm) string {
 		return "EdDSA"
 	case packet.PubKeyAlgoECDH:
 		return "ECDH"
+	case packet.PubKeyAlgoX25519:
+		return "X25519"
+	case packet.PubKeyAlgoX448:
+		return "X448"
+	case packet.PubKeyAlgoEd25519:
+		return "Ed25519"
+	case packet.PubKeyAlgoEd448:
+		return "Ed448"
+	// Post-quantum hybrids (RFC 9980), named so a v6 key is at least
+	// recognisable in the key list even where it cannot yet be used.
+	case packet.PubKeyAlgoMldsa65Ed25519:
+		return "ML-DSA-65+Ed25519"
+	case packet.PubKeyAlgoMldsa87Ed448:
+		return "ML-DSA-87+Ed448"
+	case packet.PubKeyAlgoSlhdsaShake128s:
+		return "SLH-DSA-SHAKE-128s"
+	case packet.PubKeyAlgoSlhdsaShake128f:
+		return "SLH-DSA-SHAKE-128f"
+	case packet.PubKeyAlgoSlhdsaShake256s:
+		return "SLH-DSA-SHAKE-256s"
+	case packet.PubKeyAlgoMlkem768X25519:
+		return "ML-KEM-768+X25519"
+	case packet.PubKeyAlgoMlkem1024X448:
+		return "ML-KEM-1024+X448"
 	default:
 		return fmt.Sprintf("Unknown(%d)", algo)
 	}
