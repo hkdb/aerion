@@ -296,6 +296,7 @@
   }
 
   let syncStatus = $state<'pending' | 'synced' | 'failed'>('pending') // IMAP sync status
+  let saveError = $state('') // Backend reason for the last failed save (shown on hover)
   let lastSavedAt = $state<Date | null>(null)
   let saveTimeoutId: ReturnType<typeof setTimeout> | null = null
   let lastContent = ''  // Track content changes to avoid unnecessary saves
@@ -328,7 +329,9 @@
   })
   let draftStatusLabel = $derived.by(() => {
     if (saveStatus === 'saving') return (encryptMessage || pgpEncryptMessage) ? $_('composer.encrypting') : $_('composer.saving')
-    if (saveStatus === 'error') return $_('composer.saveFailed')
+    // An encrypted draft that failed to save was NOT stored (the backend
+    // refuses to fall back to plaintext) — say so instead of a generic failure
+    if (saveStatus === 'error') return (encryptMessage || pgpEncryptMessage) ? $_('composer.encryptFailed') : $_('composer.saveFailed')
     if (saveStatus !== 'saved' || !lastSavedAt) return ''
     if (encryptMessage || pgpEncryptMessage) {
       switch (syncStatus) {
@@ -644,11 +647,13 @@
       currentDraftId = result.id
       lastContent = currentHash
       saveStatus = 'saved'
+      saveError = ''
       syncStatus = result.syncStatus as 'pending' | 'synced' | 'failed'
       lastSavedAt = new Date()
     } catch (err) {
       console.error('Failed to save draft:', err)
       saveStatus = 'error'
+      saveError = (err as Error)?.message ?? String(err)
     } finally {
       isSaving = false
       resolveSaving!()
@@ -1411,7 +1416,7 @@
       console.error('Failed to pop out composer:', err)
       addToast({
         type: 'error',
-        message: $_('composer.failedToOpenComposer'),
+        message: $_('composer.failedToOpenComposer') + ' ' + ((err as Error)?.message ?? String(err)),
       })
       poppingOut = false
     }
@@ -1903,7 +1908,7 @@
       </h2>
       <!-- Draft status indicator -->
       {#if draftStatusLabel}
-        <span class="text-xs text-muted-foreground flex items-center gap-1">
+        <span class="text-xs text-muted-foreground flex items-center gap-1" title={saveStatus === 'error' ? saveError : ''}>
           <Icon icon={draftStatusIcon} class="w-3 h-3 {draftStatusColor} {saveStatus === 'saving' ? 'animate-spin' : ''}" />
           {draftStatusLabel}
         </span>

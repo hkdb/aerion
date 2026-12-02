@@ -12,6 +12,7 @@
 - Fixed SMTP STARTTLS fallback logic - @PineappleEmperor - 4
 - Fixed sending silently skipping signing or encryption when the sender's certificate or key is unusable - @PineappleEmperor - 5
 - Updated S/MIME, PGP and image decoding libraries to patched releases - @PineappleEmperor - 6
+- Fixed drafts being saved and uploaded in plaintext when encryption failed - @PineappleEmperor - 7
 
 
 **v0.3.6 - 11-03-2026**

@@ -221,6 +221,7 @@
     "encrypting": "Encrypting...",
     "saving": "Saving...",
     "saveFailed": "Save failed",
+    "encryptFailed": "Encryption failed — draft not saved",
     "encryptedSynced": "Encrypted & synced",
     "encryptedDraft": "Encrypted draft",
     "encryptedOffline": "Encrypted (offline)",
