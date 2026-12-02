@@ -540,3 +540,78 @@ func TestMigration31_DuplicateCardDAVEmailDoesNotFailMigration(t *testing.T) {
 		t.Fatalf("want 1 deduped contact_emails row, got %d", n)
 	}
 }
+
+// TestMigrationV45_HostBoundTrust: the trusted_certificates swap keeps every
+// row, changes the uniqueness to (host, fingerprint) so one certificate can be
+// trusted for several hosts, and grants rows recorded under an account's IMAP
+// host to that account's SMTP host (trust used to be global, so split-host
+// setups relied on it). Same-host accounts gain nothing extra.
+func TestMigrationV45_HostBoundTrust(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "v45.db")
+	db, err := Open(path)
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	defer db.Close()
+
+	if _, err := db.Exec(`CREATE TABLE IF NOT EXISTS migrations (version INTEGER PRIMARY KEY, applied_at DATETIME DEFAULT CURRENT_TIMESTAMP)`); err != nil {
+		t.Fatalf("migrations table: %v", err)
+	}
+	for _, m := range migrations {
+		if m.Version > 44 {
+			break
+		}
+		if err := db.applyMigration(m); err != nil {
+			t.Fatalf("apply v%d: %v", m.Version, err)
+		}
+	}
+
+	seed := []string{
+		`INSERT INTO accounts (id, name, email, imap_host, smtp_host, username) VALUES ('split', 'Split', 's@x.test', 'imap.x.test', 'smtp.x.test', 's')`,
+		`INSERT INTO accounts (id, name, email, imap_host, smtp_host, username) VALUES ('same', 'Same', 'm@y.test', 'mail.y.test', 'mail.y.test', 'm')`,
+		`INSERT INTO trusted_certificates (id, fingerprint, host, subject, issuer) VALUES ('c1', 'fp-x', 'imap.x.test', 'x', 'x')`,
+		`INSERT INTO trusted_certificates (id, fingerprint, host, subject, issuer) VALUES ('c2', 'fp-y', 'mail.y.test', 'y', 'y')`,
+		`INSERT INTO trusted_certificates (id, fingerprint, host, subject, issuer) VALUES ('c3', 'fp-orphan', 'old.z.test', 'z', 'z')`,
+	}
+	for _, q := range seed {
+		if _, err := db.Exec(q); err != nil {
+			t.Fatalf("seed %q: %v", q, err)
+		}
+	}
+
+	if err := db.Migrate(); err != nil {
+		t.Fatalf("Migrate: %v", err)
+	}
+
+	hosts := func(fp string) []string {
+		rows, err := db.Query(`SELECT host FROM trusted_certificates WHERE fingerprint = ? ORDER BY host`, fp)
+		if err != nil {
+			t.Fatalf("query %s: %v", fp, err)
+		}
+		defer rows.Close()
+		var out []string
+		for rows.Next() {
+			var h string
+			if err := rows.Scan(&h); err != nil {
+				t.Fatal(err)
+			}
+			out = append(out, h)
+		}
+		return out
+	}
+
+	if got := hosts("fp-x"); len(got) != 2 || got[0] != "imap.x.test" || got[1] != "smtp.x.test" {
+		t.Errorf("split-host account: got %v, want [imap.x.test smtp.x.test]", got)
+	}
+	if got := hosts("fp-y"); len(got) != 1 || got[0] != "mail.y.test" {
+		t.Errorf("same-host account: got %v, want [mail.y.test]", got)
+	}
+	if got := hosts("fp-orphan"); len(got) != 1 || got[0] != "old.z.test" {
+		t.Errorf("row without a matching account: got %v, want [old.z.test]", got)
+	}
+
+	// One fingerprint, two hosts is now allowed; the same pair twice is not.
+	if _, err := db.Exec(`INSERT INTO trusted_certificates (id, fingerprint, host, subject, issuer) VALUES ('c4', 'fp-x', 'imap.x.test', 'x', 'x')`); err == nil {
+		t.Error("duplicate (host, fingerprint) was accepted; UNIQUE(host, fingerprint) missing")
+	}
+}

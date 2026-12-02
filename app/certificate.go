@@ -9,25 +9,39 @@ import (
 // Certificate Trust API - Exposed to frontend via Wails bindings
 // ============================================================================
 
-// AcceptCertificate accepts a certificate for the given host.
-// If permanent is true, the certificate is stored in the database.
-// If permanent is false, the certificate is only trusted for the current session.
-func (a *App) AcceptCertificate(host string, info certificate.CertificateInfo, permanent bool) error {
+// AcceptCertificate accepts a certificate for the given hosts — the
+// accepting account's IMAP and SMTP servers — and nothing else. Empty and
+// duplicate hosts are skipped. If permanent is true, the trust is stored in
+// the database; otherwise it lasts for the current session only.
+func (a *App) AcceptCertificate(hosts []string, info certificate.CertificateInfo, permanent bool) error {
 	log := logging.WithComponent("app.certificate")
 
-	if permanent {
-		log.Info().
-			Str("host", host).
-			Str("fingerprint", info.Fingerprint).
-			Msg("Permanently accepting certificate")
-		return a.certStore.AcceptPermanently(host, &info)
+	seen := make(map[string]struct{}, len(hosts))
+	var accepted []string
+	for _, host := range hosts {
+		if host == "" {
+			continue
+		}
+		if _, dup := seen[host]; dup {
+			continue
+		}
+		seen[host] = struct{}{}
+		if permanent {
+			if err := a.certStore.AcceptPermanently(host, &info); err != nil {
+				return err
+			}
+		}
+		if !permanent {
+			a.certStore.AcceptSession(host, info.Fingerprint)
+		}
+		accepted = append(accepted, host)
 	}
 
 	log.Info().
-		Str("host", host).
+		Strs("hosts", accepted).
 		Str("fingerprint", info.Fingerprint).
-		Msg("Accepting certificate for session")
-	a.certStore.AcceptSession(info.Fingerprint)
+		Bool("permanent", permanent).
+		Msg("Accepted certificate")
 	return nil
 }
 

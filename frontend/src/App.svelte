@@ -236,10 +236,10 @@
   async function handleBgCertAcceptOnce() {
     if (!pendingCertificate || !pendingCertAccountId) return
     try {
-      // Look up the account's IMAP host for the accept call
       const acc = accountStore.accounts.find(a => a.account.id === pendingCertAccountId)
-      const host = acc?.account.imapHost || ''
-      await AcceptCertificate(host, pendingCertificate, false)
+      // Bind the trust to this account's own servers only
+      const hosts = [acc?.account.imapHost || '', acc?.account.smtpHost || '']
+      await AcceptCertificate(hosts, pendingCertificate, false)
     } catch (err) {
       console.error('Failed to accept certificate:', err)
     }
@@ -252,8 +252,8 @@
     if (!pendingCertificate || !pendingCertAccountId) return
     try {
       const acc = accountStore.accounts.find(a => a.account.id === pendingCertAccountId)
-      const host = acc?.account.imapHost || ''
-      await AcceptCertificate(host, pendingCertificate, true)
+      const hosts = [acc?.account.imapHost || '', acc?.account.smtpHost || '']
+      await AcceptCertificate(hosts, pendingCertificate, true)
     } catch (err) {
       console.error('Failed to accept certificate:', err)
     }

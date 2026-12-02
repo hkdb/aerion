@@ -11,8 +11,9 @@ import (
 )
 
 // BuildTLSConfig returns a tls.Config that verifies certificates against
-// the system CA pool first, then the trusted certificate store, and returns
-// a CertificateError if the certificate is still untrusted.
+// the system CA pool first, then the (host, fingerprint) trust store for
+// this host, and returns a CertificateError if the certificate is still
+// untrusted.
 func BuildTLSConfig(host string, store *Store) *tls.Config {
 	return &tls.Config{
 		ServerName:         host,
@@ -34,9 +35,9 @@ func BuildTLSConfig(host string, store *Store) *tls.Config {
 				return nil // System CAs trust this cert
 			}
 
-			// Check our trust store
+			// Check our trust store for this host
 			fingerprint := Fingerprint(rawCerts[0])
-			if store != nil && store.IsTrusted(fingerprint) {
+			if store != nil && store.IsTrusted(host, fingerprint) {
 				return nil // We trust this cert
 			}
 
@@ -57,7 +58,8 @@ func BuildTLSConfig(host string, store *Store) *tls.Config {
 // reuse one shared transport across all CardDAV/CalDAV sources (and the auth
 // broker hands out an account-level client before the DAV host is known), so a
 // fixed-host config like BuildTLSConfig won't do. Same trust logic: system CA
-// first, then the trusted-cert fingerprint store, else a structured *Error.
+// first, then the (host, fingerprint) trust store keyed by the negotiated
+// server name, else a structured *Error.
 func BuildTLSConfigDynamic(store *Store) *tls.Config {
 	return &tls.Config{
 		InsecureSkipVerify: true, // real verification happens in VerifyConnection
@@ -73,7 +75,7 @@ func BuildTLSConfigDynamic(store *Store) *tls.Config {
 			}
 
 			fingerprint := Fingerprint(leaf.Raw)
-			if store != nil && store.IsTrusted(fingerprint) {
+			if store != nil && store.IsTrusted(cs.ServerName, fingerprint) {
 				return nil
 			}
 

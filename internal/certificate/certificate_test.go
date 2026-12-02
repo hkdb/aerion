@@ -44,13 +44,14 @@ func openTestStore(t *testing.T) *Store {
 	}
 	_, err = db.Exec(`CREATE TABLE IF NOT EXISTS trusted_certificates (
 		id TEXT PRIMARY KEY,
-		fingerprint TEXT NOT NULL UNIQUE,
+		fingerprint TEXT NOT NULL,
 		host TEXT NOT NULL,
 		subject TEXT,
 		issuer TEXT,
 		not_before TEXT,
 		not_after TEXT,
-		accepted_at DATETIME
+		accepted_at DATETIME,
+		UNIQUE(host, fingerprint)
 	)`)
 	if err != nil {
 		t.Fatalf("failed to create table: %v", err)
@@ -175,10 +176,44 @@ func TestAcceptSession(t *testing.T) {
 	store := openTestStore(t)
 
 	fp := "aabbccdd11223344aabbccdd11223344aabbccdd11223344aabbccdd11223344"
-	store.AcceptSession(fp)
+	store.AcceptSession("imap.example.com", fp)
 
-	if !store.IsTrusted(fp) {
+	if !store.IsTrusted("imap.example.com", fp) {
 		t.Fatal("IsTrusted = false after AcceptSession, want true")
+	}
+	if store.IsTrusted("smtp.example.com", fp) {
+		t.Fatal("session trust leaked to another host")
+	}
+}
+
+// TestIsTrustedHostBound: an acceptance (session or permanent) is valid for
+// the host it was made for and no other; an empty host is never trusted.
+func TestIsTrustedHostBound(t *testing.T) {
+	store := openTestStore(t)
+	fp := "1111111111111111111111111111111111111111111111111111111111111111"
+	info := &CertificateInfo{Fingerprint: fp, Subject: "mail", Issuer: "mail"}
+
+	if err := store.AcceptPermanently("imap.a.test", info); err != nil {
+		t.Fatalf("AcceptPermanently: %v", err)
+	}
+	if err := store.AcceptPermanently("smtp.a.test", info); err != nil {
+		t.Fatalf("AcceptPermanently second host (same fingerprint): %v", err)
+	}
+	if !store.IsTrusted("imap.a.test", fp) || !store.IsTrusted("smtp.a.test", fp) {
+		t.Fatal("permanent trust missing for an accepted host")
+	}
+	if store.IsTrusted("imap.b.test", fp) {
+		t.Fatal("permanent trust leaked to a host that never presented the cert")
+	}
+	if store.IsTrusted("", fp) {
+		t.Fatal("empty host must never be trusted")
+	}
+
+	if err := store.Remove(fp); err != nil {
+		t.Fatalf("Remove: %v", err)
+	}
+	if store.IsTrusted("imap.a.test", fp) || store.IsTrusted("smtp.a.test", fp) {
+		t.Fatal("Remove left a host row behind")
 	}
 }
 
@@ -186,7 +221,7 @@ func TestIsTrustedDefault(t *testing.T) {
 	store := openTestStore(t)
 
 	fp := "0000000000000000000000000000000000000000000000000000000000000000"
-	if store.IsTrusted(fp) {
+	if store.IsTrusted("imap.example.com", fp) {
 		t.Fatal("IsTrusted = true for unknown fingerprint, want false")
 	}
 }
@@ -226,8 +261,14 @@ func TestBuildTLSConfigDynamic(t *testing.T) {
 		t.Fatalf("expected *Error, got %T: %v", err, err)
 	}
 
-	// Trust the fingerprint → now accepted.
-	store.AcceptSession(Fingerprint(der))
+	// Trust the fingerprint for another host → still rejected for this one.
+	store.AcceptSession("other.example.com", Fingerprint(der))
+	if err := cfg.VerifyConnection(cs); err == nil {
+		t.Fatal("trust for a different host must not satisfy this connection")
+	}
+
+	// Trust it for the negotiated server name → now accepted.
+	store.AcceptSession("test.example.com", Fingerprint(der))
 	if err := cfg.VerifyConnection(cs); err != nil {
 		t.Fatalf("expected store-trusted cert to pass, got %v", err)
 	}

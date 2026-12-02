@@ -8,6 +8,7 @@
 - Fixed quoted-printable attachments being corrupted on save, open and inline display - [#485](https://github.com/hkdb/aerion/issues/485)
 - Fixed background sync re-fetching empty calendar messages in a loop until the app froze - [#524](https://github.com/hkdb/aerion/issues/524)
 - S/MIME signatures are now validated against system trust roots, and only trusted signer certificates are cached - @PineappleEmperor - 2
+- Accepted server certificates are now trusted only for the account's mail servers, not globally - @PineappleEmperor - 3
 
 
 **v0.3.6 - 11-03-2026**

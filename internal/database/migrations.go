@@ -1357,4 +1357,42 @@ var migrations = []Migration{
 			ALTER TABLE accounts ADD COLUMN imap_require_id INTEGER NOT NULL DEFAULT 0;
 		`,
 	},
+	{
+		Version: 45,
+		SQL: `
+			-- Certificate trust is now bound to the host that presented the
+			-- certificate: (host, fingerprint) instead of a global fingerprint
+			-- (supersedes the "global" note on migration 18). An accepted
+			-- self-signed or private-CA certificate no longer satisfies every
+			-- other account and server. UNIQUE(fingerprint) must become
+			-- UNIQUE(host, fingerprint), which SQLite can only do via a swap.
+			CREATE TABLE trusted_certificates_new (
+				id TEXT PRIMARY KEY,
+				fingerprint TEXT NOT NULL,
+				host TEXT NOT NULL DEFAULT '',
+				subject TEXT NOT NULL,
+				issuer TEXT NOT NULL,
+				not_before DATETIME,
+				not_after DATETIME,
+				accepted_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+				UNIQUE(host, fingerprint)
+			);
+			INSERT OR IGNORE INTO trusted_certificates_new (id, fingerprint, host, subject, issuer, not_before, not_after, accepted_at)
+				SELECT id, fingerprint, host, subject, issuer, not_before, not_after, accepted_at
+				FROM trusted_certificates;
+			DROP TABLE trusted_certificates;
+			ALTER TABLE trusted_certificates_new RENAME TO trusted_certificates;
+			CREATE INDEX IF NOT EXISTS idx_trusted_certificates_host ON trusted_certificates(host);
+
+			-- Existing rows were recorded under the account's IMAP host while
+			-- trust was global, so they also covered that account's SMTP server.
+			-- Grant the same certificate to the SMTP host so split-host setups
+			-- keep sending after the upgrade.
+			INSERT OR IGNORE INTO trusted_certificates (id, fingerprint, host, subject, issuer, not_before, not_after, accepted_at)
+				SELECT lower(hex(randomblob(16))), t.fingerprint, a.smtp_host, t.subject, t.issuer, t.not_before, t.not_after, t.accepted_at
+				FROM trusted_certificates t
+				JOIN accounts a ON a.imap_host = t.host
+				WHERE a.smtp_host != '' AND a.smtp_host != a.imap_host;
+		`,
+	},
 }

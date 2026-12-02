@@ -19,7 +19,7 @@ import {appstate} from '../models';
 import {sync} from '../models';
 import {draft} from '../models';
 
-export function AcceptCertificate(arg1:string,arg2:certificate.CertificateInfo,arg3:boolean):Promise<void>;
+export function AcceptCertificate(arg1:Array<string>,arg2:certificate.CertificateInfo,arg3:boolean):Promise<void>;
 
 export function AddAccount(arg1:account.AccountConfig):Promise<account.Account>;
 
