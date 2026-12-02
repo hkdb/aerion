@@ -126,6 +126,7 @@
     "smimeUnknownSigner": "Signed with S/MIME — Unknown signer ({email})",
     "smimeSelfSigned": "Signed by {email} with S/MIME — Self-signed certificate",
     "smimeExpiredCert": "Signed by {email} with S/MIME — Certificate expired",
+    "smimeSignerMismatch": "Signed by {email} with S/MIME — does not match the sender address",
     "smimeInvalid": "S/MIME signature invalid",
     "smimeDecryptFailed": "S/MIME decryption failed",
     "processingPGP": "Processing PGP message...",

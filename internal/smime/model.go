@@ -7,12 +7,15 @@ import "time"
 type SignatureStatus string
 
 const (
-	StatusNone          SignatureStatus = ""              // Not S/MIME
-	StatusSigned        SignatureStatus = "signed"        // Valid signature, trusted chain
-	StatusInvalid       SignatureStatus = "invalid"       // Signature does not verify
+	StatusNone          SignatureStatus = ""               // Not S/MIME
+	StatusSigned        SignatureStatus = "signed"         // Valid signature, trusted chain
+	StatusInvalid       SignatureStatus = "invalid"        // Signature does not verify
 	StatusUnknownSigner SignatureStatus = "unknown_signer" // Valid sig, untrusted CA
-	StatusSelfSigned    SignatureStatus = "self_signed"   // Valid sig, self-signed cert
-	StatusExpiredCert   SignatureStatus = "expired_cert"  // Valid sig, expired cert
+	StatusSelfSigned    SignatureStatus = "self_signed"    // Valid sig, self-signed cert
+	StatusExpiredCert   SignatureStatus = "expired_cert"   // Valid sig, expired cert
+	// StatusSignerMismatch is set by the viewer path when the signature is
+	// valid and trusted but the certificate's email differs from From.
+	StatusSignerMismatch SignatureStatus = "signer_mismatch"
 )
 
 // Certificate represents a user's imported S/MIME certificate

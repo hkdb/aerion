@@ -248,6 +248,12 @@ func (a *App) ProcessSMIMEMessage(messageID string) (*SMIMEViewResult, error) {
 		result.SMIMEStatus = string(sigResult.Status)
 		result.SMIMESignerEmail = sigResult.SignerEmail
 		result.SMIMESignerSubject = sigResult.SignerName
+		// A trusted signature from someone other than the From address is
+		// not "signed by the sender" — surface the mismatch instead.
+		if sigResult.Status == smime.StatusSigned && sigResult.SignerEmail != "" &&
+			!strings.EqualFold(sigResult.SignerEmail, msg.FromEmail) {
+			result.SMIMEStatus = string(smime.StatusSignerMismatch)
+		}
 	}
 
 	// Step 4: Parse the final body using the sync engine's parser (includes attachments)

@@ -7,6 +7,7 @@
 - Fixed attachments going missing or duplicating after a sync - [#482](https://github.com/hkdb/aerion/issues/482)
 - Fixed quoted-printable attachments being corrupted on save, open and inline display - [#485](https://github.com/hkdb/aerion/issues/485)
 - Fixed background sync re-fetching empty calendar messages in a loop until the app froze - [#524](https://github.com/hkdb/aerion/issues/524)
+- S/MIME signatures are now validated against system trust roots, and only trusted signer certificates are cached - @PineappleEmperor - 2
 
 
 **v0.3.6 - 11-03-2026**
