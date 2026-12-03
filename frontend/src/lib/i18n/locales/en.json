@@ -463,6 +463,8 @@
   },
   "settingsAccounts": {
     "emailAccounts": "Email Accounts",
+    "storageFile": "No OS keyring is available. Account passwords, tokens and keys are encrypted in Aerion's database with a key kept in its data folder; anyone who can read that folder can read them.",
+    "storagePortal": "Account passwords, tokens and keys are encrypted in Aerion's database with a key protected by the Flatpak Secret portal.",
     "noAccountsConfigured": "No email accounts configured",
     "addAccount": "Add Account",
     "moveUp": "Move up",

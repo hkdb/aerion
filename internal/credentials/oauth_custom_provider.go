@@ -78,7 +78,7 @@ func (s *Store) SetCustomOAuthProvider(accountID string, cfg CustomOAuthProvider
 	if err := s.ensureCustomProvidersTable(); err != nil {
 		return fmt.Errorf("ensure oauth_custom_providers table: %w", err)
 	}
-	encrypted, err := s.encryptor.Encrypt(string(payload))
+	encrypted, err := s.encryptor.Encrypt(string(payload), aadFor("oauth_custom_providers", "encrypted", accountID))
 	if err != nil {
 		return fmt.Errorf("encrypt custom oauth provider: %w", err)
 	}
@@ -131,7 +131,7 @@ func (s *Store) GetCustomOAuthProvider(accountID string) (CustomOAuthProvider, b
 	if !encrypted.Valid || encrypted.String == "" {
 		return zero, false, nil
 	}
-	plaintext, err := s.encryptor.Decrypt(encrypted.String)
+	plaintext, err := s.encryptor.Decrypt(encrypted.String, aadFor("oauth_custom_providers", "encrypted", accountID))
 	if err != nil {
 		return zero, false, fmt.Errorf("decrypt custom oauth provider: %w", err)
 	}

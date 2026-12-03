@@ -24,3 +24,19 @@
 **Debug output safety.** The statement in §17 that log output does not contain passwords, OAuth tokens, private keys, or email body content now also applies to the persistent log file, since it carries exactly the same lines. No new log content was introduced by this change beyond operational timing and lifecycle events.
 
 **Level tiers.** Some existing debug lines (one-per-operation lifecycle events such as a scheduled sync starting or finishing, an IDLE connection being replaced, an OAuth token refresh) were moved to `info` so that level is usable without the full `debug` firehose. Per-message and per-command lines remain at `debug`.
+
+---
+
+## 2026-12-03 — §Credential storage: fallback encryption key and Flatpak
+
+**What the record says.** Lines 28, 91, 124 and 462–467 of `CASAT2.md` describe the non-keyring path as "AES-256-GCM encrypted DB fallback", and §Encrypted token storage (line 38) as encrypted token storage.
+
+**What was true at the time.** The fallback key was derived with PBKDF2 from the hostname, user name and uid — public inputs — and the derived key bytes were written next to the salt in `device.key`. The ciphertext therefore protected secrets only against readers who could not also read the data directory as the same user, i.e. not against a copied data directory. The Flatpak build had no access to the host keyring, so every Flatpak installation used this fallback. The switch to the fallback was logged but not shown to the user.
+
+**Change.**
+- The key file is now either 32 random bytes (`AKR1`) or, inside Flatpak, a random salt (`AKP1`) combined with the per-application secret from the XDG Secret portal via HKDF-SHA256; the portal secret is never written to disk. Existing legacy files are migrated once at startup: every fallback ciphertext is re-encrypted under the new key in a single transaction and the legacy file is replaced only after that commit.
+- Every ciphertext is bound to its row (table, column, primary key) as AES-GCM associated data; a value moved to another row no longer decrypts.
+- The key file is written atomically and is created only when none exists. A damaged or unreadable file is an error at startup instead of a silent regeneration that would strand all stored secrets.
+- Settings → Accounts shows the active mode when it is not the OS keyring.
+
+**Remaining limitation.** In random-key mode the key is still on the same disk as the database, so a copy of the whole data directory can be decrypted. The portal mode avoids this on Flatpak with a desktop that provides the Secret portal backend. A user passphrase mode is not offered.

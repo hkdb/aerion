@@ -7,7 +7,18 @@
   import AerionCoreOAuthSection from './AerionCoreOAuthSection.svelte'
   // @ts-ignore - wailsjs path
   import type { account } from '../../../../wailsjs/go/models'
+  import { GetCredentialStorageMode } from '../../../../wailsjs/go/app/App'
+  import { onMount } from 'svelte'
   import { _ } from '$lib/i18n'
+
+  // Where account secrets live: 'keyring' (nothing to show), 'portal'
+  // (Flatpak Secret portal) or 'file' (key file beside the database).
+  let storageMode = $state('keyring')
+  onMount(async () => {
+    try { storageMode = await GetCredentialStorageMode() } catch (err) {
+      console.error('Failed to read credential storage mode:', err)
+    }
+  })
 
   // Filter out shared mailboxes — they're managed from the parent account's Identity tab
   const regularAccounts = $derived(accountStore.accounts.filter(acc => !acc.account.sharedMailboxParentId))
@@ -69,6 +80,18 @@
     <Icon icon="mdi:email-multiple" class="w-4 h-4" />
     {$_('settingsAccounts.emailAccounts')}
   </h3>
+
+  {#if storageMode === 'file'}
+    <div class="flex items-start gap-2 px-3 py-2 rounded-md border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 text-xs text-amber-700 dark:text-amber-300">
+      <Icon icon="mdi:shield-alert" class="w-4 h-4 flex-shrink-0 mt-0.5" />
+      <span>{$_('settingsAccounts.storageFile')}</span>
+    </div>
+  {:else if storageMode === 'portal'}
+    <div class="flex items-start gap-2 px-3 py-2 rounded-md border border-border bg-muted/30 text-xs text-muted-foreground">
+      <Icon icon="mdi:shield-lock" class="w-4 h-4 flex-shrink-0 mt-0.5" />
+      <span>{$_('settingsAccounts.storagePortal')}</span>
+    </div>
+  {/if}
 
   {#if accountStore.loading}
     <div class="flex items-center justify-center py-4">

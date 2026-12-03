@@ -459,6 +459,15 @@ func (a *App) Preflight() error {
 	}
 	a.credStore = credStore
 
+	// One-time move off the pre-0.3.7 hostname-derived fallback key. Runs in
+	// the main process only; a failure keeps the legacy key in use (logged),
+	// so nothing is lost and the next start retries.
+	if credStore.NeedsKeyMigration() {
+		if err := credStore.MigrateFallbackKey(); err != nil {
+			log.Error().Err(err).Msg("Credential key migration failed; continuing with the legacy key")
+		}
+	}
+
 	// Wire user-supplied OAuth client credentials override into the oauth2
 	// resolver chain. When the user has saved their own client_id + secret
 	// for a given config id via Settings → OAuth Credentials, those values

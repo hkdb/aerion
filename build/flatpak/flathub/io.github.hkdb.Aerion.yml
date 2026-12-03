@@ -19,6 +19,10 @@ finish-args:
   - --device=dri
   # Sleep/wake detection for sync management
   - --system-talk-name=org.freedesktop.login1
+  # No --talk-name=org.freedesktop.secrets on purpose: credentials use the
+  # XDG Secret portal (org.freedesktop.portal.Secret), which sandboxed apps
+  # may call without extra permissions and which never exposes the host
+  # keyring to the app.
 
 modules:
   - name: aerion

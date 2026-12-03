@@ -67,6 +67,7 @@ Aerion includes the following security measures:
 - **OAuth 2.0**: Secure authentication for Gmail and other OAuth-supporting providers
 - **Local Storage**: Emails are stored locally, not on third-party servers
 - **TLS/SSL**: All IMAP/SMTP connections use TLS encryption
+- **Credential storage**: Passwords, OAuth tokens and private keys are kept in the OS keyring when one is available. Without a keyring (and in the Flatpak, which uses the XDG Secret portal instead), they are stored AES-256-GCM encrypted in the local database under a random key kept in Aerion's data directory, or derived from the portal's per-app secret. In that mode anyone who can read your data directory as your user can read the credentials; Settings → Accounts shows which mode is active.
 
 ## Known Limitations
 

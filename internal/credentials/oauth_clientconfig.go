@@ -300,7 +300,7 @@ func (s *Store) getOAuthRefreshTokenForClientConfig(accountID, clientConfigID st
 // always runs first and must precede any token-write helper for a non-mail
 // slot.
 func (s *Store) setEncryptedTokenColumnForClientConfig(accountID, clientConfigID, column, token string) error {
-	encrypted, err := s.encryptor.Encrypt(token)
+	encrypted, err := s.encryptor.Encrypt(token, aadFor("oauth_tokens", column, accountID, clientConfigID))
 	if err != nil {
 		return fmt.Errorf("encrypt %s for %s/%s: %w", column, accountID, clientConfigID, err)
 	}
@@ -339,7 +339,7 @@ func (s *Store) getEncryptedTokenColumnForClientConfig(accountID, clientConfigID
 	if !encrypted.Valid || encrypted.String == "" {
 		return "", ErrCredentialNotFound
 	}
-	plaintext, err := s.encryptor.Decrypt(encrypted.String)
+	plaintext, err := s.encryptor.Decrypt(encrypted.String, aadFor("oauth_tokens", column, accountID, clientConfigID))
 	if err != nil {
 		return "", fmt.Errorf("decrypt %s: %w", column, err)
 	}
