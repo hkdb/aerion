@@ -14,6 +14,7 @@
 - Updated S/MIME, PGP and image decoding libraries to patched releases - @PineappleEmperor - 6
 - Fixed drafts being saved and uploaded in plaintext when encryption failed - @PineappleEmperor - 7
 - Fallback credential encryption now uses a random key (or the Flatpak Secret portal) instead of one derived from device metadata, and the storage mode is shown in Settings - @ByAldon & @PineappleEmperor - 8
+- All external links now open through one hardened path - @PineappleEmperor - 9
 
 
 **v0.3.6 - 11-03-2026**

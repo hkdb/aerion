@@ -4,17 +4,16 @@
   // event summary, location, and description fields openable in the
   // user's system browser.
   //
-  // Clicks route through Calendar_OpenURL → coreapi.UI.OpenURL → the
-  // host's hardened resolver (protocol allowlist, Linux portal-first,
-  // xdg-open fallback). Never reaches Wails' BrowserOpenURL directly.
+  // Clicks route through the kit's single external-link opener (backend
+  // protocol allowlist, Linux portal-first, xdg-open fallback). Never
+  // reaches Wails' BrowserOpenURL directly.
   //
   // The component is intentionally inline-only: each token renders as
   // an inline element so consumers can wrap it in any block container
   // (heading, paragraph, whitespace-pre-wrap div).
 
   import { logger } from '$extensions/calendar/frontend/lib/logger'
-  // @ts-ignore - wailsjs bindings
-  import { Calendar_OpenURL } from '$wailsjs/go/app/App.js'
+  import { openExternalURL } from '$lib/components/kit/openExternal'
 
   interface Props {
     text: string | undefined | null
@@ -58,7 +57,7 @@
   function openLink(url: string, e: MouseEvent) {
     e.preventDefault()
     e.stopPropagation()
-    Calendar_OpenURL(url).catch((err: unknown) => {
+    openExternalURL(url).catch((err: unknown) => {
       logger.warn(`openURL failed: ${err}`)
     })
   }

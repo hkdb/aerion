@@ -11,7 +11,7 @@
   import { cn } from '$lib/utils'
   import { Button } from '$lib/components/ui/button'
   // @ts-ignore - wailsjs path
-  import { OpenURL } from '../../../wailsjs/go/app/App.js'
+  import { openExternalURL } from '$lib/components/kit/openExternal'
   import { _ } from '$lib/i18n'
   import { dialogGuardOpen, dialogGuardClose } from '$lib/stores/dialogGuard'
 
@@ -33,11 +33,10 @@
 
   const CHANGELOG_URL = 'https://github.com/hkdb/aerion/blob/main/CHANGELOG.md'
 
-  // Open external links via the backend OpenURL: on Linux it tries the OpenURI
-  // portal first, so links work inside the Flatpak sandbox (where xdg-open —
-  // and thus Wails' BrowserOpenURL — can't reach the host browser).
+  // External links go through the kit's single hardened opener (backend
+  // allowlist, portal-first on Linux so links work inside the Flatpak).
   function openExternal(url: string) {
-    OpenURL(url).catch((err: unknown) => console.error('Failed to open URL:', err))
+    openExternalURL(url).catch((err: unknown) => console.error('Failed to open URL:', err))
   }
 </script>
 

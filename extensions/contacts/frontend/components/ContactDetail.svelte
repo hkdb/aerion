@@ -8,6 +8,7 @@
   import { contactsView, deleteLocalContact } from '$extensions/contacts/frontend/stores/contactsView.svelte'
   import { contactSourcesStore } from '$extensions/contacts/frontend/stores/contactSources.svelte'
   import { toasts } from '$lib/stores/toast'
+  import { isExternalURL, onExternalLinkClick } from '$lib/components/kit/openExternal'
   // @ts-ignore - wailsjs bindings
   import type { v1 } from '$wailsjs/go/models'
 
@@ -225,7 +226,14 @@
           <dd class="m-0 break-words text-foreground">
             {#each contact.urls as u (u.url + (u.type ?? ''))}
               <div class="flex items-baseline gap-2">
-                <a href={u.url} target="_blank" rel="noopener noreferrer" class="text-primary hover:underline">{u.url}</a>
+                {#if isExternalURL(u.url)}
+                  <!-- Only web/mailto URLs become links, and clicks go through the
+                       kit's hardened opener (backend allowlist) — a javascript: or
+                       file: URL from a synced address book is shown as plain text. -->
+                  <a href={u.url} class="text-primary hover:underline break-all" onclick={(e) => onExternalLinkClick(e, u.url)}>{u.url}</a>
+                {:else}
+                  <span class="break-all">{u.url}</span>
+                {/if}
                 {#if u.type}
                   <span class="text-xs text-muted-foreground uppercase">{u.type}</span>
                 {/if}

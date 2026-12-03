@@ -77,8 +77,6 @@ export function Calendar_ListSources():Promise<Array<backend.Source>>;
 
 export function Calendar_LogFrontend(arg1:string,arg2:string):Promise<void>;
 
-export function Calendar_OpenURL(arg1:string):Promise<void>;
-
 export function Calendar_QueryFreeBusy(arg1:Array<string>,arg2:Array<string>,arg3:number,arg4:number):Promise<Array<backend.FreeBusyResult>>;
 
 export function Calendar_RenameSource(arg1:string,arg2:string):Promise<void>;

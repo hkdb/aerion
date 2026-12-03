@@ -4,7 +4,7 @@
   import { Button } from '$lib/components/ui/button'
   import Switch from '$lib/components/ui/switch/Switch.svelte'
   // @ts-ignore - wailsjs path
-  import { BrowserOpenURL } from '../../../wailsjs/runtime/runtime'
+  import { openExternalURL } from '$lib/components/kit/openExternal'
   import { _ } from '$lib/i18n'
   import { dialogGuardOpen, dialogGuardClose } from '$lib/stores/dialogGuard'
 
@@ -30,11 +30,11 @@
   const TERMS_URL = 'https://github.com/hkdb/aerion/blob/main/docs/TERMS.md'
 
   function openPrivacyPolicy() {
-    BrowserOpenURL(PRIVACY_URL)
+    openExternalURL(PRIVACY_URL).catch((err: unknown) => console.error('Failed to open URL:', err))
   }
 
   function openTermsOfService() {
-    BrowserOpenURL(TERMS_URL)
+    openExternalURL(TERMS_URL).catch((err: unknown) => console.error('Failed to open URL:', err))
   }
 
   function handleAccept() {

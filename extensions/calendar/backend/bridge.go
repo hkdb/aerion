@@ -504,7 +504,7 @@ func (b *CalendarBridge) Calendar_GetEvent(eventID string) (*Event, error) {
 	// is plaintext (CalDAV/Teams .ics, Graph text bodies) — leave it in
 	// ev.Description for the frontend to render via Linkified +
 	// whitespace-pre-wrap, so newlines survive and bare URLs stay clickable
-	// through the hardened Calendar_OpenURL resolver.
+	// through the kit's hardened external-link opener.
 	//
 	// Detect on the column (the reliable full body), NOT a re-parse of
 	// ev.ICSBlob: go-ical truncates long folded values (an 1858-char Exchange
@@ -590,25 +590,6 @@ func (b *CalendarBridge) Calendar_DismissAlarm(alarmID string) error {
 		return err
 	}
 	return b.api.store.MarkAlarmDismissed(alarmID)
-}
-
-// Calendar_OpenURL opens the given URL in the user's system browser via
-// coreapi.UI.OpenURL → the host's hardened resolver (protocol allowlist,
-// Linux portal-first, xdg-open fallback). Used by EventDetail to make
-// URLs in summary/location/description clickable.
-//
-// Gated by gateEnabled() per R16. ensureInit() is intentionally NOT called
-// — OpenURL touches no lazy-initialized state (no store, no syncer, no
-// alarm scheduler), so calling ensureInit would burn the sync.Once for
-// nothing. Only the host's stateless URL resolver is invoked.
-func (b *CalendarBridge) Calendar_OpenURL(url string) error {
-	if !b.gateEnabled() {
-		return errors.New("calendar: extension disabled")
-	}
-	if b.deps.Core == nil {
-		return errors.New("calendar: core not available")
-	}
-	return b.deps.Core.UI().OpenURL(url)
 }
 
 // Calendar_LogFrontend emits a log message from the calendar extension's

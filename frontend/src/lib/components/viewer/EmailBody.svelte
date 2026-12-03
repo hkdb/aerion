@@ -1,7 +1,7 @@
 <script lang="ts">
   import Icon from '@iconify/svelte'
-  import { BrowserOpenURL } from '../../../../wailsjs/runtime/runtime'
-  import { GetInlineAttachments, AddImageAllowlist, OpenURL } from '../../../../wailsjs/go/app/App'
+  import { GetInlineAttachments, AddImageAllowlist } from '../../../../wailsjs/go/app/App'
+  import { openExternalURL } from '$lib/components/kit/openExternal'
   import { getCached, setCache } from '../../stores/inlineAttachmentCache'
   import { isImageAllowedSync, refreshImageAllowlist } from '$lib/stores/imageAllowlist.svelte'
   import { setFocusedPane, focusPreviousPane, focusNextPane } from '$lib/stores/keyboard.svelte'
@@ -406,31 +406,17 @@ ${processedHtml}
     safeOpenURL(url)
   }
 
-  // Helper function to safely open URLs
-  // Uses our custom OpenURL backend function which properly handles shell escaping
+  // Opens a link from the message through the single hardened opener
+  // (backend allowlist + portal-first launch). A rejected or failed open is
+  // logged and shown; there is deliberately no fallback that could bypass
+  // the allowlist.
   async function safeOpenURL(url: string) {
-    console.log('[EmailBody] Opening URL:', url)
-
-    // Validate URL format first
     try {
-      new URL(url) // Validate it's a proper URL
-
-      // Use our backend OpenURL function which properly handles shell escaping
-      try {
-        await OpenURL(url)
-        toasts.info($_('toast.linkOpened'))
-      } catch (err) {
-        console.error('[EmailBody] OpenURL failed:', err)
-        // Fallback to direct BrowserOpenURL
-        try {
-          BrowserOpenURL(url)
-          toasts.info($_('toast.linkOpened'))
-        } catch (err2) {
-          console.error('[EmailBody] BrowserOpenURL also failed:', err2)
-        }
-      }
-    } catch (e) {
-      console.error('[EmailBody] Invalid URL:', url, e)
+      await openExternalURL(url)
+      toasts.info($_('toast.linkOpened'))
+    } catch (err) {
+      console.error('[EmailBody] OpenURL failed:', url, err)
+      toasts.error((err as Error)?.message ?? String(err))
     }
   }
 

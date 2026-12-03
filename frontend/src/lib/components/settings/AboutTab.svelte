@@ -3,7 +3,7 @@
   import Icon from '@iconify/svelte'
   // @ts-ignore - wailsjs path
   import { GetAppInfo } from '../../../../wailsjs/go/app/App.js'
-  import { BrowserOpenURL } from '../../../../wailsjs/runtime/runtime'
+  import { openExternalURL } from '$lib/components/kit/openExternal'
   import logo from '../../../assets/images/logo-universal.png'
   import { _ } from '$lib/i18n'
 
@@ -33,16 +33,16 @@
 
   function openWebsite() {
     if (appInfo?.website) {
-      BrowserOpenURL(appInfo.website)
+      openExternalURL(appInfo.website).catch((err: unknown) => console.error('Failed to open URL:', err))
     }
   }
 
   function openPrivacyPolicy() {
-    BrowserOpenURL(PRIVACY_URL)
+    openExternalURL(PRIVACY_URL).catch((err: unknown) => console.error('Failed to open URL:', err))
   }
 
   function openTermsOfService() {
-    BrowserOpenURL(TERMS_URL)
+    openExternalURL(TERMS_URL).catch((err: unknown) => console.error('Failed to open URL:', err))
   }
 </script>
 

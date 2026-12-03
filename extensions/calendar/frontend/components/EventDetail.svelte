@@ -26,7 +26,7 @@
   // @ts-ignore - wailsjs bindings
   import { Calendar_GetEvent } from '$wailsjs/go/app/App.js'
   // @ts-ignore - wailsjs bindings
-  import { Calendar_OpenURL } from '$wailsjs/go/app/App.js'
+  import { openExternalURL } from '$lib/components/kit/openExternal'
   // @ts-ignore - wailsjs bindings
   import type { backend } from '$wailsjs/go/models'
 
@@ -54,7 +54,7 @@
       if (!href) return
       e.preventDefault()
       e.stopPropagation()
-      Calendar_OpenURL(href).catch((err: unknown) => logger.warn(`openURL failed: ${err}`))
+      openExternalURL(href).catch((err: unknown) => logger.warn(`openURL failed: ${err}`))
     }
     el.addEventListener('click', onClick)
     return () => el.removeEventListener('click', onClick)
@@ -477,7 +477,7 @@
       <!-- About — one field, two render modes. HTML bodies (Exchange/Graph
            rich text) are sanitized host-side and rendered as HTML. Plaintext
            bodies render via Linkified (clickable URLs through the hardened
-           Calendar_OpenURL resolver) inside a whitespace-pre-wrap wrapper so
+           kit external-link opener) inside a whitespace-pre-wrap wrapper so
            newlines survive. Guard blocks are mutually exclusive. -->
       {#if event.descriptionHTML && event.descriptionHTML !== ''}
         <div>

@@ -97,6 +97,13 @@ Companion docs:
   `extensions/<name>/frontend/components/`. Use the `$extensions/<name>/...`
   Vite/tsconfig path alias to import them. Use `$wailsjs` for generated
   Wails bindings. Use `$lib` for kit primitives.
+- **R21a.** External links (anything that leaves the app) open through
+  `$lib/components/kit/openExternal.ts` (`openExternalURL` /
+  `onExternalLinkClick`), which calls the host's `OpenURL` binding —
+  protocol allowlist, portal-first on Linux. Never call Wails'
+  `BrowserOpenURL` and never add a per-extension `<Name>_OpenURL` bridge
+  method for a frontend link; `coreapi.UI.OpenURL` exists for Go-side
+  extension code only.
 
 ## 6 · Host wiring (the only place core code touches an extension)
 
