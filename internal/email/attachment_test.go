@@ -105,6 +105,7 @@ func TestSafeFilename(t *testing.T) {
 		"sub/dir/file.txt":     "file.txt",
 		`C:\Users\x\y.doc`:     "y.doc",
 		"=?UTF-8?B?5Lit5paH?=": "=?UTF-8?B?5Lit5paH?=",
+		"invoice\u202Efdp.exe": "invoicefdp.exe",
 	}
 	for in, want := range cases {
 		if got := SafeFilename(in); got != want {
@@ -199,5 +200,20 @@ func TestAttachmentContent_DecodedOnce(t *testing.T) {
 	}
 	if !bytes.Equal(decoded, png) {
 		t.Errorf("inline image = %q, want %q", decoded, png)
+	}
+}
+
+func TestIsDangerousFilename(t *testing.T) {
+	dangerous := []string{"setup.exe", "run.BAT", "x.js", "link.lnk", "page.hta", "deploy.sh", "Tool.app", "report.pdf.exe", "invoice\u202Efdp.exe", "installer.msi", "mac.command"}
+	for _, n := range dangerous {
+		if !IsDangerousFilename(n) {
+			t.Errorf("IsDangerousFilename(%q) = false, want true", n)
+		}
+	}
+	safe := []string{"report.pdf", "notes.docx", "photo.PNG", "readme.txt", "archive.zip", "noext", "", "data.csv", "invite.ics"}
+	for _, n := range safe {
+		if IsDangerousFilename(n) {
+			t.Errorf("IsDangerousFilename(%q) = true, want false", n)
+		}
 	}
 }

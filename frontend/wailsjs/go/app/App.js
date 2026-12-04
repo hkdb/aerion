@@ -786,6 +786,10 @@ export function InitiateShutdown() {
   return window['go']['app']['App']['InitiateShutdown']();
 }
 
+export function IsDangerousAttachmentName(arg1) {
+  return window['go']['app']['App']['IsDangerousAttachmentName'](arg1);
+}
+
 export function IsExtensionEnabled(arg1) {
   return window['go']['app']['App']['IsExtensionEnabled'](arg1);
 }
@@ -922,20 +926,20 @@ export function NotifyStartupComplete() {
   return window['go']['app']['App']['NotifyStartupComplete']();
 }
 
-export function OpenAttachment(arg1) {
-  return window['go']['app']['App']['OpenAttachment'](arg1);
+export function OpenAttachment(arg1, arg2) {
+  return window['go']['app']['App']['OpenAttachment'](arg1, arg2);
 }
 
 export function OpenComposerWindow(arg1, arg2, arg3, arg4, arg5) {
   return window['go']['app']['App']['OpenComposerWindow'](arg1, arg2, arg3, arg4, arg5);
 }
 
-export function OpenEncryptedAttachment(arg1, arg2) {
-  return window['go']['app']['App']['OpenEncryptedAttachment'](arg1, arg2);
+export function OpenEncryptedAttachment(arg1, arg2, arg3) {
+  return window['go']['app']['App']['OpenEncryptedAttachment'](arg1, arg2, arg3);
 }
 
-export function OpenFile(arg1) {
-  return window['go']['app']['App']['OpenFile'](arg1);
+export function OpenFile(arg1, arg2) {
+  return window['go']['app']['App']['OpenFile'](arg1, arg2);
 }
 
 export function OpenFolder(arg1) {

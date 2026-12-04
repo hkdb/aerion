@@ -1,6 +1,7 @@
 package app
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -136,8 +137,10 @@ func (a *App) DownloadAttachment(attachmentID, savePath string) (string, error) 
 	return localPath, nil
 }
 
-// OpenAttachment downloads (if needed) and opens an attachment with the default application
-func (a *App) OpenAttachment(attachmentID string) error {
+// OpenAttachment downloads (if needed) and opens an attachment with the
+// default application. confirmed must be true to open a file type the OS
+// would run as a program (see IsDangerousAttachmentName); the UI asks first.
+func (a *App) OpenAttachment(attachmentID string, confirmed bool) error {
 	// Download if not already downloaded
 	localPath, err := a.DownloadAttachment(attachmentID, "")
 	if err != nil {
@@ -145,8 +148,19 @@ func (a *App) OpenAttachment(attachmentID string) error {
 	}
 
 	// Open with default application using runtime
-	return a.openFile(localPath)
+	return a.openFile(localPath, confirmed)
 }
+
+// IsDangerousAttachmentName reports whether a file with this name would be
+// handed to the OS as a program or script when opened, so the UI can ask
+// for confirmation before downloading and opening it.
+func (a *App) IsDangerousAttachmentName(filename string) bool {
+	return email.IsDangerousFilename(filename)
+}
+
+// ErrDangerousAttachment is returned when a program-like file is opened
+// without confirmation.
+var ErrDangerousAttachment = errors.New("this file type can run programs on this computer; confirm before opening")
 
 // SaveAttachmentAs shows a Save As dialog and saves the attachment to the user-selected location
 // Returns the path where the file was saved, or empty string if cancelled
@@ -219,7 +233,13 @@ func (a *App) SaveAttachmentAs(attachmentID string) (string, error) {
 }
 
 // openFile opens a file with the system default application
-func (a *App) openFile(path string) error {
+func (a *App) openFile(path string, allowDangerous bool) error {
+	// Never hand a program or script to the OS without the user having
+	// confirmed it — the frontend asks via IsDangerousAttachmentName first.
+	if !allowDangerous && email.IsDangerousFilename(filepath.Base(path)) {
+		return fmt.Errorf("%s: %w", filepath.Base(path), ErrDangerousAttachment)
+	}
+
 	if runtime.GOOS == "linux" && platform.IsFlatpak() {
 		if platform.IsDocPortalPath(path) {
 			wailsRuntime.EventsEmit(a.ctx, "flatpak:filesystem-dialog")
@@ -288,12 +308,13 @@ func (a *App) validateOpenPath(path string) error {
 	return fmt.Errorf("path %q is outside allowed directories", path)
 }
 
-// OpenFile opens a file with the system default application (exposed to frontend)
-func (a *App) OpenFile(path string) error {
+// OpenFile opens a file with the system default application (exposed to
+// frontend). confirmed must be true for program-like file types.
+func (a *App) OpenFile(path string, confirmed bool) error {
 	if err := a.validateOpenPath(path); err != nil {
 		return err
 	}
-	return a.openFile(path)
+	return a.openFile(path, confirmed)
 }
 
 // OpenFolder opens the folder containing a file in the system file manager
@@ -563,13 +584,14 @@ func (a *App) SaveEncryptedAttachmentAs(messageID, filename string) (string, err
 	return a.DownloadEncryptedAttachment(messageID, filename, savePath)
 }
 
-// OpenEncryptedAttachment decrypts an encrypted message, extracts and opens an attachment.
-func (a *App) OpenEncryptedAttachment(messageID, filename string) error {
+// OpenEncryptedAttachment decrypts an encrypted message, extracts and opens
+// an attachment. confirmed must be true for program-like file types.
+func (a *App) OpenEncryptedAttachment(messageID, filename string, confirmed bool) error {
 	localPath, err := a.DownloadEncryptedAttachment(messageID, filename, "")
 	if err != nil {
 		return err
 	}
-	return a.openFile(localPath)
+	return a.openFile(localPath, confirmed)
 }
 
 // SaveAllEncryptedAttachments shows a folder picker and saves all attachments from an encrypted message.

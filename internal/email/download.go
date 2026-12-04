@@ -13,7 +13,9 @@ import (
 
 	gomessage "github.com/emersion/go-message"
 	msgcharset "github.com/emersion/go-message/charset"
+	"github.com/hkdb/aerion/internal/logging"
 	"github.com/hkdb/aerion/internal/message"
+	"github.com/hkdb/aerion/internal/platform"
 	"golang.org/x/text/encoding/htmlindex"
 )
 
@@ -259,23 +261,79 @@ func (d *AttachmentDownloader) SaveAttachment(att *message.Attachment, content [
 		return "", fmt.Errorf("failed to write attachment: %w", err)
 	}
 
+	// Tell the OS this file came from the network (Windows Mark of the Web,
+	// macOS quarantine) so SmartScreen / Protected View / Gatekeeper apply
+	// when it is opened. Best effort: some filesystems cannot carry the mark.
+	if err := platform.MarkDownloaded(savePath); err != nil {
+		log := logging.WithComponent("email")
+		log.Warn().Err(err).Str("path", savePath).Msg("Could not mark attachment as downloaded")
+	}
+
 	return savePath, nil
 }
 
 // SafeFilename reduces a sender-controlled attachment name to a single path
 // element that cannot leave the folder it is joined to: directory parts are
 // dropped (both separator styles, so Windows-style traversal is reduced on
-// every platform), leading dots are removed so mail can never produce a
-// hidden file such as a shell startup file, and anything left that is empty
-// or non-local becomes "attachment". Used for every on-disk name derived
-// from a message; the name used to locate the MIME part is not changed.
+// every platform), Unicode direction-override characters are removed so the
+// displayed and saved name cannot disguise the real extension, leading dots
+// are removed so mail can never produce a hidden file such as a shell
+// startup file, and anything left that is empty or non-local becomes
+// "attachment". Used for every on-disk name derived from a message; the name
+// used to locate the MIME part is not changed.
 func SafeFilename(name string) string {
+	name = StripBidiControls(name)
 	name = filepath.Base(strings.ReplaceAll(name, "\\", "/"))
 	name = strings.TrimLeft(name, ".")
 	if name == "" || name == "/" || !filepath.IsLocal(name) {
 		return "attachment"
 	}
 	return name
+}
+
+// StripBidiControls removes the Unicode bidirectional control characters
+// (embeddings, overrides, isolates and marks) that can make a filename read
+// differently from what it is, e.g. "invoice‮fdp.exe".
+func StripBidiControls(s string) string {
+	return strings.Map(func(r rune) rune {
+		switch {
+		case r >= 0x202A && r <= 0x202E, // LRE, RLE, PDF, LRO, RLO
+			r >= 0x2066 && r <= 0x2069, // LRI, RLI, FSI, PDI
+			r == 0x200E, r == 0x200F,   // LRM, RLM
+			r == 0x061C: // ALM
+			return -1
+		}
+		return r
+	}, s)
+}
+
+// dangerousExtensions lists file types the host OS will run or interpret
+// when opened rather than display: Windows executables and scripts, macOS
+// bundles and installers, and Unix shell scripts. Archives are not listed —
+// deciding what to do with their contents belongs to the archive tool.
+var dangerousExtensions = map[string]struct{}{
+	// Windows
+	"exe": {}, "com": {}, "bat": {}, "cmd": {}, "scr": {}, "pif": {}, "msi": {}, "msp": {},
+	"msc": {}, "cpl": {}, "hta": {}, "js": {}, "jse": {}, "vbs": {}, "vbe": {}, "wsf": {},
+	"wsh": {}, "ps1": {}, "psm1": {}, "reg": {}, "lnk": {}, "inf": {}, "scf": {}, "url": {},
+	"jar": {}, "appref-ms": {},
+	// macOS
+	"app": {}, "command": {}, "dmg": {}, "pkg": {}, "terminal": {}, "workflow": {},
+	// Unix
+	"sh": {}, "bash": {}, "zsh": {}, "run": {}, "desktop": {},
+}
+
+// IsDangerousFilename reports whether opening a file with this name hands it
+// to the OS as a program or script rather than a document. The check uses
+// the final extension of the bidi-stripped name, so "report.pdf.exe" and a
+// direction-override disguise are both caught.
+func IsDangerousFilename(name string) bool {
+	ext := strings.ToLower(strings.TrimPrefix(filepath.Ext(StripBidiControls(name)), "."))
+	if ext == "" {
+		return false
+	}
+	_, dangerous := dangerousExtensions[ext]
+	return dangerous
 }
 
 // UniquePath joins dir and name, appending _1, _2, … before the extension
