@@ -2,7 +2,6 @@ package app
 
 import (
 	"fmt"
-	"strings"
 
 	"github.com/hkdb/aerion/internal/account"
 	"github.com/hkdb/aerion/internal/certificate"
@@ -524,8 +523,11 @@ func (a *App) SendReadReceipt(accountID, messageID string) error {
 		return fmt.Errorf("failed to authenticate to SMTP: %w", err)
 	}
 
-	// Extract recipient email
-	recipientEmail := extractEmailFromHeader(msg.ReadReceiptTo)
+	// Same parse as BuildMDN's To header, so RCPT and To can never disagree
+	recipientEmail, err := smtp.ParseReceiptRecipient(msg.ReadReceiptTo)
+	if err != nil {
+		return err
+	}
 
 	// Send the MDN
 	if err := client.SendMail(fromEmail, []string{recipientEmail}, mdnBytes); err != nil {
@@ -560,20 +562,4 @@ func (a *App) IgnoreReadReceipt(accountID, messageID string) error {
 		Msg("Read receipt ignored")
 
 	return nil
-}
-
-// extractEmailFromHeader extracts the email address from a header value
-// e.g., "John Doe <john@example.com>" -> "john@example.com"
-func extractEmailFromHeader(header string) string {
-	header = strings.TrimSpace(header)
-
-	// Check if it's in "Name <email>" format
-	if start := strings.Index(header, "<"); start != -1 {
-		if end := strings.Index(header, ">"); end > start {
-			return header[start+1 : end]
-		}
-	}
-
-	// Otherwise, assume it's just an email address
-	return header
 }

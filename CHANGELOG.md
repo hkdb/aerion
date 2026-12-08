@@ -16,6 +16,7 @@
 - Fallback credential encryption now uses a random key (or the Flatpak Secret portal) instead of one derived from device metadata, and the storage mode is shown in Settings - @ByAldon & @PineappleEmperor - 8
 - All external links now open through one hardened path - @PineappleEmperor - 9
 - Added more guard rails on attachments - @PineappleEmperor - 10
+- Hardened read receipts against header injection - @PineappleEmperor - 11
 
 
 **v0.3.6 - 11-03-2026**
