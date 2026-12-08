@@ -41,7 +41,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v6
         with:
-          go-version: '1.25'
+          go-version: '1.26'
           cache: true
 
       - name: Set up Node.js
@@ -50,9 +50,10 @@ jobs:
           node-version: '24'
 
       - name: Install Wails CLI
-        # Pin to the library version in go.mod. @latest broke the release when
-        # Wails 2.17.1 started requiring Go 1.26 while the runner has 1.25.
-        run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.16.0
+        # Pin to the library version in go.mod and keep it in step with the
+        # setup-go version above. @latest once broke a release when the CLI
+        # moved ahead of the runner's Go.
+        run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.1
 
       - name: Install Linux dependencies
         if: matrix.platform == 'linux'
