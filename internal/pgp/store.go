@@ -241,8 +241,17 @@ func (s *Store) GetDefaultKey(accountID string) (*Key, string, error) {
 	return key, publicKeyArmored, nil
 }
 
-// CacheSenderKey stores or updates a sender's public key from a signed message
+// CacheSenderKey stores or updates a sender's public key whose address is
+// known to be right (signed message, manual import, key chosen by the user).
 func (s *Store) CacheSenderKey(email, armoredPublicKey, source string) error {
+	return s.CacheSenderKeyVerified(email, armoredPublicKey, source, true)
+}
+
+// CacheSenderKeyVerified stores or updates a sender's public key.
+// addressVerified is false when a lookup for email returned a key that does
+// not carry that address in any user ID; the key is kept but flagged. A key
+// already trusted is never downgraded by a later unverified re-cache.
+func (s *Store) CacheSenderKeyVerified(email, armoredPublicKey, source string, addressVerified bool) error {
 	entities, err := ParseArmoredKey(armoredPublicKey)
 	if err != nil {
 		return fmt.Errorf("failed to parse public key: %w", err)
@@ -257,13 +266,51 @@ func (s *Store) CacheSenderKey(email, armoredPublicKey, source string) error {
 	_, err = s.db.Exec(`
 		INSERT INTO pgp_sender_keys (id, email, key_id, fingerprint, user_id,
 			algorithm, key_size, created_at_key, expires_at_key, public_key_armored,
-			source, collected_at, last_seen_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			source, collected_at, last_seen_at, address_verified)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(fingerprint) DO UPDATE SET
-			last_seen_at = excluded.last_seen_at`,
+			last_seen_at = excluded.last_seen_at,
+			address_verified = MAX(address_verified, excluded.address_verified)`,
 		id, email, meta.KeyID, meta.Fingerprint, meta.UserID,
 		meta.Algorithm, meta.KeySize, meta.CreatedAtKey, meta.ExpiresAtKey,
-		armoredPublicKey, source, now, now,
+		armoredPublicKey, source, now, now, addressVerified,
+	)
+	return err
+}
+
+// GetUnverifiedSenderKeys returns, for each email whose newest cached key
+// (the one encryption would use) is not address-verified, that key's user ID
+// so the composer can show who the key actually names.
+func (s *Store) GetUnverifiedSenderKeys(emails []string) (map[string]string, error) {
+	result := make(map[string]string)
+	for _, email := range emails {
+		var userID string
+		var verified bool
+		err := s.db.QueryRow(`
+			SELECT user_id, address_verified FROM pgp_sender_keys
+			WHERE email = ? ORDER BY last_seen_at DESC LIMIT 1`, email,
+		).Scan(&userID, &verified)
+		if err == sql.ErrNoRows {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		if verified {
+			continue
+		}
+		result[email] = userID
+	}
+	return result, nil
+}
+
+// TrustSenderKey marks the newest cached key for email as address-verified:
+// the user has confirmed the key belongs to that address.
+func (s *Store) TrustSenderKey(email string) error {
+	_, err := s.db.Exec(`
+		UPDATE pgp_sender_keys SET address_verified = 1
+		WHERE id = (SELECT id FROM pgp_sender_keys WHERE email = ? ORDER BY last_seen_at DESC LIMIT 1)`,
+		email,
 	)
 	return err
 }
@@ -272,7 +319,8 @@ func (s *Store) CacheSenderKey(email, armoredPublicKey, source string) error {
 func (s *Store) GetSenderKeys(email string) ([]*SenderKey, error) {
 	rows, err := s.db.Query(`
 		SELECT id, email, key_id, fingerprint, user_id, algorithm, key_size,
-			created_at_key, expires_at_key, source, collected_at, last_seen_at
+			created_at_key, expires_at_key, source, collected_at, last_seen_at,
+			address_verified
 		FROM pgp_sender_keys WHERE email = ?
 		ORDER BY last_seen_at DESC`, email,
 	)
@@ -288,7 +336,8 @@ func (s *Store) GetSenderKeys(email string) ([]*SenderKey, error) {
 func (s *Store) ListAllSenderKeys() ([]*SenderKey, error) {
 	rows, err := s.db.Query(`
 		SELECT id, email, key_id, fingerprint, user_id, algorithm, key_size,
-			created_at_key, expires_at_key, source, collected_at, last_seen_at
+			created_at_key, expires_at_key, source, collected_at, last_seen_at,
+			address_verified
 		FROM pgp_sender_keys
 		ORDER BY last_seen_at DESC`,
 	)
@@ -309,7 +358,7 @@ func (s *Store) scanSenderKeys(rows *sql.Rows) ([]*SenderKey, error) {
 		if err := rows.Scan(
 			&sk.ID, &sk.Email, &sk.KeyID, &sk.Fingerprint, &sk.UserID,
 			&sk.Algorithm, &sk.KeySize, &createdAtKey, &expiresAtKey,
-			&sk.Source, &sk.CollectedAt, &sk.LastSeenAt,
+			&sk.Source, &sk.CollectedAt, &sk.LastSeenAt, &sk.AddressVerified,
 		); err != nil {
 			return nil, err
 		}

@@ -168,6 +168,15 @@
   let pgpEncryptMessage = $state(false)
   let showPGPEncryptOption = $state(false)  // Only show if account has a PGP key
   let recipientPGPKeyStatus = $state<Record<string, boolean>>({})
+  // Recipients whose only key was found for a different address (email → key user ID)
+  let unverifiedPGPKeys = $state<Record<string, string>>({})
+  let unverifiedPGPKeyRecipients = $derived.by(() => {
+    if (!pgpEncryptMessage) return []
+    const allRecipients = [...toRecipients, ...ccRecipients, ...bccRecipients]
+    return allRecipients
+      .map(r => r.address)
+      .filter(email => email && unverifiedPGPKeys[email] !== undefined)
+  })
   let missingPGPKeyRecipients = $derived.by(() => {
     if (!pgpEncryptMessage) return []
     const allRecipients = [...toRecipients, ...ccRecipients, ...bccRecipients]
@@ -253,10 +262,41 @@
             }
           } catch { /* silent — lookup failure is not an error for the user */ }
         }
+        unverifiedPGPKeys = await api.getUnverifiedRecipientPGPKeys(emails)
       } catch (err) {
         console.error('Failed to check recipient PGP keys:', err)
       }
     }, 300)
+  }
+
+  async function refreshRecipientPGPKeys() {
+    const allEmails = [...toRecipients, ...ccRecipients, ...bccRecipients]
+      .map(r => r.address).filter(Boolean)
+    recipientPGPKeyStatus = await api.checkRecipientPGPKeys(allEmails)
+    unverifiedPGPKeys = await api.getUnverifiedRecipientPGPKeys(allEmails)
+  }
+
+  async function handleTrustRecipientPGPKey(email: string) {
+    try {
+      await api.trustRecipientPGPKey(email)
+      await refreshRecipientPGPKeys()
+    } catch (err) {
+      console.error('Failed to trust recipient PGP key:', err)
+    }
+  }
+
+  // Import a key file for one recipient; the file replaces whatever lookup found.
+  async function handleImportPGPKeyFor(email: string) {
+    try {
+      const filePath = await api.pickRecipientPGPKeyFile()
+      if (!filePath) return
+      await api.importRecipientPGPKey(email, filePath)
+      addToast({ type: 'success', message: $_('composer.pgpKeyImported', { values: { email } }) })
+      await refreshRecipientPGPKeys()
+    } catch (err) {
+      console.error('Failed to import recipient PGP key:', err)
+      addToast({ type: 'error', message: $_('composer.failedToImportPGPKey') })
+    }
   }
 
   async function handleImportRecipientCert() {
@@ -285,9 +325,7 @@
       if (missingPGPKeyRecipients.length > 0) {
         await api.importRecipientPGPKey(missingPGPKeyRecipients[0], filePath)
         addToast({ type: 'success', message: $_('composer.pgpKeyImported', { values: { email: missingPGPKeyRecipients[0] } }) })
-        const allEmails = [...toRecipients, ...ccRecipients, ...bccRecipients]
-          .map(r => r.address).filter(Boolean)
-        recipientPGPKeyStatus = await api.checkRecipientPGPKeys(allEmails)
+        await refreshRecipientPGPKeys()
       }
     } catch (err) {
       console.error('Failed to import recipient PGP key:', err)
@@ -2211,6 +2249,18 @@
         <button onclick={handleImportRecipientPGPKey} class="px-2 py-0.5 rounded bg-amber-200 dark:bg-amber-800 hover:bg-amber-300 dark:hover:bg-amber-700 font-medium transition-colors">{$_('composer.import')}</button>
         <button onclick={() => pgpEncryptMessage = false} class="px-2 py-0.5 rounded hover:bg-amber-200 dark:hover:bg-amber-800 font-medium transition-colors">{$_('common.cancel')}</button>
       </div>
+    {/if}
+
+    <!-- PGP key found for a different address (lookup via a key server that does not verify addresses) -->
+    {#if pgpEncryptMessage && unverifiedPGPKeyRecipients.length > 0}
+      {#each unverifiedPGPKeyRecipients as email (email)}
+        <div class="flex items-center gap-2 text-xs px-3 py-1.5 bg-amber-50 dark:bg-amber-950/30 border-t border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300">
+          <Icon icon="mdi:key-alert" class="w-3.5 h-3.5 flex-shrink-0" />
+          <span class="flex-1">{$_('composer.pgpKeyAddressMismatch', { values: { email, uids: unverifiedPGPKeys[email] || '?' } })}</span>
+          <button onclick={() => handleTrustRecipientPGPKey(email)} class="px-2 py-0.5 rounded bg-amber-200 dark:bg-amber-800 hover:bg-amber-300 dark:hover:bg-amber-700 font-medium transition-colors">{$_('composer.trustKey')}</button>
+          <button onclick={() => handleImportPGPKeyFor(email)} class="px-2 py-0.5 rounded hover:bg-amber-200 dark:hover:bg-amber-800 font-medium transition-colors">{$_('composer.import')}</button>
+        </div>
+      {/each}
     {/if}
 
     <!-- Footer -->

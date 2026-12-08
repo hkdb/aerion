@@ -746,6 +746,10 @@ export function GetUnifiedInboxUnreadCount() {
   return window['go']['app']['App']['GetUnifiedInboxUnreadCount']();
 }
 
+export function GetUnverifiedRecipientPGPKeys(arg1) {
+  return window['go']['app']['App']['GetUnverifiedRecipientPGPKeys'](arg1);
+}
+
 export function HasPGPKey(arg1) {
   return window['go']['app']['App']['HasPGPKey'](arg1);
 }
@@ -1320,6 +1324,10 @@ export function TestSMTPConnection(arg1, arg2, arg3, arg4, arg5, arg6) {
 
 export function Trash(arg1) {
   return window['go']['app']['App']['Trash'](arg1);
+}
+
+export function TrustRecipientPGPKey(arg1) {
+  return window['go']['app']['App']['TrustRecipientPGPKey'](arg1);
 }
 
 export function Undo() {

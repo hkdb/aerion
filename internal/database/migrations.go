@@ -1395,4 +1395,16 @@ var migrations = []Migration{
 				WHERE a.smtp_host != '' AND a.smtp_host != a.imap_host;
 		`,
 	},
+	{
+		Version: 46,
+		SQL: `
+			-- Whether the address a cached public key is filed under appears in
+			-- the key's own user IDs. Key-server lookups can return a key for a
+			-- different address (substring search); such keys are kept but
+			-- flagged so the composer can warn, and the user can trust them.
+			-- Existing rows were keyed by an address on the key or chosen by
+			-- the user, so they are verified.
+			ALTER TABLE pgp_sender_keys ADD COLUMN address_verified INTEGER NOT NULL DEFAULT 1;
+		`,
+	},
 }

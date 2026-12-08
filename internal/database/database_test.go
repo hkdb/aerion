@@ -201,6 +201,10 @@ func TestMigrationV32_LocalRecordIDsRewrittenToUUIDs(t *testing.T) {
 	if _, err := db.Exec(`ALTER TABLE drafts DROP COLUMN reply_to`); err != nil {
 		t.Fatalf("drop drafts.reply_to for re-migrate: %v", err)
 	}
+	// And v46's address_verified on pgp_sender_keys.
+	if _, err := db.Exec(`ALTER TABLE pgp_sender_keys DROP COLUMN address_verified`); err != nil {
+		t.Fatalf("drop pgp_sender_keys.address_verified for re-migrate: %v", err)
+	}
 
 	// Re-run migrations — migration 32 should rewrite the seeded local- id.
 	if err := db.Migrate(); err != nil {
@@ -356,6 +360,10 @@ func TestMigrationV33_CleansExistingOrphans(t *testing.T) {
 	// And v43's reply_to on drafts.
 	if _, err := db.Exec(`ALTER TABLE drafts DROP COLUMN reply_to`); err != nil {
 		t.Fatalf("drop drafts.reply_to for re-migrate: %v", err)
+	}
+	// And v46's address_verified on pgp_sender_keys.
+	if _, err := db.Exec(`ALTER TABLE pgp_sender_keys DROP COLUMN address_verified`); err != nil {
+		t.Fatalf("drop pgp_sender_keys.address_verified for re-migrate: %v", err)
 	}
 
 	// Seed: orphan state row whose addressbook doesn't exist. Pre-migration,

@@ -740,6 +740,11 @@
                 <span class="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground font-medium flex-shrink-0">
                   {key.source}
                 </span>
+                {#if !key.addressVerified}
+                  <span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 font-medium flex-shrink-0" title={key.userId}>
+                    {$_('security.addressUnverified')}
+                  </span>
+                {/if}
                 <span class="text-xs text-muted-foreground flex-shrink-0">
                   {formatDate(key.lastSeenAt)}
                 </span>

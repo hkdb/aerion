@@ -2366,6 +2366,7 @@ export namespace pgp {
 	    collectedAt: any;
 	    // Go type: time
 	    lastSeenAt: any;
+	    addressVerified: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new SenderKey(source);
@@ -2385,6 +2386,7 @@ export namespace pgp {
 	        this.source = source["source"];
 	        this.collectedAt = this.convertValues(source["collectedAt"], null);
 	        this.lastSeenAt = this.convertValues(source["lastSeenAt"], null);
+	        this.addressVerified = source["addressVerified"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

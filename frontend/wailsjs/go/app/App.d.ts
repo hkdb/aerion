@@ -391,6 +391,8 @@ export function GetUnifiedInboxCount(arg1:string):Promise<number>;
 
 export function GetUnifiedInboxUnreadCount():Promise<number>;
 
+export function GetUnverifiedRecipientPGPKeys(arg1:Array<string>):Promise<Record<string, string>>;
+
 export function HasPGPKey(arg1:string):Promise<boolean>;
 
 export function HasSMIMECertificate(arg1:string):Promise<boolean>;
@@ -678,6 +680,8 @@ export function TestOAuthConnection(arg1:string):Promise<void>;
 export function TestSMTPConnection(arg1:string,arg2:number,arg3:string,arg4:string,arg5:string,arg6:string):Promise<void>;
 
 export function Trash(arg1:Array<string>):Promise<boolean>;
+
+export function TrustRecipientPGPKey(arg1:string):Promise<void>;
 
 export function Undo():Promise<string>;
 

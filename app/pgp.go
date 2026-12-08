@@ -235,6 +235,18 @@ func (a *App) CheckRecipientPGPKeys(emails []string) (map[string]bool, error) {
 	return result, nil
 }
 
+// GetUnverifiedRecipientPGPKeys returns, for each recipient whose usable key
+// was found by a lookup but does not carry that address, the key's user ID.
+func (a *App) GetUnverifiedRecipientPGPKeys(emails []string) (map[string]string, error) {
+	return a.pgpStore.GetUnverifiedSenderKeys(emails)
+}
+
+// TrustRecipientPGPKey marks the recipient's current key as belonging to
+// that address after the user confirmed it.
+func (a *App) TrustRecipientPGPKey(email string) error {
+	return a.pgpStore.TrustSenderKey(email)
+}
+
 // PickRecipientPGPKeyFile opens a file picker for PGP public key files
 func (a *App) PickRecipientPGPKeyFile() (string, error) {
 	path, err := wailsRuntime.OpenFileDialog(a.ctx, wailsRuntime.OpenDialogOptions{
@@ -272,7 +284,7 @@ func (a *App) ImportRecipientPGPKey(email, filePath string) error {
 // LookupWKD performs a Web Key Directory lookup for the given email address
 // and caches the result if a key is found
 func (a *App) LookupWKD(email string) (string, error) {
-	armored, err := pgp.LookupWKD(email)
+	armored, match, err := pgp.LookupWKD(email)
 	if err != nil {
 		return "", fmt.Errorf("WKD lookup failed: %w", err)
 	}
@@ -281,7 +293,7 @@ func (a *App) LookupWKD(email string) (string, error) {
 	}
 
 	// Cache the discovered key
-	if err := a.pgpStore.CacheSenderKey(email, armored, "wkd"); err != nil {
+	if err := a.pgpStore.CacheSenderKeyVerified(email, armored, "wkd", match); err != nil {
 		// Don't fail — we still return the key
 		return armored, nil
 	}
@@ -292,7 +304,7 @@ func (a *App) LookupWKD(email string) (string, error) {
 // LookupHKP performs an HKP key server lookup for the given email address
 // and caches the result if a key is found
 func (a *App) LookupHKP(email string) (string, error) {
-	armored, err := pgp.LookupHKP(email, a.getHKPServers())
+	armored, match, err := pgp.LookupHKP(email, a.getHKPServers())
 	if err != nil {
 		return "", fmt.Errorf("HKP lookup failed: %w", err)
 	}
@@ -301,7 +313,7 @@ func (a *App) LookupHKP(email string) (string, error) {
 	}
 
 	// Cache the discovered key
-	if err := a.pgpStore.CacheSenderKey(email, armored, "hkp"); err != nil {
+	if err := a.pgpStore.CacheSenderKeyVerified(email, armored, "hkp", match); err != nil {
 		return armored, nil
 	}
 
@@ -320,7 +332,9 @@ func (a *App) LookupPGPKey(email string) (string, error) {
 	}
 
 	// Cache the discovered key with the source that found it
-	if err := a.pgpStore.CacheSenderKey(email, result.Armored, result.Source); err != nil {
+	// A key that does not carry the address is kept but flagged so the
+	// composer can warn before encrypting to it (security report item 12).
+	if err := a.pgpStore.CacheSenderKeyVerified(email, result.Armored, result.Source, result.AddressMatch); err != nil {
 		return result.Armored, nil
 	}
 

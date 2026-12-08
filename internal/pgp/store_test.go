@@ -59,3 +59,67 @@ func TestIdentityKey(t *testing.T) {
 		t.Errorf("got %q, want the identity's own key", key.Email)
 	}
 }
+
+// TestSenderKeyAddressVerified (security report item 12): a looked-up key
+// that does not carry the address is usable but flagged until the user
+// trusts it, and trust is never lost to a later unverified re-cache.
+func TestSenderKeyAddressVerified(t *testing.T) {
+	s := newIdentityTestStore(t)
+	other, err := ArmorPublicKey(generateTestKeyFor(t, "other@x.test"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.CacheSenderKeyVerified("alice@x.test", other, "hkp", false); err != nil {
+		t.Fatalf("CacheSenderKeyVerified: %v", err)
+	}
+
+	unverified, err := s.GetUnverifiedSenderKeys([]string{"alice@x.test", "nobody@x.test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if uid, ok := unverified["alice@x.test"]; !ok || !strings.Contains(uid, "other@x.test") {
+		t.Fatalf("unverified = %v, want alice → other's user ID", unverified)
+	}
+	if _, ok := unverified["nobody@x.test"]; ok {
+		t.Fatal("address with no key must not be listed as unverified")
+	}
+
+	// Still usable for encryption (accept-with-warning, not reject)
+	armoreds, err := s.GetSenderKeyArmoreds([]string{"alice@x.test"})
+	if err != nil || armoreds["alice@x.test"] == "" {
+		t.Fatalf("unverified key must still be returned for encryption: %v", err)
+	}
+
+	keys, err := s.GetSenderKeys("alice@x.test")
+	if err != nil || len(keys) != 1 || keys[0].AddressVerified {
+		t.Fatalf("GetSenderKeys = %+v, %v; want one unverified key", keys, err)
+	}
+
+	// Trust clears the flag
+	if err := s.TrustSenderKey("alice@x.test"); err != nil {
+		t.Fatal(err)
+	}
+	unverified, _ = s.GetUnverifiedSenderKeys([]string{"alice@x.test"})
+	if len(unverified) != 0 {
+		t.Fatalf("after TrustSenderKey still unverified: %v", unverified)
+	}
+
+	// A later unverified re-cache of the same fingerprint keeps the trust
+	if err := s.CacheSenderKeyVerified("alice@x.test", other, "hkp", false); err != nil {
+		t.Fatal(err)
+	}
+	keys, _ = s.GetSenderKeys("alice@x.test")
+	if len(keys) != 1 || !keys[0].AddressVerified {
+		t.Fatalf("trust downgraded by re-cache: %+v", keys)
+	}
+
+	// Signed-message / manual path stays verified
+	if err := s.CacheSenderKey("other@x.test", other, "message"); err != nil {
+		t.Fatal(err)
+	}
+	unverified, _ = s.GetUnverifiedSenderKeys([]string{"other@x.test"})
+	if len(unverified) != 0 {
+		t.Fatalf("CacheSenderKey must store verified: %v", unverified)
+	}
+}

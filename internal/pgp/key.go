@@ -3,6 +3,7 @@ package pgp
 import (
 	"bytes"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -89,14 +90,67 @@ func KeyFingerprint(entity *openpgp.Entity) string {
 	return fmt.Sprintf("%X", entity.PrimaryKey.Fingerprint)
 }
 
-// ExtractEmailFromKey extracts the email address from the first identity of a PGP entity
-func ExtractEmailFromKey(entity *openpgp.Entity) string {
+// KeyEmails returns every email address carried by the entity's user IDs,
+// lower-cased and sorted, so callers get a deterministic view of a key with
+// several identities (entity.Identities is a map).
+func KeyEmails(entity *openpgp.Entity) []string {
+	seen := make(map[string]struct{})
+	var emails []string
 	for _, ident := range entity.Identities {
-		if ident.UserId != nil && ident.UserId.Email != "" {
-			return ident.UserId.Email
+		if ident.UserId == nil || ident.UserId.Email == "" {
+			continue
+		}
+		e := strings.ToLower(ident.UserId.Email)
+		if _, dup := seen[e]; dup {
+			continue
+		}
+		seen[e] = struct{}{}
+		emails = append(emails, e)
+	}
+	sort.Strings(emails)
+	return emails
+}
+
+// KeyHasEmail reports whether one of the entity's user IDs carries email.
+func KeyHasEmail(entity *openpgp.Entity, email string) bool {
+	want := strings.ToLower(strings.TrimSpace(email))
+	for _, e := range KeyEmails(entity) {
+		if e == want {
+			return true
 		}
 	}
-	return ""
+	return false
+}
+
+// EntityForEmail returns the first entity whose user IDs carry email, or
+// nil when none does.
+func EntityForEmail(entities openpgp.EntityList, email string) *openpgp.Entity {
+	for _, entity := range entities {
+		if KeyHasEmail(entity, email) {
+			return entity
+		}
+	}
+	return nil
+}
+
+// SignerEmail picks the address to show for a signing key: preferred when
+// the key carries it, otherwise the first of the key's addresses in sorted
+// order. Never depends on map iteration order.
+func SignerEmail(entity *openpgp.Entity, preferred string) string {
+	emails := KeyEmails(entity)
+	if len(emails) == 0 {
+		return ""
+	}
+	if preferred != "" && KeyHasEmail(entity, preferred) {
+		return strings.ToLower(preferred)
+	}
+	return emails[0]
+}
+
+// ExtractEmailFromKey returns the entity's first email address in sorted
+// order (deterministic), or "" when the key has none.
+func ExtractEmailFromKey(entity *openpgp.Entity) string {
+	return SignerEmail(entity, "")
 }
 
 // IsKeyExpired checks if a PGP entity's primary key is expired

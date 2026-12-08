@@ -6,6 +6,67 @@ import (
 	"github.com/ProtonMail/go-crypto/openpgp"
 )
 
+// generateTestKeyFor builds a key with one or more user IDs (first is the
+// primary), each carrying the given address.
+func generateTestKeyFor(t *testing.T, emails ...string) *openpgp.Entity {
+	t.Helper()
+	entity, err := openpgp.NewEntity("Test User", "", emails[0], nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, extra := range emails[1:] {
+		if err := entity.AddUserId("Test User", "", extra, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, ident := range entity.Identities {
+		if ident.SelfSignature != nil {
+			ident.SelfSignature.KeyLifetimeSecs = nil
+		}
+	}
+	return entity
+}
+
+// TestEntityForEmail: a bundle with several keys yields the one whose user
+// IDs carry the address, case-insensitively, and nil when none does.
+func TestEntityForEmail(t *testing.T) {
+	other := generateTestKeyFor(t, "other@x.test")
+	alice := generateTestKeyFor(t, "Alice@X.test")
+	list := openpgp.EntityList{other, alice}
+
+	if got := EntityForEmail(list, "alice@x.test"); got != alice {
+		t.Fatalf("EntityForEmail picked the wrong key")
+	}
+	if got := EntityForEmail(list, "malice@x.test"); got != nil {
+		t.Fatalf("EntityForEmail matched a substring: %v", KeyEmails(got))
+	}
+	if !KeyHasEmail(alice, " ALICE@x.test ") || KeyHasEmail(alice, "lice@x.test") {
+		t.Fatal("KeyHasEmail must match whole addresses only, trimmed and case-folded")
+	}
+}
+
+// TestSignerEmail: multi-UID keys show the preferred (From) address when the
+// key carries it, otherwise a deterministic sorted-first address.
+func TestSignerEmail(t *testing.T) {
+	key := generateTestKeyFor(t, "zed@x.test", "amy@x.test", "mia@x.test")
+
+	emails := KeyEmails(key)
+	if len(emails) != 3 || emails[0] != "amy@x.test" || emails[2] != "zed@x.test" {
+		t.Fatalf("KeyEmails = %v, want sorted three", emails)
+	}
+	if got := SignerEmail(key, "Mia@x.test"); got != "mia@x.test" {
+		t.Fatalf("SignerEmail(preferred on key) = %q", got)
+	}
+	for i := 0; i < 20; i++ {
+		if got := SignerEmail(key, "nobody@y.test"); got != "amy@x.test" {
+			t.Fatalf("SignerEmail(preferred absent) = %q, want sorted first", got)
+		}
+	}
+	if got := ExtractEmailFromKey(key); got != "amy@x.test" {
+		t.Fatalf("ExtractEmailFromKey = %q", got)
+	}
+}
+
 func generateTestKey(t *testing.T) *openpgp.Entity {
 	t.Helper()
 	entity, err := openpgp.NewEntity("Test User", "test", "test@example.com", nil)

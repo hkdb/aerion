@@ -10,11 +10,13 @@ import (
 )
 
 // LookupWKD performs a Web Key Directory lookup for a given email address.
-// Returns the ASCII-armored public key if found, or empty string + nil error if not found.
-func LookupWKD(email string) (string, error) {
+// Returns the ASCII-armored public key if found, or empty string + nil error
+// if not found. addressMatch reports whether the key carries the requested
+// address in one of its user IDs.
+func LookupWKD(email string) (armored string, addressMatch bool, err error) {
 	parts := strings.SplitN(email, "@", 2)
 	if len(parts) != 2 {
-		return "", fmt.Errorf("invalid email address: %s", email)
+		return "", false, fmt.Errorf("invalid email address: %s", email)
 	}
 
 	localpart := strings.ToLower(parts[0])
@@ -28,40 +30,40 @@ func LookupWKD(email string) (string, error) {
 
 	// Try direct method first: https://<domain>/.well-known/openpgpkey/hu/<hash>?l=<localpart>
 	directURL := fmt.Sprintf("https://%s/.well-known/openpgpkey/hu/%s?l=%s", domain, encoded, localpart)
-	armored, err := fetchWKD(client, directURL)
+	armored, match, err := fetchWKD(client, directURL, email)
 	if err == nil && armored != "" {
-		return armored, nil
+		return armored, match, nil
 	}
 
 	// Try advanced method: https://openpgpkey.<domain>/.well-known/openpgpkey/<domain>/hu/<hash>?l=<localpart>
 	advancedURL := fmt.Sprintf("https://openpgpkey.%s/.well-known/openpgpkey/%s/hu/%s?l=%s", domain, domain, encoded, localpart)
-	armored, err = fetchWKD(client, advancedURL)
+	armored, match, err = fetchWKD(client, advancedURL, email)
 	if err == nil && armored != "" {
-		return armored, nil
+		return armored, match, nil
 	}
 
-	return "", nil
+	return "", false, nil
 }
 
 // fetchWKD fetches a WKD URL and returns the key data as armored text
-func fetchWKD(client *http.Client, url string) (string, error) {
+func fetchWKD(client *http.Client, url, email string) (string, bool, error) {
 	resp, err := client.Get(url)
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("HTTP %d", resp.StatusCode)
+		return "", false, fmt.Errorf("HTTP %d", resp.StatusCode)
 	}
 
 	data, err := io.ReadAll(io.LimitReader(resp.Body, 1024*1024)) // 1MB limit
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 
 	if len(data) == 0 {
-		return "", fmt.Errorf("empty response")
+		return "", false, fmt.Errorf("empty response")
 	}
 
 	// WKD returns binary key data; convert to armored
@@ -70,15 +72,15 @@ func fetchWKD(client *http.Client, url string) (string, error) {
 		// Maybe it's already armored
 		entities, err = ParseArmoredKey(string(data))
 		if err != nil {
-			return "", fmt.Errorf("failed to parse WKD response: %w", err)
+			return "", false, fmt.Errorf("failed to parse WKD response: %w", err)
 		}
 	}
 
 	if len(entities) == 0 {
-		return "", fmt.Errorf("no keys in WKD response")
+		return "", false, fmt.Errorf("no keys in WKD response")
 	}
 
-	return ArmorPublicKey(entities[0])
+	return pickEntityForEmail(entities, email)
 }
 
 // zBase32Encode encodes bytes using z-base-32 encoding (RFC 6189)

@@ -373,6 +373,19 @@ func (a *App) ProcessPGPMessage(messageID string) (*PGPViewResult, error) {
 		result.PGPStatus = string(sigResult.Status)
 		result.PGPSignerEmail = sigResult.SignerEmail
 		result.PGPSignerKeyID = sigResult.SignerKeyID
+		// Show the From address when the signing key carries it; a trusted
+		// signature from a key that does not is a mismatch, not "signed by
+		// the sender".
+		if sigResult.Status == pgp.StatusSigned && len(sigResult.SignerEmails) > 0 {
+			result.PGPStatus = string(pgp.StatusSignerMismatch)
+			for _, e := range sigResult.SignerEmails {
+				if strings.EqualFold(e, msg.FromEmail) {
+					result.PGPStatus = string(pgp.StatusSigned)
+					result.PGPSignerEmail = e
+					break
+				}
+			}
+		}
 	}
 
 	// Step 4: Parse the final body using the sync engine's parser (includes attachments)

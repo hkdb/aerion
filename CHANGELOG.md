@@ -17,6 +17,7 @@
 - All external links now open through one hardened path - @PineappleEmperor - 9
 - Added more guard rails on attachments - @PineappleEmperor - 10
 - Hardened read receipts against header injection - @PineappleEmperor - 11
+- PGP keys found for a different address are now flagged in the composer, and signers are checked against the sender - @PineappleEmperor - 12
 
 
 **v0.3.6 - 11-03-2026**

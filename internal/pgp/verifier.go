@@ -186,8 +186,10 @@ func (v *Verifier) verifyMultipartSigned(raw []byte, params map[string]string) (
 		}, signedContent
 	}
 
-	// Signature verified — extract signer info
-	signerEmail := ExtractEmailFromKey(signer)
+	// Signature verified — extract signer info (deterministic; the viewer
+	// re-picks the From address from SignerEmails when it is on the key)
+	signerEmail := SignerEmail(signer, "")
+	signerEmails := KeyEmails(signer)
 	signerKeyID := fmt.Sprintf("%016X", signer.PrimaryKey.KeyId)
 
 	// Cache the sender's public key
@@ -198,15 +200,17 @@ func (v *Verifier) verifyMultipartSigned(raw []byte, params map[string]string) (
 		return &SignatureResult{
 			Status:       StatusExpiredKey,
 			SignerEmail:  signerEmail,
+			SignerEmails: signerEmails,
 			SignerKeyID:  signerKeyID,
 			ErrorMessage: "signing key has expired",
 		}, signedContent
 	}
 
 	return &SignatureResult{
-		Status:      StatusSigned,
-		SignerEmail: signerEmail,
-		SignerKeyID: signerKeyID,
+		Status:       StatusSigned,
+		SignerEmail:  signerEmail,
+		SignerEmails: signerEmails,
+		SignerKeyID:  signerKeyID,
 	}, signedContent
 }
 
