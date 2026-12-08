@@ -1,6 +1,7 @@
 package pgp
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/ProtonMail/go-crypto/openpgp"
@@ -191,5 +192,24 @@ func TestParseKeyAutoArmored(t *testing.T) {
 	wantFP := KeyFingerprint(entity)
 	if gotFP != wantFP {
 		t.Errorf("fingerprint mismatch: got %q, want %q", gotFP, wantFP)
+	}
+}
+
+// TestExtractKeyMetadata_MultiUID (#517): metadata for a key with several
+// user IDs is deterministic — sorted addresses, the first as Email, and the
+// user ID that carries it.
+func TestExtractKeyMetadata_MultiUID(t *testing.T) {
+	key := generateTestKeyFor(t, "zed@x.test", "amy@x.test")
+	for i := 0; i < 20; i++ {
+		meta := ExtractKeyMetadata(key)
+		if len(meta.Emails) != 2 || meta.Emails[0] != "amy@x.test" || meta.Emails[1] != "zed@x.test" {
+			t.Fatalf("Emails = %v, want sorted pair", meta.Emails)
+		}
+		if meta.Email != "amy@x.test" {
+			t.Fatalf("Email = %q, want sorted-first", meta.Email)
+		}
+		if !strings.Contains(meta.UserID, "amy@x.test") {
+			t.Fatalf("UserID = %q, want the identity carrying Email", meta.UserID)
+		}
 	}
 }

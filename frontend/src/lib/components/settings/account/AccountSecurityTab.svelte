@@ -567,6 +567,9 @@
                     {/if}
                   </div>
                   <p class="text-xs text-muted-foreground truncate mt-0.5">{key.userId}</p>
+                  {#if (key.emails?.filter(e => e !== key.email.toLowerCase()).length ?? 0) > 0}
+                    <p class="text-xs text-muted-foreground truncate mt-0.5">{$_('security.alsoCovers', { values: { emails: key.emails.filter(e => e !== key.email.toLowerCase()).join(', ') } })}</p>
+                  {/if}
                   <p class="text-xs text-muted-foreground mt-0.5">
                     {key.algorithm}{key.keySize ? ` ${key.keySize}-bit` : ''} &middot; {key.fingerprint?.slice(-16)}
                   </p>

@@ -20,13 +20,18 @@ func newIdentityTestStore(t *testing.T) *Store {
 	if err := db.Migrate(); err != nil {
 		t.Fatalf("Migrate: %v", err)
 	}
-	if _, err := db.Exec(
+	for _, q := range []string{
 		`INSERT INTO accounts (id, name, email, imap_host, smtp_host, username) VALUES ('acct', 'A', 'a@x.test', 'imap', 'smtp', 'a')`,
-	); err != nil {
-		t.Fatalf("seed account: %v", err)
+		`INSERT INTO accounts (id, name, email, imap_host, smtp_host, username) VALUES ('acct2', 'B', 'b@x.test', 'imap', 'smtp', 'b')`,
+	} {
+		if _, err := db.Exec(q); err != nil {
+			t.Fatalf("seed account: %v", err)
+		}
 	}
 	return NewStore(db.DB, zerolog.Nop())
 }
+
+const testPubBlock = "-----BEGIN PGP PUBLIC KEY BLOCK-----\n-----END PGP PUBLIC KEY BLOCK-----\n"
 
 // TestIdentityKey: the send path must get the sending identity's own key or a
 // clear error — never a silent fallback or an expired key.
@@ -121,5 +126,95 @@ func TestSenderKeyAddressVerified(t *testing.T) {
 	unverified, _ = s.GetUnverifiedSenderKeys([]string{"other@x.test"})
 	if len(unverified) != 0 {
 		t.Fatalf("CacheSenderKey must store verified: %v", unverified)
+	}
+}
+
+// TestSaveKeySharedAcrossAccounts (#517): the same key attached to two
+// accounts gives two rows; a re-import into one account updates that row and
+// returns its existing id instead of moving the key or minting a new id.
+func TestSaveKeySharedAcrossAccounts(t *testing.T) {
+	s := newIdentityTestStore(t)
+	const fp = "3333333333333333333333333333333333333333"
+	mk := func(acct, email string, def bool) *Key {
+		return &Key{AccountID: acct, Email: email, Emails: []string{"a@x.test", "b@x.test"},
+			KeyID: fp[:16], Fingerprint: fp, UserID: "K <" + email + ">", Algorithm: "EdDSA", IsDefault: def}
+	}
+	k1 := mk("acct", "a@x.test", true)
+	if err := s.SaveKey(k1, testPubBlock); err != nil {
+		t.Fatalf("SaveKey acct: %v", err)
+	}
+	k2 := mk("acct2", "b@x.test", false)
+	if err := s.SaveKey(k2, testPubBlock); err != nil {
+		t.Fatalf("SaveKey acct2: %v", err)
+	}
+	if k1.ID == k2.ID {
+		t.Fatal("two accounts share one row id")
+	}
+	for _, acct := range []string{"acct", "acct2"} {
+		keys, err := s.ListKeys(acct)
+		if err != nil || len(keys) != 1 {
+			t.Fatalf("ListKeys(%s) = %d keys, %v; want 1", acct, len(keys), err)
+		}
+		if len(keys[0].Emails) != 2 {
+			t.Errorf("ListKeys(%s) emails = %v, want both addresses", acct, keys[0].Emails)
+		}
+	}
+
+	// Re-import into acct without the default flag: same row, default kept.
+	again := mk("acct", "a@x.test", false)
+	again.UserID = "Renamed <a@x.test>"
+	if err := s.SaveKey(again, testPubBlock); err != nil {
+		t.Fatalf("re-import: %v", err)
+	}
+	if again.ID != k1.ID {
+		t.Fatalf("re-import minted id %s, want existing %s", again.ID, k1.ID)
+	}
+	got, _, err := s.GetKey(k1.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !got.IsDefault || got.UserID != "Renamed <a@x.test>" {
+		t.Errorf("re-import: default=%v user=%q; want default kept and user ID refreshed", got.IsDefault, got.UserID)
+	}
+	keys, _ := s.ListKeys("acct")
+	if len(keys) != 1 {
+		t.Errorf("re-import created %d rows, want 1", len(keys))
+	}
+}
+
+// TestGetKeyByEmailMatchesAnyUID (#517): an alias identity covered by a
+// multi-UID key resolves to that key; a valid key beats an expired one that
+// also carries the address.
+func TestGetKeyByEmailMatchesAnyUID(t *testing.T) {
+	s := newIdentityTestStore(t)
+	past := time.Now().Add(-time.Hour)
+	later := time.Now().Add(-time.Minute)
+	old := &Key{AccountID: "acct", Email: "a@x.test", Emails: []string{"a@x.test", "alias@x.test"},
+		KeyID: "4444444444444444", Fingerprint: "4444444444444444444444444444444444444444",
+		UserID: "Old", Algorithm: "EdDSA", ExpiresAtKey: &past, CreatedAtKey: &past, IsDefault: true}
+	fresh := &Key{AccountID: "acct", Email: "a@x.test", Emails: []string{"a@x.test", "alias@x.test"},
+		KeyID: "5555555555555555", Fingerprint: "5555555555555555555555555555555555555555",
+		UserID: "Fresh", Algorithm: "EdDSA", CreatedAtKey: &later}
+	for _, k := range []*Key{old, fresh} {
+		if err := s.SaveKey(k, testPubBlock); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	key, _, err := s.GetKeyByEmail("acct", "ALIAS@x.test")
+	if err != nil || key == nil {
+		t.Fatalf("alias lookup = %v, %v; want the key carrying the alias", key, err)
+	}
+	if key.UserID != "Fresh" {
+		t.Errorf("alias lookup picked %q, want the valid key over the expired default", key.UserID)
+	}
+	if k, _, _ := s.IdentityKey("acct", "alias@x.test"); k == nil || k.UserID != "Fresh" {
+		t.Errorf("IdentityKey(alias) = %v, want Fresh", k)
+	}
+	if k, _, err := s.GetKeyByEmail("acct", "nobody@x.test"); err != nil || k != nil {
+		t.Errorf("unknown address = %v, %v; want nil, nil", k, err)
+	}
+	if k, _, _ := s.GetKeyByEmail("acct2", "alias@x.test"); k != nil {
+		t.Error("another account's key resolved for acct2")
 	}
 }

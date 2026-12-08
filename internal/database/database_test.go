@@ -623,3 +623,75 @@ func TestMigrationV45_HostBoundTrust(t *testing.T) {
 		t.Error("duplicate (host, fingerprint) was accepted; UNIQUE(host, fingerprint) missing")
 	}
 }
+
+// TestMigrationV47_PGPKeysPerAccount (#517): one key may be attached to
+// several accounts; existing rows survive the swap with emails = email.
+func TestMigrationV47_PGPKeysPerAccount(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "v47.db")
+	db, err := Open(path)
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	defer db.Close()
+
+	if _, err := db.Exec(`CREATE TABLE IF NOT EXISTS migrations (version INTEGER PRIMARY KEY, applied_at DATETIME DEFAULT CURRENT_TIMESTAMP)`); err != nil {
+		t.Fatalf("migrations table: %v", err)
+	}
+	for _, m := range migrations {
+		if m.Version > 46 {
+			break
+		}
+		if err := db.applyMigration(m); err != nil {
+			t.Fatalf("apply v%d: %v", m.Version, err)
+		}
+	}
+
+	seed := []string{
+		`INSERT INTO accounts (id, name, email, imap_host, smtp_host, username) VALUES ('a', 'A', 'a@x.test', 'imap', 'smtp', 'a')`,
+		`INSERT INTO accounts (id, name, email, imap_host, smtp_host, username) VALUES ('b', 'B', 'b@x.test', 'imap', 'smtp', 'b')`,
+		`INSERT INTO pgp_keys (id, account_id, email, key_id, fingerprint, user_id, algorithm, public_key_armored, is_default)
+			VALUES ('k1', 'a', 'A@x.test', '0000000000000001', 'FP1', 'A <a@x.test>', 'EdDSA', 'pub', 1)`,
+	}
+	for _, q := range seed {
+		if _, err := db.Exec(q); err != nil {
+			t.Fatalf("seed %q: %v", q, err)
+		}
+	}
+	// Pre-v47 behaviour: the same fingerprint for a second account is refused.
+	if _, err := db.Exec(`INSERT INTO pgp_keys (id, account_id, email, key_id, fingerprint, user_id, algorithm, public_key_armored)
+		VALUES ('k2', 'b', 'b@x.test', '0000000000000001', 'FP1', 'B <b@x.test>', 'EdDSA', 'pub')`); err == nil {
+		t.Fatal("pre-v47 schema accepted a shared fingerprint; test premise broken")
+	}
+
+	if err := db.Migrate(); err != nil {
+		t.Fatalf("Migrate: %v", err)
+	}
+
+	var email, emails string
+	var isDefault int
+	if err := db.QueryRow(`SELECT email, emails, is_default FROM pgp_keys WHERE id = 'k1'`).Scan(&email, &emails, &isDefault); err != nil {
+		t.Fatalf("k1 after migrate: %v", err)
+	}
+	if email != "A@x.test" || emails != "a@x.test" || isDefault != 1 {
+		t.Errorf("k1 = (%q, %q, %d), want email kept, emails lower-cased, default kept", email, emails, isDefault)
+	}
+
+	// Same key for a second account is now allowed; the same pair twice is not.
+	if _, err := db.Exec(`INSERT INTO pgp_keys (id, account_id, email, key_id, fingerprint, user_id, algorithm, public_key_armored)
+		VALUES ('k2', 'b', 'b@x.test', '0000000000000001', 'FP1', 'B <b@x.test>', 'EdDSA', 'pub')`); err != nil {
+		t.Fatalf("shared fingerprint for second account refused: %v", err)
+	}
+	if _, err := db.Exec(`INSERT INTO pgp_keys (id, account_id, email, key_id, fingerprint, user_id, algorithm, public_key_armored)
+		VALUES ('k3', 'b', 'b@x.test', '0000000000000001', 'FP1', 'B <b@x.test>', 'EdDSA', 'pub')`); err == nil {
+		t.Error("duplicate (account_id, fingerprint) accepted; composite UNIQUE missing")
+	}
+
+	// Deleting an account still cascades to its key rows.
+	if _, err := db.Exec(`DELETE FROM accounts WHERE id = 'b'`); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM pgp_keys WHERE account_id = 'b'`).Scan(&n); err != nil || n != 0 {
+		t.Errorf("rows for deleted account = %d, %v; want cascade", n, err)
+	}
+}

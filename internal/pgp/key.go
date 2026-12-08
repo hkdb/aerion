@@ -62,18 +62,22 @@ func ExtractKeyMetadata(entity *openpgp.Entity) *Key {
 	createdAt := pk.CreationTime
 	key.CreatedAtKey = &createdAt
 
-	// Extract user ID and email
+	// Addresses: entity.Identities is a map, so pick deterministically. The
+	// user ID shown is the identity carrying the chosen address.
+	key.Emails = KeyEmails(entity)
+	key.Email = SignerEmail(entity, "")
 	for _, ident := range entity.Identities {
-		key.UserID = ident.Name
-		if ident.UserId != nil && ident.UserId.Email != "" {
-			key.Email = ident.UserId.Email
+		if key.UserID == "" {
+			key.UserID = ident.Name
+		}
+		if ident.UserId != nil && strings.EqualFold(ident.UserId.Email, key.Email) {
+			key.UserID = ident.Name
 		}
 		// Check expiration from self-signature
 		if ident.SelfSignature != nil && ident.SelfSignature.KeyLifetimeSecs != nil {
 			expiry := pk.CreationTime.Add(time.Duration(*ident.SelfSignature.KeyLifetimeSecs) * time.Second)
 			key.ExpiresAtKey = &expiry
 		}
-		break // Use first identity
 	}
 
 	// Check if key is expired
@@ -109,6 +113,25 @@ func KeyEmails(entity *openpgp.Entity) []string {
 	}
 	sort.Strings(emails)
 	return emails
+}
+
+// joinEmails / splitEmails map Key.Emails to the comma-joined column form.
+func joinEmails(emails []string) string {
+	return strings.Join(emails, ",")
+}
+
+func splitEmails(s string) []string {
+	if s == "" {
+		return nil
+	}
+	parts := strings.Split(s, ",")
+	out := make([]string, 0, len(parts))
+	for _, p := range parts {
+		if p = strings.ToLower(strings.TrimSpace(p)); p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 // KeyHasEmail reports whether one of the entity's user IDs carries email.

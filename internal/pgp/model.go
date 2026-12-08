@@ -23,6 +23,9 @@ type Key struct {
 	ID           string    `json:"id"`
 	AccountID    string    `json:"accountId"`
 	Email        string    `json:"email"`
+	// Emails lists every address in the key's user IDs (lower-cased, sorted);
+	// Email is the one shown for the account this row belongs to.
+	Emails       []string  `json:"emails"`
 	KeyID        string    `json:"keyId"`        // 16-hex short key ID
 	Fingerprint  string    `json:"fingerprint"`  // 40-hex full fingerprint
 	UserID       string    `json:"userId"`        // "Name <email>" from key

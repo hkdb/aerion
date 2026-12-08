@@ -706,6 +706,7 @@
     "noPGPKeysHelp": "No PGP keys imported. Import an ASCII-armored (.asc) or binary (.gpg) key file to enable PGP signing and encryption.",
     "defaultBadge": "Default",
     "expiredBadge": "Expired",
+    "alsoCovers": "Also covers {emails}",
     "selfSignedBadge": "Self-signed",
     "created": "Created:",
     "expires": "Expires:",

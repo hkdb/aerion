@@ -1407,4 +1407,49 @@ var migrations = []Migration{
 			ALTER TABLE pgp_sender_keys ADD COLUMN address_verified INTEGER NOT NULL DEFAULT 1;
 		`,
 	},
+	{
+		Version: 47,
+		SQL: `
+			-- One PGP key may be used by several accounts (#517). The global
+			-- UNIQUE(fingerprint) made a re-import into a second account move
+			-- the row away from the first; it becomes UNIQUE(account_id,
+			-- fingerprint), which SQLite can only do via a swap. A key also
+			-- carries every address in its user IDs (emails, lower-cased,
+			-- sorted, comma-joined) so one key can serve an account's alias
+			-- identities; existing rows start with their single known address
+			-- and are refreshed on the next import of that key. Nothing
+			-- references pgp_keys by foreign key (accounts.pgp_default_key_id
+			-- is plain TEXT), so the swap is safe.
+			CREATE TABLE pgp_keys_new (
+				id TEXT PRIMARY KEY,
+				account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+				email TEXT NOT NULL,
+				emails TEXT NOT NULL DEFAULT '',
+				key_id TEXT NOT NULL,
+				fingerprint TEXT NOT NULL,
+				user_id TEXT NOT NULL,
+				algorithm TEXT NOT NULL,
+				key_size INTEGER,
+				created_at_key DATETIME,
+				expires_at_key DATETIME,
+				public_key_armored TEXT NOT NULL,
+				encrypted_private_key TEXT,
+				is_default INTEGER NOT NULL DEFAULT 0,
+				created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+				UNIQUE(account_id, fingerprint)
+			);
+			INSERT INTO pgp_keys_new (id, account_id, email, emails, key_id, fingerprint, user_id,
+				algorithm, key_size, created_at_key, expires_at_key, public_key_armored,
+				encrypted_private_key, is_default, created_at)
+				SELECT id, account_id, email, LOWER(email), key_id, fingerprint, user_id,
+					algorithm, key_size, created_at_key, expires_at_key, public_key_armored,
+					encrypted_private_key, is_default, created_at
+				FROM pgp_keys;
+			DROP TABLE pgp_keys;
+			ALTER TABLE pgp_keys_new RENAME TO pgp_keys;
+			CREATE INDEX IF NOT EXISTS idx_pgp_keys_account ON pgp_keys(account_id);
+			CREATE INDEX IF NOT EXISTS idx_pgp_keys_email ON pgp_keys(email);
+			CREATE INDEX IF NOT EXISTS idx_pgp_keys_fingerprint ON pgp_keys(fingerprint);
+		`,
+	},
 }

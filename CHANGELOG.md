@@ -18,6 +18,7 @@
 - Added more guard rails on attachments - @PineappleEmperor - 10
 - Hardened read receipts against header injection - @PineappleEmperor - 11
 - PGP keys found for a different address are now flagged in the composer, and signers are checked against the sender - @PineappleEmperor - 12
+- Allow single PGP key for multiple accounts - [#517](https://github.com/hkdb/aerion/issues/517)
 
 
 **v0.3.6 - 11-03-2026**

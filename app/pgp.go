@@ -46,10 +46,13 @@ func (a *App) ImportPGPKeyFromPath(accountID, filePath, passphrase string) (*pgp
 
 	key.AccountID = accountID
 
-	// Validate that the key email matches the account or one of its aliases
-	if err := a.validateKeyEmailForAccount(accountID, key.Email); err != nil {
+	// The key must carry the account's address or one of its identities in
+	// some user ID; that address becomes the row's primary email (#517).
+	matched, err := a.matchKeyEmailForAccount(accountID, key)
+	if err != nil {
 		return nil, err
 	}
+	key.Email = matched
 
 	// Make the new key the default when there is none yet, or when the
 	// current default is gone or expired — a renewed key must take over
@@ -378,34 +381,66 @@ func (a *App) RemovePGPKeyServer(id int) error {
 	return a.pgpStore.RemoveKeyServer(id)
 }
 
-// validateKeyEmailForAccount checks that the given email matches the account email
-// or one of its identity aliases. Returns an error if no match is found.
-func (a *App) validateKeyEmailForAccount(accountID, keyEmail string) error {
-	if keyEmail == "" {
-		return nil // No email to validate
-	}
-
-	keyEmailLower := strings.ToLower(strings.TrimSpace(keyEmail))
-
-	// Check account email
+// matchKeyEmailForAccount returns the key address to file the key under for
+// this account: the account's own address when the key carries it, else the
+// first identity address it carries. A key with no addresses is accepted
+// as-is. Returns an error when the key carries none of the account's
+// addresses.
+func (a *App) matchKeyEmailForAccount(accountID string, key *pgp.Key) (string, error) {
 	acc, err := a.accountStore.Get(accountID)
 	if err != nil {
-		return fmt.Errorf("failed to get account: %w", err)
+		return "", fmt.Errorf("failed to get account: %w", err)
 	}
-	if acc != nil && strings.ToLower(strings.TrimSpace(acc.Email)) == keyEmailLower {
-		return nil
-	}
-
-	// Check identity emails
 	identities, err := a.accountStore.GetIdentities(accountID)
 	if err != nil {
-		return fmt.Errorf("failed to get identities: %w", err)
+		return "", fmt.Errorf("failed to get identities: %w", err)
 	}
+	var accountEmail string
+	if acc != nil {
+		accountEmail = acc.Email
+	}
+	identityEmails := make([]string, 0, len(identities))
 	for _, id := range identities {
-		if strings.ToLower(strings.TrimSpace(id.Email)) == keyEmailLower {
-			return nil
-		}
+		identityEmails = append(identityEmails, id.Email)
 	}
 
-	return fmt.Errorf("key email %q does not match this account or any of its aliases", keyEmail)
+	matched, ok := pickKeyEmail(key, accountEmail, identityEmails)
+	if !ok {
+		return "", fmt.Errorf("key email %q does not match this account or any of its aliases", key.Email)
+	}
+	return matched, nil
+}
+
+// pickKeyEmail chooses the address a key is filed under for an account.
+// Preference: the account's address, then identity addresses in order. A key
+// carrying no address at all is accepted with its (empty) Email.
+func pickKeyEmail(key *pgp.Key, accountEmail string, identityEmails []string) (string, bool) {
+	keyEmails := key.Emails
+	if len(keyEmails) == 0 && key.Email != "" {
+		keyEmails = []string{key.Email}
+	}
+	if len(keyEmails) == 0 {
+		return key.Email, true
+	}
+	carries := func(addr string) bool {
+		want := strings.ToLower(strings.TrimSpace(addr))
+		if want == "" {
+			return false
+		}
+		for _, e := range keyEmails {
+			if strings.ToLower(strings.TrimSpace(e)) == want {
+				return true
+			}
+		}
+		return false
+	}
+	if carries(accountEmail) {
+		return strings.ToLower(strings.TrimSpace(accountEmail)), true
+	}
+	for _, e := range identityEmails {
+		if carries(e) {
+			return strings.ToLower(strings.TrimSpace(e)), true
+		}
+	}
+	return "", false
 }

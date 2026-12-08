@@ -2243,6 +2243,7 @@ export namespace pgp {
 	    id: string;
 	    accountId: string;
 	    email: string;
+	    emails: string[];
 	    keyId: string;
 	    fingerprint: string;
 	    userId: string;
@@ -2267,6 +2268,7 @@ export namespace pgp {
 	        this.id = source["id"];
 	        this.accountId = source["accountId"];
 	        this.email = source["email"];
+	        this.emails = source["emails"];
 	        this.keyId = source["keyId"];
 	        this.fingerprint = source["fingerprint"];
 	        this.userId = source["userId"];
