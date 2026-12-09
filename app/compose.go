@@ -332,10 +332,16 @@ func (ops *composeOps) sendMessage(ctx context.Context, accountID string, msg sm
 		log.Info().Str("accountID", accountID).Msg("Message encrypted with S/MIME")
 	}
 
+	// PGP encryption decision is needed before signing: the signer tags a
+	// signed-only payload with RFC 9788 hp="clear", which must not appear
+	// inside an encrypted envelope.
+	pgpEncPolicy, pgpEncErr := ops.pgpStore.GetEncryptPolicy(accountID)
+	pgpEncrypt := !msg.EncryptMessage && cryptoRequested(pgpEncPolicy, pgpEncErr, msg.PGPEncryptMessage)
+
 	// PGP signing (mutually exclusive with S/MIME — only if S/MIME sign was not applied)
 	pgpSignPolicy, pgpSignErr := ops.pgpStore.GetSignPolicy(accountID)
 	if !msg.SignMessage && cryptoRequested(pgpSignPolicy, pgpSignErr, msg.PGPSignMessage) {
-		signedMsg, signErr := ops.pgpSigner.SignMessage(accountID, fromEmail, rawMsg)
+		signedMsg, signErr := ops.pgpSigner.SignMessage(accountID, fromEmail, rawMsg, pgpEncrypt)
 		if signErr != nil {
 			return nil, fmt.Errorf("failed to PGP sign message: %w", signErr)
 		}
@@ -344,8 +350,7 @@ func (ops *composeOps) sendMessage(ctx context.Context, accountID string, msg sm
 	}
 
 	// PGP encryption (mutually exclusive with S/MIME — only if S/MIME encrypt was not applied)
-	pgpEncPolicy, pgpEncErr := ops.pgpStore.GetEncryptPolicy(accountID)
-	if !msg.EncryptMessage && cryptoRequested(pgpEncPolicy, pgpEncErr, msg.PGPEncryptMessage) {
+	if pgpEncrypt {
 		encryptedMsg, encErr := ops.pgpEncryptor.EncryptMessage(accountID, fromEmail, msg.AllRecipients(), rawMsg)
 		if encErr != nil {
 			return nil, fmt.Errorf("failed to PGP encrypt message: %w", encErr)

@@ -29,7 +29,7 @@ func headerBlockOf(t *testing.T, raw []byte) (string, string) {
 // TestBuildProtectedPart: a signed payload carries every user-facing header,
 // no structural header copies, and the v1 tag on its Content-Type.
 func TestBuildProtectedPart(t *testing.T) {
-	part := buildProtectedPart([]byte(testHeaders), "text/plain; charset=utf-8", "quoted-printable", []byte("hello"))
+	part := buildProtectedPart([]byte(testHeaders), "text/plain; charset=utf-8", "quoted-printable", []byte("hello"), true)
 	hdr, body := headerBlockOf(t, part)
 
 	for _, want := range []string{"From: Alice", "To: Bob", "Subject: =?utf-8?q?", "Message-ID: <m1@aerion>", "User-Agent: Aerion"} {
@@ -45,12 +45,27 @@ func TestBuildProtectedPart(t *testing.T) {
 	if err != nil || params[ProtectedHeadersParam] != ProtectedHeadersV1 {
 		t.Errorf("Content-Type %q lacks protected-headers=v1 (%v)", ct, err)
 	}
+	if params[HPParam] != HPClear {
+		t.Errorf("signed-only payload root lacks RFC 9788 hp=clear: %q", ct)
+	}
 	if body != "hello" {
 		t.Errorf("body = %q", body)
 	}
-	// Idempotent tag
+	// Idempotent tags
 	if got := withProtectedParam(ct); got != ct {
 		t.Errorf("tag added twice: %q", got)
+	}
+	again := buildProtectedPart([]byte("Subject: s"), ct, "", nil, true)
+	if ahdr, _ := headerBlockOf(t, again); strings.Count(ahdr, HPParam+"=") != 1 {
+		t.Errorf("hp added twice:\n%s", ahdr)
+	}
+
+	// A part that will be wrapped in encryption must not claim hp=clear
+	inner := buildProtectedPart([]byte(testHeaders), "text/plain", "", []byte("x"), false)
+	ihdr, _ := headerBlockOf(t, inner)
+	_, iparams, _ := mime.ParseMediaType(extractHeaderValue([]byte(ihdr), "Content-Type"))
+	if _, has := iparams[HPParam]; has || iparams[ProtectedHeadersParam] != ProtectedHeadersV1 {
+		t.Errorf("encrypted-inner part params = %v, want v1 without hp", iparams)
 	}
 }
 
@@ -112,7 +127,7 @@ func TestStripProtectedHeaders_Variants(t *testing.T) {
 		t.Errorf("hp= payload: %+v, changed=%v", ph, !bytes.Equal(out, hp))
 	}
 
-	signed := buildProtectedPart([]byte(testHeaders), "text/plain", "", []byte("x"))
+	signed := buildProtectedPart([]byte(testHeaders), "text/plain", "", []byte("x"), true)
 	if out, ph := StripProtectedHeaders(signed); ph.Subject != "Réunion secrète" || !bytes.Equal(out, signed) {
 		t.Errorf("signed v1 part: %+v, changed=%v", ph, !bytes.Equal(out, signed))
 	}

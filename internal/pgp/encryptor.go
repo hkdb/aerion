@@ -162,7 +162,7 @@ func (enc *Encryptor) encryptMessage(accountID, fromEmail string, recipientEmail
 		innerContent = payload
 	}
 	if !obscureSubject {
-		innerContent = buildProtectedPart(originalHeaders, originalContentType, originalCTE, messageBody)
+		innerContent = buildProtectedPart(originalHeaders, originalContentType, originalCTE, messageBody, false)
 	}
 
 	// Encrypt the inner content

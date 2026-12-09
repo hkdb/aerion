@@ -355,9 +355,12 @@ func (ops *draftOps) syncToIMAP(ctx context.Context, localDraft *draft.Draft, ms
 		rawMsg = encryptedMsg
 		log.Debug().Str("draftID", localDraft.ID).Msg("Draft S/MIME encrypted for IMAP sync")
 	}
+	// PGP encryption decision first: a signed-only payload gets RFC 9788
+	// hp="clear", which must not appear inside an encrypted envelope.
+	pgpEncrypt := !smimeEncrypt && (localDraft.PGPEncrypted || msg.PGPEncryptMessage)
 	// PGP signing (mutually exclusive with S/MIME)
 	if !localDraft.SignMessage && localDraft.PGPSignMessage {
-		signedMsg, signErr := ops.pgpSigner.SignMessage(localDraft.AccountID, fromEmail, rawMsg)
+		signedMsg, signErr := ops.pgpSigner.SignMessage(localDraft.AccountID, fromEmail, rawMsg, pgpEncrypt)
 		if signErr != nil {
 			log.Warn().Err(signErr).Msg("Failed to PGP sign draft for IMAP sync, continuing unsigned")
 		}
@@ -367,7 +370,7 @@ func (ops *draftOps) syncToIMAP(ctx context.Context, localDraft *draft.Draft, ms
 		}
 	}
 	// PGP encryption (mutually exclusive with S/MIME); same request-or-flag gate
-	if !smimeEncrypt && (localDraft.PGPEncrypted || msg.PGPEncryptMessage) {
+	if pgpEncrypt {
 		encryptedMsg, encErr := ops.pgpEncryptor.EncryptMessageToSelf(localDraft.AccountID, fromEmail, rawMsg)
 		if encErr != nil {
 			log.Error().Err(encErr).Msg("Failed to PGP encrypt draft for IMAP sync")

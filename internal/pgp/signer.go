@@ -28,8 +28,11 @@ func NewSigner(store *Store, credStore *credentials.Store, log zerolog.Logger) *
 }
 
 // SignMessage wraps a raw RFC 822 message in a PGP/MIME multipart/signed structure.
-// fromEmail selects the key matching the sender identity; falls back to the account default.
-func (s *Signer) SignMessage(accountID, fromEmail string, rawMsg []byte) ([]byte, error) {
+// fromEmail selects the sending identity's key (no default fallback).
+// willEncrypt must be true when the caller encrypts the result afterwards:
+// the signed part then sits inside an encrypted envelope and must not claim
+// RFC 9788 hp="clear" (headers protected but not encrypted).
+func (s *Signer) SignMessage(accountID, fromEmail string, rawMsg []byte, willEncrypt bool) ([]byte, error) {
 	// The sending identity's own key, valid now — no default fallback
 	key, _, err := s.store.IdentityKey(accountID, fromEmail)
 	if err != nil {
@@ -80,7 +83,7 @@ func (s *Signer) SignMessage(accountID, fromEmail string, rawMsg []byte) ([]byte
 	// Build the inner body part: the original content with its Content-Type,
 	// preceded by copies of the user-facing headers so Subject, From, To…
 	// are covered by the signature (protected-headers v1, #174)
-	innerPartBytes := buildProtectedPart(originalHeaders, originalContentType, originalCTE, originalBody)
+	innerPartBytes := buildProtectedPart(originalHeaders, originalContentType, originalCTE, originalBody, !willEncrypt)
 
 	// Create the detached PGP signature
 	var sigBuf bytes.Buffer

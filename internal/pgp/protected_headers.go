@@ -29,6 +29,12 @@ const (
 	ProtectedHeadersV1 = "v1"
 	// ObscuredSubject replaces the outer Subject of an encrypted message.
 	ObscuredSubject = "..."
+	// HPParam is the RFC 9788 Content-Type parameter on the payload root;
+	// HPClear says the headers are protected by a signature but not encrypted.
+	// "cipher" is deliberately not emitted yet: the RFC forbids the separate
+	// v1 Legacy Display part that shipping clients rely on.
+	HPParam = "hp"
+	HPClear = "clear"
 )
 
 // ProtectedHeaders is what a reader recovers from a protected payload.
@@ -96,12 +102,18 @@ func buildPlainPart(contentType, cte string, body []byte) []byte {
 }
 
 // buildProtectedPart is the payload for a signed message, and for an
-// encrypted message whose subject is not hidden (draft copies): the copied
-// headers, then the body part tagged protected-headers="v1".
-func buildProtectedPart(headers []byte, contentType, cte string, body []byte) []byte {
+// encrypted message whose subject is not hidden: the copied headers, then
+// the body part tagged protected-headers="v1". hpClear adds the RFC 9788
+// hp="clear" tag and is only right when this part is the payload root of a
+// message that is signed but not encrypted.
+func buildProtectedPart(headers []byte, contentType, cte string, body []byte, hpClear bool) []byte {
+	ct := withProtectedParam(contentType)
+	if hpClear && !strings.Contains(strings.ToLower(ct), HPParam+"=") {
+		ct += `; ` + HPParam + `="` + HPClear + `"`
+	}
 	var buf bytes.Buffer
 	buf.Write(protectedHeaderLines(headers))
-	buf.Write(buildPlainPart(withProtectedParam(contentType), cte, body))
+	buf.Write(buildPlainPart(ct, cte, body))
 	return buf.Bytes()
 }
 
