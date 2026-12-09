@@ -1835,6 +1835,17 @@ func (s *Store) UpdateThreadID(id, threadID string) error {
 	return nil
 }
 
+// UpdateSubject replaces a message's subject, e.g. with the protected subject
+// recovered from an encrypted payload whose outer Subject was obscured. The
+// FTS update trigger keeps search in step.
+func (s *Store) UpdateSubject(id, subject string) error {
+	_, err := s.db.Exec("UPDATE messages SET subject = ? WHERE id = ?", subject, id)
+	if err != nil {
+		return fmt.Errorf("failed to update subject: %w", err)
+	}
+	return nil
+}
+
 // ReconcileThreads updates thread_ids for messages that reference a newly synced message.
 // This ensures that when a new message arrives, any existing messages that reference it
 // (via In-Reply-To) get linked to the same thread.

@@ -438,8 +438,31 @@ func (s *Store) GetSenderKeyArmored(id string) (string, error) {
 	return armored, err
 }
 
-// GetSenderKeyArmoreds returns armored public keys for multiple email addresses (batch lookup for encryption).
-// Returns a map of email -> armoredPublicKey for emails that have a valid (non-expired) key.
+// ListOwnPublicKeys returns the armored public half of every key the user
+// imported, across accounts, for signature verification of their own mail.
+func (s *Store) ListOwnPublicKeys() ([]string, error) {
+	rows, err := s.db.Query("SELECT public_key_armored FROM pgp_keys")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var armored string
+		if err := rows.Scan(&armored); err != nil {
+			return nil, err
+		}
+		out = append(out, armored)
+	}
+	return out, rows.Err()
+}
+
+// GetSenderKeyArmoreds returns armored public keys for multiple email
+// addresses (batch lookup for encryption). Returns a map of requested email
+// -> armoredPublicKey for addresses that have a valid (non-expired) key:
+// first a cached recipient key, matched case-insensitively, then one of the
+// user's own imported keys carrying the address (any account), so a Cc or
+// Bcc to yourself encrypts to your own key instead of failing.
 func (s *Store) GetSenderKeyArmoreds(emails []string) (map[string]string, error) {
 	result := make(map[string]string)
 	if len(emails) == 0 {
@@ -448,22 +471,56 @@ func (s *Store) GetSenderKeyArmoreds(emails []string) (map[string]string, error)
 
 	now := time.Now()
 	for _, email := range emails {
+		want := strings.ToLower(strings.TrimSpace(email))
 		var armored string
 		var expiresAtKey sql.NullTime
 		err := s.db.QueryRow(`
 			SELECT public_key_armored, expires_at_key FROM pgp_sender_keys
-			WHERE email = ? ORDER BY last_seen_at DESC LIMIT 1`, email,
+			WHERE LOWER(email) = ? ORDER BY last_seen_at DESC LIMIT 1`, want,
 		).Scan(&armored, &expiresAtKey)
-		if err != nil {
+		switch {
+		case err == nil && expiresAtKey.Valid && now.After(expiresAtKey.Time):
+			// Expired cached key: fall through to an own key, if any
+		case err == nil:
+			result[email] = armored
 			continue
 		}
-		if expiresAtKey.Valid && now.After(expiresAtKey.Time) {
-			continue // Skip expired keys
+		if own := s.ownKeyArmored(want, now); own != "" {
+			result[email] = own
 		}
-		result[email] = armored
 	}
 
 	return result, nil
+}
+
+// ownKeyArmored returns the public half of the user's own, non-expired
+// imported key that carries the lower-cased address; "" when none does.
+func (s *Store) ownKeyArmored(want string, now time.Time) string {
+	rows, err := s.db.Query(`
+		SELECT email, emails, public_key_armored, expires_at_key FROM pgp_keys
+		ORDER BY is_default DESC, created_at_key DESC`)
+	if err != nil {
+		return ""
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var k Key
+		var emails, armored string
+		var expiresAtKey sql.NullTime
+		if err := rows.Scan(&k.Email, &emails, &armored, &expiresAtKey); err != nil {
+			return ""
+		}
+		k.Emails = splitEmails(emails)
+		if !keyCarries(&k, want) {
+			continue
+		}
+		if expiresAtKey.Valid && now.After(expiresAtKey.Time) {
+			continue // An expired own key is not usable for encryption
+		}
+		return armored
+	}
+	return ""
 }
 
 // ImportSenderKeyFromFile imports a recipient's public key from file content
@@ -553,6 +610,24 @@ func (s *Store) GetEncryptPolicy(accountID string) (string, error) {
 func (s *Store) SetEncryptPolicy(accountID, policy string) error {
 	_, err := s.db.Exec(
 		"UPDATE accounts SET pgp_encrypt_policy = ? WHERE id = ?", policy, accountID,
+	)
+	return err
+}
+
+// GetHideSubject reports whether encrypted mail from the account replaces
+// its outer Subject with "..." (protected headers, #174). Default true.
+func (s *Store) GetHideSubject(accountID string) (bool, error) {
+	var hide bool
+	err := s.db.QueryRow(
+		"SELECT pgp_hide_subject FROM accounts WHERE id = ?", accountID,
+	).Scan(&hide)
+	return hide, err
+}
+
+// SetHideSubject updates whether encrypted mail hides its outer Subject.
+func (s *Store) SetHideSubject(accountID string, hide bool) error {
+	_, err := s.db.Exec(
+		"UPDATE accounts SET pgp_hide_subject = ? WHERE id = ?", hide, accountID,
 	)
 	return err
 }

@@ -679,6 +679,7 @@ export namespace app {
 	    pgpSignerEmail: string;
 	    pgpSignerKeyId: string;
 	    pgpEncrypted: boolean;
+	    protectedSubject?: string;
 	    inlineAttachments?: Record<string, string>;
 	    attachments?: DecryptedAttachment[];
 	
@@ -694,6 +695,7 @@ export namespace app {
 	        this.pgpSignerEmail = source["pgpSignerEmail"];
 	        this.pgpSignerKeyId = source["pgpSignerKeyId"];
 	        this.pgpEncrypted = source["pgpEncrypted"];
+	        this.protectedSubject = source["protectedSubject"];
 	        this.inlineAttachments = source["inlineAttachments"];
 	        this.attachments = this.convertValues(source["attachments"], DecryptedAttachment);
 	    }

@@ -19,6 +19,9 @@
 - Hardened read receipts against header injection - @PineappleEmperor - 11
 - PGP keys found for a different address are now flagged in the composer, and signers are checked against the sender - @PineappleEmperor - 12
 - Allow single PGP key for multiple accounts - [#517](https://github.com/hkdb/aerion/issues/517)
+- PGP messages now protect their headers: the subject is encrypted and hidden in transit (switchable per account), and protected subjects from other clients are shown instead of "..." - [#174](https://github.com/hkdb/aerion/issues/174)
+- Fixed "no PGP key" / "no S/MIME certificate" for your own address when it is a recipient, e.g. a default Bcc to yourself
+- Fixed mail you signed yourself showing "Unknown key" instead of verifying against your own key
 
 
 **v0.3.6 - 11-03-2026**

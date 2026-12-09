@@ -29,6 +29,8 @@
     SetPGPSignPolicy,
     GetPGPEncryptPolicy,
     SetPGPEncryptPolicy,
+    GetPGPHideSubject,
+    SetPGPHideSubject,
     ListPGPSenderKeys,
     DeletePGPSenderKey,
     PickPGPKeyFile,
@@ -76,6 +78,7 @@
   let pgpSenderKeys = $state<pgp.SenderKey[]>([])
   let pgpSignPolicy = $state('never')
   let pgpEncryptPolicy = $state('never')
+  let pgpHideSubject = $state(true)
   let pgpImporting = $state(false)
 
   // PGP import dialog state
@@ -112,7 +115,7 @@
   async function loadData() {
     loading = true
     try {
-      const [certs, sPolicy, ePolicy, senderCertList, pKeys, pgpSPolicy, pgpEPolicy, pSenderKeys, pKeyServers] = await Promise.all([
+      const [certs, sPolicy, ePolicy, senderCertList, pKeys, pgpSPolicy, pgpEPolicy, pSenderKeys, pKeyServers, pgpHide] = await Promise.all([
         ListSMIMECertificates(accountId),
         GetSMIMESignPolicy(accountId),
         GetSMIMEEncryptPolicy(accountId),
@@ -122,6 +125,7 @@
         GetPGPEncryptPolicy(accountId),
         ListPGPSenderKeys(),
         GetPGPKeyServers(),
+        GetPGPHideSubject(accountId),
       ])
       certificates = certs || []
       signPolicy = sPolicy || 'never'
@@ -130,6 +134,7 @@
       pgpKeys = pKeys || []
       pgpSignPolicy = pgpSPolicy || 'never'
       pgpEncryptPolicy = pgpEPolicy || 'never'
+      pgpHideSubject = pgpHide
       pgpSenderKeys = pSenderKeys || []
       keyServers = pKeyServers || []
     } catch (err) {
@@ -372,6 +377,18 @@
     }
   }
 
+  async function handlePGPHideSubjectChange(hide: boolean) {
+    const previous = pgpHideSubject
+    pgpHideSubject = hide
+    try {
+      await SetPGPHideSubject(accountId, hide)
+    } catch (err) {
+      console.error('Failed to update PGP subject protection:', err)
+      pgpHideSubject = previous
+      addToast({ type: 'error', message: $_('security.failedToUpdatePGPHideSubject') })
+    }
+  }
+
   async function handlePGPEncryptPolicyChange(policy: string) {
     try {
       await SetPGPEncryptPolicy(accountId, policy)
@@ -593,8 +610,23 @@
         {/if}
       </div>
 
-      <!-- PGP Signing Policy -->
       {#if pgpKeys.length > 0}
+        <!-- PGP Protected Headers -->
+        <div class="space-y-2">
+          <h4 class="text-xs font-medium text-muted-foreground uppercase tracking-wider">{$_('security.protectedHeaders')}</h4>
+          <label class="flex items-center gap-2 text-sm cursor-pointer">
+            <input
+              type="checkbox"
+              checked={pgpHideSubject}
+              onchange={(e) => handlePGPHideSubjectChange(e.currentTarget.checked)}
+              class="accent-primary"
+            />
+            {$_('security.pgpHideSubject')}
+          </label>
+          <p class="text-xs text-muted-foreground">{$_('security.pgpHideSubjectHelp')}</p>
+        </div>
+
+        <!-- PGP Signing Policy -->
         <div class="space-y-2">
           <h4 class="text-xs font-medium text-muted-foreground uppercase tracking-wider">{$_('security.signingPolicy')}</h4>
           <div class="flex items-center gap-4">

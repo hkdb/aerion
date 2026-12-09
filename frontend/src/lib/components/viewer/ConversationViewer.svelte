@@ -93,6 +93,7 @@
     pgpSignerEmail: string
     pgpSignerKeyId: string
     pgpEncrypted: boolean
+    protectedSubject?: string
     inlineAttachments?: Record<string, string>
     attachments?: DecryptedAttachment[]
   }
@@ -110,6 +111,14 @@
 
   // PGP on-view processing results per message
   let pgpResults = $state<Record<string, PGPViewResult>>({})
+  // Subject recovered from a protected PGP payload wins over the outer one ("...")
+  let displaySubject = $derived.by(() => {
+    for (const msg of conversation?.messages ?? []) {
+      const protectedSubject = pgpResults[msg.id]?.protectedSubject
+      if (protectedSubject) return protectedSubject
+    }
+    return conversation?.subject ?? ''
+  })
   let pgpLoading = $state<Set<string>>(new Set())
 
   // Track which messages are expanded (unread messages auto-expand)
@@ -1437,7 +1446,7 @@
       <div class="p-6">
         <!-- Subject -->
         <h1 class="text-xl font-semibold text-foreground mb-4">
-          {conversation.subject || $_('viewer.noSubject')}
+          {displaySubject || $_('viewer.noSubject')}
         </h1>
 
         <!-- Message Count Badge -->

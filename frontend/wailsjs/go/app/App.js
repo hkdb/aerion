@@ -622,6 +622,10 @@ export function GetPGPEncryptPolicy(arg1) {
   return window['go']['app']['App']['GetPGPEncryptPolicy'](arg1);
 }
 
+export function GetPGPHideSubject(arg1) {
+  return window['go']['app']['App']['GetPGPHideSubject'](arg1);
+}
+
 export function GetPGPKeyForEmail(arg1, arg2) {
   return window['go']['app']['App']['GetPGPKeyForEmail'](arg1, arg2);
 }
@@ -1196,6 +1200,10 @@ export function SetOAuthWarningDisabled(arg1) {
 
 export function SetPGPEncryptPolicy(arg1, arg2) {
   return window['go']['app']['App']['SetPGPEncryptPolicy'](arg1, arg2);
+}
+
+export function SetPGPHideSubject(arg1, arg2) {
+  return window['go']['app']['App']['SetPGPHideSubject'](arg1, arg2);
 }
 
 export function SetPGPSignPolicy(arg1, arg2) {

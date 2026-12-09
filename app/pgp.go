@@ -176,6 +176,18 @@ func (a *App) SetPGPSignPolicy(accountID, policy string) error {
 	}
 }
 
+// GetPGPHideSubject reports whether the account hides the Subject of
+// encrypted PGP mail (protected headers, #174)
+func (a *App) GetPGPHideSubject(accountID string) (bool, error) {
+	return a.pgpStore.GetHideSubject(accountID)
+}
+
+// SetPGPHideSubject sets whether the account hides the Subject of encrypted
+// PGP mail
+func (a *App) SetPGPHideSubject(accountID string, hide bool) error {
+	return a.pgpStore.SetHideSubject(accountID, hide)
+}
+
 // GetPGPEncryptPolicy returns the PGP encryption policy for an account
 func (a *App) GetPGPEncryptPolicy(accountID string) (string, error) {
 	return a.pgpStore.GetEncryptPolicy(accountID)

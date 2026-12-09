@@ -68,7 +68,20 @@ func (enc *Encryptor) EncryptBytes(accountID, fromEmail string, data []byte) ([]
 // EncryptMessage encrypts an RFC 822 message for the given recipients using PGP/MIME (RFC 3156).
 // The sender's own key is included so they can decrypt their own sent mail.
 // fromEmail selects the key matching the sender identity for encrypt-to-self.
+// The user-facing headers are copied into the encrypted payload and, unless
+// the account turned it off, the outer Subject is replaced by "..."
+// (protected-headers v1, #174).
 func (enc *Encryptor) EncryptMessage(accountID, fromEmail string, recipientEmails []string, rawMsg []byte) ([]byte, error) {
+	obscure := true
+	if hide, err := enc.store.GetHideSubject(accountID); err == nil {
+		obscure = hide
+	}
+	return enc.encryptMessage(accountID, fromEmail, recipientEmails, rawMsg, obscure)
+}
+
+// encryptMessage does the work of EncryptMessage. obscureSubject hides the
+// outer Subject; draft copies keep it so the Drafts folder stays readable.
+func (enc *Encryptor) encryptMessage(accountID, fromEmail string, recipientEmails []string, rawMsg []byte, obscureSubject bool) ([]byte, error) {
 	var recipientEntities openpgp.EntityList
 
 	// Collect recipient public keys (if any)
@@ -137,13 +150,20 @@ func (enc *Encryptor) EncryptMessage(accountID, fromEmail string, recipientEmail
 	}
 	originalCTE := extractHeader(originalHeaders, "Content-Transfer-Encoding")
 
-	var innerContent bytes.Buffer
-	innerContent.WriteString("Content-Type: " + originalContentType + "\r\n")
-	if originalCTE != "" {
-		innerContent.WriteString("Content-Transfer-Encoding: " + originalCTE + "\r\n")
+	// Protected headers (#174): the payload carries copies of the user-facing
+	// headers. When the outer Subject is hidden the payload is the v1
+	// multipart/mixed wrapper with a Legacy Display part for old clients.
+	var innerContent []byte
+	if obscureSubject {
+		payload, err := buildObscuredPayload(originalHeaders, buildPlainPart(originalContentType, originalCTE, messageBody))
+		if err != nil {
+			return nil, err
+		}
+		innerContent = payload
 	}
-	innerContent.WriteString("\r\n")
-	innerContent.Write(messageBody)
+	if !obscureSubject {
+		innerContent = buildProtectedPart(originalHeaders, originalContentType, originalCTE, messageBody)
+	}
 
 	// Encrypt the inner content
 	var encryptedBuf bytes.Buffer
@@ -156,7 +176,7 @@ func (enc *Encryptor) EncryptMessage(accountID, fromEmail string, recipientEmail
 	if err != nil {
 		return nil, fmt.Errorf("failed to create encryption writer: %w", err)
 	}
-	if _, err := io.Copy(w, bytes.NewReader(innerContent.Bytes())); err != nil {
+	if _, err := io.Copy(w, bytes.NewReader(innerContent)); err != nil {
 		return nil, fmt.Errorf("failed to write encrypted content: %w", err)
 	}
 	if err := w.Close(); err != nil {
@@ -173,8 +193,9 @@ func (enc *Encryptor) EncryptMessage(accountID, fromEmail string, recipientEmail
 	}
 	var result bytes.Buffer
 
-	// Write non-content headers from the original message
-	writeFilteredHeaders(&result, originalHeaders)
+	// Write non-content headers from the original message; the Subject is
+	// hidden when the payload carries the real one
+	writeOuterHeaders(&result, originalHeaders, obscureSubject)
 
 	// Write the multipart/encrypted Content-Type header
 	result.WriteString("Content-Type: multipart/encrypted;\r\n")
@@ -206,8 +227,10 @@ func (enc *Encryptor) EncryptMessage(accountID, fromEmail string, recipientEmail
 }
 
 // EncryptMessageToSelf encrypts an RFC 822 message using only the sender's own key.
-// Used for encrypting draft messages before syncing to IMAP.
-// fromEmail selects the key matching the sender identity; falls back to the account default.
+// Used for encrypting draft messages before syncing to IMAP. Headers are
+// protected and the outer Subject follows the account's hide-subject
+// setting, the same as sent mail; Aerion shows the real subject once the
+// draft copy has been opened.
 func (enc *Encryptor) EncryptMessageToSelf(accountID, fromEmail string, rawMsg []byte) ([]byte, error) {
 	return enc.EncryptMessage(accountID, fromEmail, nil, rawMsg)
 }

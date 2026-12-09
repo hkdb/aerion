@@ -11,6 +11,7 @@ import (
 	"github.com/hkdb/aerion/internal/message"
 	"github.com/hkdb/aerion/internal/pgp"
 	"github.com/hkdb/aerion/internal/smime"
+	wailsRuntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 // ============================================================================
@@ -308,6 +309,7 @@ type PGPViewResult struct {
 	PGPSignerEmail    string                `json:"pgpSignerEmail"`
 	PGPSignerKeyID    string                `json:"pgpSignerKeyId"`
 	PGPEncrypted      bool                  `json:"pgpEncrypted"`
+	ProtectedSubject  string                `json:"protectedSubject,omitempty"` // Subject recovered from the protected payload (#174)
 	InlineAttachments map[string]string     `json:"inlineAttachments,omitempty"` // contentID → dataURL
 	Attachments       []DecryptedAttachment `json:"attachments,omitempty"`       // metadata for attachment list
 }
@@ -357,6 +359,13 @@ func (a *App) ProcessPGPMessage(messageID string) (*PGPViewResult, error) {
 		}
 	}
 
+	// Protected headers (#174): read the real Subject from the payload and
+	// drop the Legacy Display wrapper, both before and after the signature
+	// layer (Aerion nests sign-then-encrypt; Thunderbird protects the
+	// combined payload directly).
+	var protected pgp.ProtectedHeaders
+	innerBytes, protected = pgp.StripProtectedHeaders(innerBytes)
+
 	// Step 2: Verify if the inner content is signed
 	var sigResult *pgp.SignatureResult
 	ct := extractContentType(innerBytes)
@@ -366,7 +375,14 @@ func (a *App) ProcessPGPMessage(messageID string) (*PGPViewResult, error) {
 			// Verification unwrap failed, use the encrypted content as-is
 			innerBytes = rawBody
 		}
+		var inner pgp.ProtectedHeaders
+		innerBytes, inner = pgp.StripProtectedHeaders(innerBytes)
+		if protected.Subject == "" {
+			protected.Subject = inner.Subject
+		}
 	}
+	result.ProtectedSubject = protected.Subject
+	a.applyProtectedSubject(msg, protected.Subject)
 
 	// Step 3: Set signature status
 	if sigResult != nil {
@@ -416,6 +432,32 @@ func buildInlineAttachmentMap(atts []*message.Attachment) map[string]string {
 		result[att.ContentID] = "data:" + ct + ";base64," + b64
 	}
 	return result
+}
+
+// applyProtectedSubject stores the Subject recovered from an encrypted
+// payload in place of the obscured outer one ("...") so the list, search and
+// replies use the real subject (#174). Signed-only mail keeps its stored
+// subject: nothing was hidden, and a differing copy is only logged.
+func (a *App) applyProtectedSubject(msg *message.Message, subject string) {
+	if subject == "" || subject == msg.Subject {
+		return
+	}
+	log := logging.WithComponent("app")
+	if !msg.PGPEncrypted {
+		log.Debug().Str("messageID", msg.ID).Msg("Signed PGP message carries a protected Subject that differs from the outer one")
+		return
+	}
+	if err := a.messageStore.UpdateSubject(msg.ID, subject); err != nil {
+		log.Warn().Err(err).Str("messageID", msg.ID).Msg("Failed to store protected subject")
+		return
+	}
+	msg.Subject = subject
+	if a.ctx != nil {
+		wailsRuntime.EventsEmit(a.ctx, "messages:updated", map[string]interface{}{
+			"accountId": msg.AccountID,
+			"folderId":  msg.FolderID,
+		})
+	}
 }
 
 // findRecipientIdentityEmail returns the identity email that was a recipient of the message.

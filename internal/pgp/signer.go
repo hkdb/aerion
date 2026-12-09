@@ -77,16 +77,10 @@ func (s *Signer) SignMessage(accountID, fromEmail string, rawMsg []byte) ([]byte
 	// Extract Content-Transfer-Encoding if present
 	originalCTE := extractHeader(originalHeaders, "Content-Transfer-Encoding")
 
-	// Build the inner body part (original content with its Content-Type)
-	var innerPart bytes.Buffer
-	innerPart.WriteString("Content-Type: " + originalContentType + "\r\n")
-	if originalCTE != "" {
-		innerPart.WriteString("Content-Transfer-Encoding: " + originalCTE + "\r\n")
-	}
-	innerPart.WriteString("\r\n")
-	innerPart.Write(originalBody)
-
-	innerPartBytes := innerPart.Bytes()
+	// Build the inner body part: the original content with its Content-Type,
+	// preceded by copies of the user-facing headers so Subject, From, To…
+	// are covered by the signature (protected-headers v1, #174)
+	innerPartBytes := buildProtectedPart(originalHeaders, originalContentType, originalCTE, originalBody)
 
 	// Create the detached PGP signature
 	var sigBuf bytes.Buffer
@@ -110,7 +104,7 @@ func (s *Signer) SignMessage(accountID, fromEmail string, rawMsg []byte) ([]byte
 	var result bytes.Buffer
 
 	// Write non-content headers from the original message
-	writeFilteredHeaders(&result, originalHeaders)
+	writeOuterHeaders(&result, originalHeaders, false)
 
 	// Write the multipart/signed Content-Type header (RFC 3156)
 	result.WriteString("Content-Type: multipart/signed;\r\n")

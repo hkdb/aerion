@@ -1452,4 +1452,13 @@ var migrations = []Migration{
 			CREATE INDEX IF NOT EXISTS idx_pgp_keys_fingerprint ON pgp_keys(fingerprint);
 		`,
 	},
+	{
+		Version: 48,
+		SQL: `
+			-- Whether PGP-encrypted mail hides its outer Subject behind "..."
+			-- (protected headers, #174). On by default like Thunderbird; the
+			-- header copies inside the payload are not switchable.
+			ALTER TABLE accounts ADD COLUMN pgp_hide_subject INTEGER NOT NULL DEFAULT 1;
+		`,
+	},
 }

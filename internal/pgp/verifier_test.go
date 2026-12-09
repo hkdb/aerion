@@ -1,6 +1,10 @@
 package pgp
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/rs/zerolog"
+)
 
 func TestIsPGPSigned(t *testing.T) {
 	tests := []struct {
@@ -80,5 +84,30 @@ func TestIsPGPEncrypted(t *testing.T) {
 				t.Errorf("IsPGPEncrypted(%q) = %v, want %v", tt.contentType, got, tt.want)
 			}
 		})
+	}
+}
+
+// TestBuildKeyringIncludesOwnKeys: the verification keyring carries the
+// user's own imported keys, so mail they signed themselves (Bcc / Sent
+// copies) verifies instead of reporting an unknown key.
+func TestBuildKeyringIncludesOwnKeys(t *testing.T) {
+	s := newIdentityTestStore(t)
+	own := generateTestKeyFor(t, "a@x.test")
+	armored, err := ArmorPublicKey(own)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SaveKey(&Key{AccountID: "acct", Email: "a@x.test", KeyID: "8888888888888888",
+		Fingerprint: KeyFingerprint(own), UserID: "Me", Algorithm: "EdDSA"}, armored); err != nil {
+		t.Fatal(err)
+	}
+
+	v := NewVerifier(s, zerolog.Nop())
+	keyring, err := v.buildKeyring()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := keyring.KeysById(own.PrimaryKey.KeyId); len(got) == 0 {
+		t.Fatal("own key missing from the verification keyring")
 	}
 }

@@ -329,6 +329,8 @@ export function GetOAuthWarningDisabled():Promise<boolean>;
 
 export function GetPGPEncryptPolicy(arg1:string):Promise<string>;
 
+export function GetPGPHideSubject(arg1:string):Promise<boolean>;
+
 export function GetPGPKeyForEmail(arg1:string,arg2:string):Promise<pgp.Key>;
 
 export function GetPGPKeyServers():Promise<Array<pgp.KeyServer>>;
@@ -616,6 +618,8 @@ export function SetOAuthCredsChoice(arg1:string,arg2:string):Promise<void>;
 export function SetOAuthWarningDisabled(arg1:boolean):Promise<void>;
 
 export function SetPGPEncryptPolicy(arg1:string,arg2:string):Promise<void>;
+
+export function SetPGPHideSubject(arg1:string,arg2:boolean):Promise<void>;
 
 export function SetPGPSignPolicy(arg1:string,arg2:string):Promise<void>;
 

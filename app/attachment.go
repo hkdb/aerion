@@ -488,13 +488,16 @@ func (a *App) decryptMessageBody(msg *message.Message) ([]byte, error) {
 			innerBytes = decrypted
 		}
 
-		// Unwrap signature if present
+		// Drop the protected-headers wrapper (#174), unwrap signature if
+		// present, then drop the wrapper the signed part may carry
+		innerBytes, _ = pgp.StripProtectedHeaders(innerBytes)
 		ct := extractContentType(innerBytes)
 		if pgp.IsPGPSigned(ct) {
 			_, unwrapped := a.pgpVerifier.VerifyAndUnwrap(innerBytes)
 			if unwrapped != nil {
 				innerBytes = unwrapped
 			}
+			innerBytes, _ = pgp.StripProtectedHeaders(innerBytes)
 		}
 
 		return innerBytes, nil

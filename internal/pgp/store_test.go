@@ -218,3 +218,73 @@ func TestGetKeyByEmailMatchesAnyUID(t *testing.T) {
 		t.Error("another account's key resolved for acct2")
 	}
 }
+
+// TestHideSubjectSetting (#174): subject hiding on encrypted mail is on by
+// default and switchable per account.
+func TestHideSubjectSetting(t *testing.T) {
+	s := newIdentityTestStore(t)
+	hide, err := s.GetHideSubject("acct")
+	if err != nil || !hide {
+		t.Fatalf("default = %v, %v; want true", hide, err)
+	}
+	if err := s.SetHideSubject("acct", false); err != nil {
+		t.Fatal(err)
+	}
+	if hide, _ = s.GetHideSubject("acct"); hide {
+		t.Fatal("SetHideSubject(false) not persisted")
+	}
+	if hide, _ = s.GetHideSubject("acct2"); !hide {
+		t.Fatal("other account affected")
+	}
+	if _, err := s.GetHideSubject("missing"); err == nil {
+		t.Fatal("unknown account must error")
+	}
+}
+
+// TestSenderKeyArmoredsOwnKeyFallback: an address covered by one of the
+// user's own imported keys counts as a recipient key (Cc/Bcc to yourself),
+// cached recipient keys match case-insensitively, and expired keys never
+// satisfy a recipient.
+func TestSenderKeyArmoredsOwnKeyFallback(t *testing.T) {
+	s := newIdentityTestStore(t)
+	own := &Key{AccountID: "acct", Email: "a@x.test", Emails: []string{"a@x.test", "alias@x.test"},
+		KeyID: "6666666666666666", Fingerprint: "6666666666666666666666666666666666666666",
+		UserID: "Me", Algorithm: "EdDSA"}
+	if err := s.SaveKey(own, "OWN-PUBLIC"); err != nil {
+		t.Fatal(err)
+	}
+	peer, err := ArmorPublicKey(generateTestKeyFor(t, "peer@y.test"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.CacheSenderKey("Peer@y.test", peer, "manual"); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := s.GetSenderKeyArmoreds([]string{"A@x.test", "alias@x.test", "peer@Y.test", "stranger@x.test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got["A@x.test"] != "OWN-PUBLIC" || got["alias@x.test"] != "OWN-PUBLIC" {
+		t.Errorf("own key not used for own addresses: %v", got)
+	}
+	if got["peer@Y.test"] != peer {
+		t.Errorf("cached recipient key must match case-insensitively: %v", got)
+	}
+	if _, ok := got["stranger@x.test"]; ok {
+		t.Error("unknown address got a key")
+	}
+
+	// An expired own key does not satisfy a recipient
+	past := time.Now().Add(-time.Hour)
+	expired := &Key{AccountID: "acct2", Email: "old@x.test", Emails: []string{"old@x.test"},
+		KeyID: "7777777777777777", Fingerprint: "7777777777777777777777777777777777777777",
+		UserID: "Old", Algorithm: "EdDSA", ExpiresAtKey: &past}
+	if err := s.SaveKey(expired, "OLD-PUBLIC"); err != nil {
+		t.Fatal(err)
+	}
+	got, _ = s.GetSenderKeyArmoreds([]string{"old@x.test"})
+	if _, ok := got["old@x.test"]; ok {
+		t.Error("expired own key must not be used for encryption")
+	}
+}
