@@ -550,6 +550,9 @@
           <p class="text-xs text-muted-foreground">
             {$_('contactSource.serverUrlHelp')}
           </p>
+          {#if url.trim().toLowerCase().startsWith('http://')}
+            <p class="text-xs text-amber-500">{$_('contactSource.plainHttpWarning')}</p>
+          {/if}
         </div>
 
         {#if cardDavIsOAuth}

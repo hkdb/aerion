@@ -296,6 +296,9 @@
           <p class="text-xs text-muted-foreground mt-1">
             {$_('calendar.add.urlHelp')}
           </p>
+          {#if urlInput.trim().toLowerCase().startsWith('http://')}
+            <p class="text-xs text-amber-500 mt-1">{$_('calendar.add.plainHttpWarning')}</p>
+          {/if}
         </div>
         {#if isOAuth}
           <div class="space-y-2">

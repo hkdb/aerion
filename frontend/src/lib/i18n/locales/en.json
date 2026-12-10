@@ -828,6 +828,7 @@
     "sourceName": "Contact source name",
     "description": "Sync contacts for email autocomplete",
     "serverUrlHelp": "Enter the server URL or full CardDAV addressbook URL",
+    "plainHttpWarning": "This server uses plain http. Your password will be sent unencrypted.",
     "passwordKeepCurrent": "Password (leave blank to keep current)",
     "connectDiscover": "Connect & Discover",
     "reDiscover": "Re-discover Addressbooks",

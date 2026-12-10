@@ -1,8 +1,11 @@
 package davutil
 
 import (
+	"errors"
+	"fmt"
 	"io"
 	"net/http"
+	"strings"
 )
 
 // redirectTransport preserves the request method across same-host redirects
@@ -20,6 +23,46 @@ type redirectTransport struct {
 }
 
 const redirectMaxHops = 5
+
+// stdlibRedirectLimit mirrors net/http's default of 10 followed redirects.
+const stdlibRedirectLimit = 10
+
+// redirectPolicy is the http.Client CheckRedirect for every davutil client.
+// The auth transports inject Basic/Digest/Bearer credentials on every round
+// trip, below the client's redirect handling, so Go's own rule of dropping
+// Authorization on cross-domain redirects never applies here. This policy
+// enforces the equivalent: a redirect may only be followed to the original
+// host or one of its subdomains, and never from https down to http. Anything
+// else fails with an error naming the target, so discovery and sync report
+// it instead of silently sending the password elsewhere (security report
+// item 13).
+func redirectPolicy(req *http.Request, via []*http.Request) error {
+	if len(via) >= stdlibRedirectLimit {
+		return errors.New("stopped after 10 redirects")
+	}
+	origin := via[0].URL
+	if origin.Scheme == "https" && req.URL.Scheme != "https" {
+		return fmt.Errorf("redirect to %s://%s refused: would downgrade from https", req.URL.Scheme, req.URL.Host)
+	}
+	if !isDomainOrSubdomain(req.URL.Hostname(), origin.Hostname()) {
+		return fmt.Errorf("redirect to %s://%s refused: credentials are only sent to %s and its subdomains",
+			req.URL.Scheme, req.URL.Host, origin.Hostname())
+	}
+	return nil
+}
+
+// isDomainOrSubdomain reports whether sub equals parent or ends in
+// "."+parent (case-insensitive). An IPv6 literal never matches by suffix.
+func isDomainOrSubdomain(sub, parent string) bool {
+	sub, parent = strings.ToLower(sub), strings.ToLower(parent)
+	if sub == parent {
+		return true
+	}
+	if strings.ContainsAny(sub, ":%") {
+		return false
+	}
+	return strings.HasSuffix(sub, "."+parent)
+}
 
 func methodPreservesRedirect(method string) bool {
 	switch method {

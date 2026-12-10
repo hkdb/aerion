@@ -82,6 +82,7 @@
       "urlLabel": "Server URL",
       "urlPlaceholder": "https://cloud.example.com/remote.php/dav",
       "urlHelp": "Enter the base URL or full calendar-home URL. Aerion will probe common paths.",
+      "plainHttpWarning": "This server uses plain http. Your password will be sent unencrypted.",
       "usernameLabel": "Username",
       "passwordLabel": "Password",
       "authMethod": "Authentication",
