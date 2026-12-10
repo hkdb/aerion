@@ -667,10 +667,13 @@ func (a *App) Startup(ctx context.Context) {
 	// enabled method call. See extensions/<name>/backend/bridge.go.
 	// Route all WebDAV (CardDAV/CalDAV) traffic through one cert-aware transport
 	// so it honors the same trust-on-first-use certificate store as IMAP/SMTP.
-	// Host-agnostic (verifies per-connection server name) since the transport is
-	// shared across every DAV source host. Installed once, before any sync runs.
+	// The transport is shared across every DAV source host, so verification
+	// happens per connection in a TLS dialer that takes the host from the dial
+	// address: IP-literal servers are name-checked and trustable too, which a
+	// shared tls.Config (SNI-based, empty for IPs) could not do. Installed once,
+	// before any sync runs.
 	davTransport := http.DefaultTransport.(*http.Transport).Clone()
-	davTransport.TLSClientConfig = certificate.BuildTLSConfigDynamic(a.certStore)
+	davTransport.DialTLSContext = certificate.DialTLSContext(a.certStore)
 	davutil.SetDefaultBaseTransport(davTransport)
 
 	a.authBroker = extauth.NewBroker(a.credStore, a.oauth2Manager, davTransport)

@@ -1,6 +1,7 @@
 package certificate
 
 import (
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -10,6 +11,9 @@ import (
 	"database/sql"
 	"errors"
 	"math/big"
+	"net"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 
@@ -226,56 +230,99 @@ func TestIsTrustedDefault(t *testing.T) {
 	}
 }
 
-// TestBuildTLSConfigDynamic exercises the host-agnostic TOFU verifier used by
-// the DAV transports. Drives VerifyConnection directly (no TLS server needed):
-// an untrusted self-signed cert is rejected with a structured *Error; once its
-// fingerprint is trusted it passes; an empty chain errors.
-func TestBuildTLSConfigDynamic(t *testing.T) {
+// tlsTestServer starts a self-signed HTTPS server (cert carries IP SANs for
+// 127.0.0.1/::1 and the name example.com, never a system-trusted chain) and
+// returns it with its leaf fingerprint.
+func tlsTestServer(t *testing.T) (*httptest.Server, string) {
+	t.Helper()
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	t.Cleanup(srv.Close)
+	return srv, Fingerprint(srv.Certificate().Raw)
+}
+
+func dialVia(t *testing.T, store *Store, addr string) (net.Conn, error) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	return DialTLSContext(store)(ctx, "tcp", addr)
+}
+
+// TestDialTLSContext_IPLiteral (security report item 14): a server reached by
+// IP is verified against that IP — not accepted blindly because SNI is
+// empty — and can be trusted via the store under that IP.
+func TestDialTLSContext_IPLiteral(t *testing.T) {
 	store := openTestStore(t)
-	der := generateTestCert(t)
-	cert, err := x509.ParseCertificate(der)
-	if err != nil {
-		t.Fatalf("parse cert: %v", err)
-	}
+	srv, fp := tlsTestServer(t)
+	_, port, _ := net.SplitHostPort(srv.Listener.Addr().String())
+	addr := net.JoinHostPort("127.0.0.1", port)
 
-	cfg := BuildTLSConfigDynamic(store)
-	if cfg.VerifyConnection == nil {
-		t.Fatal("VerifyConnection is nil")
-	}
-	if !cfg.InsecureSkipVerify {
-		t.Fatal("InsecureSkipVerify must be true (the callback does the real verification)")
-	}
-
-	cs := tls.ConnectionState{
-		ServerName:       "test.example.com",
-		PeerCertificates: []*x509.Certificate{cert},
-	}
-
-	// Untrusted self-signed → structured *Error.
-	err = cfg.VerifyConnection(cs)
+	// Self-signed, nothing trusted → structured *Error
+	conn, err := dialVia(t, store, addr)
 	if err == nil {
-		t.Fatal("expected error for untrusted self-signed cert")
+		conn.Close()
+		t.Fatal("untrusted self-signed cert on an IP host was accepted")
 	}
 	var ce *Error
 	if !errors.As(err, &ce) {
 		t.Fatalf("expected *Error, got %T: %v", err, err)
 	}
 
-	// Trust the fingerprint for another host → still rejected for this one.
-	store.AcceptSession("other.example.com", Fingerprint(der))
-	if err := cfg.VerifyConnection(cs); err == nil {
-		t.Fatal("trust for a different host must not satisfy this connection")
+	// Trust for another host must not satisfy this connection
+	store.AcceptSession("other.example.com", fp)
+	if conn, err := dialVia(t, store, addr); err == nil {
+		conn.Close()
+		t.Fatal("trust for a different host satisfied an IP-literal connection")
 	}
 
-	// Trust it for the negotiated server name → now accepted.
-	store.AcceptSession("test.example.com", Fingerprint(der))
-	if err := cfg.VerifyConnection(cs); err != nil {
+	// Trust under the dialed IP → handshake completes, ALPN negotiated
+	store.AcceptSession("127.0.0.1", fp)
+	conn, err = dialVia(t, store, addr)
+	if err != nil {
 		t.Fatalf("expected store-trusted cert to pass, got %v", err)
 	}
+	defer conn.Close()
+	tlsConn, ok := conn.(*tls.Conn)
+	if !ok {
+		t.Fatalf("conn is %T, want *tls.Conn", conn)
+	}
+	if proto := tlsConn.ConnectionState().NegotiatedProtocol; proto != "h2" && proto != "http/1.1" {
+		t.Errorf("negotiated protocol = %q, want h2 or http/1.1", proto)
+	}
+}
 
-	// Empty chain → error.
-	if err := cfg.VerifyConnection(tls.ConnectionState{ServerName: "test.example.com"}); err == nil {
-		t.Fatal("expected error for empty PeerCertificates")
+// TestDialTLSContext_NameMismatch: the dialed name is what verification and
+// trust bind to. "localhost" is not in the test cert's SANs, so it fails
+// until trusted under exactly that name.
+func TestDialTLSContext_NameMismatch(t *testing.T) {
+	store := openTestStore(t)
+	srv, fp := tlsTestServer(t)
+	_, port, _ := net.SplitHostPort(srv.Listener.Addr().String())
+	addr := net.JoinHostPort("localhost", port)
+
+	if conn, err := dialVia(t, store, addr); err == nil {
+		conn.Close()
+		t.Fatal("name mismatch accepted")
+	}
+	store.AcceptSession("127.0.0.1", fp)
+	if conn, err := dialVia(t, store, addr); err == nil {
+		conn.Close()
+		t.Fatal("trust under the IP must not cover the hostname")
+	}
+	store.AcceptSession("localhost", fp)
+	conn, err := dialVia(t, store, addr)
+	if err != nil {
+		t.Fatalf("expected trust under the dialed name to pass, got %v", err)
+	}
+	conn.Close()
+}
+
+// TestDialTLSContext_BadAddr: a dial address without a port is rejected
+// before any connection is attempted.
+func TestDialTLSContext_BadAddr(t *testing.T) {
+	if _, err := dialVia(t, openTestStore(t), "no-port"); err == nil {
+		t.Fatal("expected error for address without port")
 	}
 }
 

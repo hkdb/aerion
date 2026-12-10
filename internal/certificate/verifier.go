@@ -1,11 +1,13 @@
 package certificate
 
 import (
+	"context"
 	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/hex"
 	"fmt"
+	"net"
 	"strings"
 	"time"
 )
@@ -51,58 +53,32 @@ func BuildTLSConfig(host string, store *Store) *tls.Config {
 	}
 }
 
-// BuildTLSConfigDynamic is the host-agnostic variant of BuildTLSConfig: it
-// verifies each connection against the server name negotiated for THAT
-// connection (read from tls.ConnectionState in VerifyConnection), so a single
-// *tls.Config can back a transport that talks to many hosts. The DAV clients
-// reuse one shared transport across all CardDAV/CalDAV sources (and the auth
-// broker hands out an account-level client before the DAV host is known), so a
-// fixed-host config like BuildTLSConfig won't do. Same trust logic: system CA
-// first, then the (host, fingerprint) trust store keyed by the negotiated
-// server name, else a structured *Error.
-func BuildTLSConfigDynamic(store *Store) *tls.Config {
-	return &tls.Config{
-		InsecureSkipVerify: true, // real verification happens in VerifyConnection
-		VerifyConnection: func(cs tls.ConnectionState) error {
-			if len(cs.PeerCertificates) == 0 {
-				return fmt.Errorf("no certificates presented")
-			}
-			leaf := cs.PeerCertificates[0]
-
-			systemErr := verifyParsedWithSystemCAs(cs.PeerCertificates, cs.ServerName)
-			if systemErr == nil {
-				return nil
-			}
-
-			fingerprint := Fingerprint(leaf.Raw)
-			if store != nil && store.IsTrusted(cs.ServerName, fingerprint) {
-				return nil
-			}
-
-			info := ExtractCertInfo(leaf.Raw, systemErr)
-			return &Error{Info: info, Reason: info.ErrorReason}
-		},
+// DialTLSContext returns an http.Transport.DialTLSContext for a transport
+// shared across many hosts (the CardDAV/CalDAV clients and the extension
+// auth broker). Each connection is verified with BuildTLSConfig for the host
+// taken from the dial address, so the system-CA check gets the real name
+// (or IP, matched against IP SANs) and the trust store is keyed by the same
+// host the user accepts. A shared tls.Config verifying in VerifyConnection
+// cannot do this: ConnectionState.ServerName is the SNI value, which Go
+// leaves empty for IP literals, and an empty name disables x509's hostname
+// check altogether (security report item 14).
+//
+// NextProtos advertises h2 so the cloned DefaultTransport keeps negotiating
+// HTTP/2 the way it did with a shared config.
+func DialTLSContext(store *Store) func(ctx context.Context, network, addr string) (net.Conn, error) {
+	return func(ctx context.Context, network, addr string) (net.Conn, error) {
+		host, _, err := net.SplitHostPort(addr)
+		if err != nil {
+			return nil, fmt.Errorf("invalid TLS dial address %q: %w", addr, err)
+		}
+		cfg := BuildTLSConfig(host, store)
+		cfg.NextProtos = []string{"h2", "http/1.1"}
+		d := &tls.Dialer{
+			NetDialer: &net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second},
+			Config:    cfg,
+		}
+		return d.DialContext(ctx, network, addr)
 	}
-}
-
-// verifyParsedWithSystemCAs verifies an already-parsed certificate chain against
-// the system CA pool for the given host. Parsed-cert analog of
-// verifyWithSystemCAs, used by the VerifyConnection-based dynamic config.
-func verifyParsedWithSystemCAs(chain []*x509.Certificate, host string) error {
-	roots, err := x509.SystemCertPool()
-	if err != nil {
-		return fmt.Errorf("failed to load system cert pool: %w", err)
-	}
-	intermediates := x509.NewCertPool()
-	for _, c := range chain[1:] {
-		intermediates.AddCert(c)
-	}
-	_, err = chain[0].Verify(x509.VerifyOptions{
-		Roots:         roots,
-		Intermediates: intermediates,
-		DNSName:       host,
-	})
-	return err
 }
 
 // verifyWithSystemCAs attempts to verify the certificate chain using system CAs
