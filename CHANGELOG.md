@@ -25,6 +25,7 @@
 - Fixed mail you signed yourself showing "Unknown key" instead of verifying against your own key
 - DAV credentials no longer follow redirects to other hosts or to plain http, and the add-source dialogs warn about http:// servers - @PineappleEmperor - 13
 - DAV connections to servers given by IP address now verify the certificate against that address instead of skipping the name check - @PineappleEmperor - 14
+- Inline CSS in messages is now limited to a safe property list so remote content cannot slip past image blocking in the composer or calendar - @PineappleEmperor - 15
 
 
 **v0.3.6 - 11-03-2026**

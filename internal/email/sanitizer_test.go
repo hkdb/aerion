@@ -101,3 +101,69 @@ func TestExtractPlainTextFromHTML_Entities(t *testing.T) {
 		t.Fatalf("expected '& <' in result, got: %s", result)
 	}
 }
+
+// TestSanitize_InlineStyleAllowlist (security report item 15): inline CSS is
+// limited to an explicit property list, so a style can no longer reference a
+// remote resource through escapes, image-set() or scheme-relative URLs that
+// the url() regex does not see.
+func TestSanitize_InlineStyleAllowlist(t *testing.T) {
+	s := NewSanitizer()
+
+	kept := s.Sanitize(`<p style="color:#333; font-size:14px; padding:4px; border:1px solid #ccc; background-color:#fff; -webkit-border-radius:4px">x</p>`)
+	// Vendor prefixes are stripped before matching, so -webkit-border-radius is
+	// validated as border-radius and emitted as written.
+	for _, want := range []string{"color: #333", "font-size: 14px", "padding: 4px", "border: 1px solid #ccc", "background-color: #fff", "-webkit-border-radius: 4px"} {
+		if !strings.Contains(kept, want) {
+			t.Errorf("safe declaration %q dropped:\n%s", want, kept)
+		}
+	}
+
+	dropped := []string{
+		`background-image:url(\68ttps://evil.test/x)`,
+		`background:url(//evil.test/x)`,
+		`background-image:image-set("https://evil.test/x" 1x)`,
+		`background: u\72l(https://evil.test/x)`,
+		`cursor:url(https://evil.test/c.cur), auto`,
+		`list-style:url(https://evil.test/b.png)`,
+		`position:absolute; z-index:9999`,
+	}
+	for _, decl := range dropped {
+		out := s.Sanitize(`<td style="` + decl + `">x</td>`)
+		if strings.Contains(out, "evil.test") || strings.Contains(out, "url(") || strings.Contains(out, "image-set") || strings.Contains(out, "position") {
+			t.Errorf("unsafe declaration survived: %q ->\n%s", decl, out)
+		}
+	}
+}
+
+// TestSanitize_BackgroundAttribute: the HTML background attribute only
+// survives as a canonical http(s) URL, which BlockRemoteImages then
+// neutralises; scheme-relative values are dropped outright.
+func TestSanitize_BackgroundAttribute(t *testing.T) {
+	s := NewSanitizer()
+	if out := s.Sanitize(`<table background="//evil.test/x"><tr><td>x</td></tr></table>`); strings.Contains(out, "evil.test") {
+		t.Errorf("scheme-relative background attribute survived:\n%s", out)
+	}
+	out := s.SanitizeWithRemoteImageBlocking(`<table background="https://evil.test/x"><tr><td>x</td></tr></table>`)
+	if strings.Contains(out, "evil.test") {
+		t.Errorf("remote background attribute not neutralised:\n%s", out)
+	}
+}
+
+// TestBlockRemoteImages_CSSVariants: defence in depth on already-stored HTML
+// — scheme-relative and image-set() references are blanked; cid:/data: stay.
+func TestBlockRemoteImages_CSSVariants(t *testing.T) {
+	cases := map[string]bool{
+		`<p style="background:url(//evil.test/x)">x</p>`:                        false,
+		`<p style="background-image:image-set('https://evil.test/x' 1x)">x</p>`: false,
+		`<p style="background:url(https://evil.test/x)">x</p>`:                  false,
+		`<p style="background:url(cid:part1)">x</p>`:                            true,
+		`<p style="background:url(data:image/png;base64,AAAA)">x</p>`:           true,
+	}
+	for in, mustKeep := range cases {
+		out := BlockRemoteImages(in)
+		keptURL := strings.Contains(out, "evil.test") || strings.Contains(out, "cid:part1") || strings.Contains(out, "data:image")
+		if keptURL != mustKeep {
+			t.Errorf("BlockRemoteImages(%q) = %q, keep=%v", in, out, mustKeep)
+		}
+	}
+}

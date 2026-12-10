@@ -736,10 +736,13 @@ func (a *App) PrepareReply(messageID, mode string) (*smtp.ComposeMessage, error)
 		quotedHTML = "<p>" + strings.ReplaceAll(escapeHTML(msg.BodyText), "\n", "<br>") + "</p>"
 	}
 
-	// Block remote images in quoted content to prevent tracking pixels.
-	// Original URLs are preserved in data-original-src for restoration on send.
-	// The frontend can unblock them if the sender is in the image allowlist.
-	quotedHTML = email.BlockRemoteImages(quotedHTML)
+	// Re-sanitise and block remote images in quoted content. The stored body
+	// was sanitised at ingest, but possibly under an older policy; the
+	// composer has no CSP, so the current inline-style allowlist must apply
+	// before the quote reaches TipTap (security report item 15). Original
+	// <img> URLs are preserved in data-original-src for restoration on send;
+	// the frontend can unblock them if the sender is in the image allowlist.
+	quotedHTML = sharedSanitizer.SanitizeWithRemoteImageBlocking(quotedHTML)
 
 	// Plaintext quote source: prefer the original's text part, but fall back to
 	// deriving it from HTML so HTML-only originals still produce a real quote

@@ -13,6 +13,9 @@ type Sanitizer struct {
 	policy *bluemonday.Policy
 }
 
+// remoteBackgroundAttrRe is the only shape the background= attribute may take.
+var remoteBackgroundAttrRe = regexp.MustCompile(`^https?://[^\s"'<>]+$`)
+
 // NewSanitizer creates a new HTML sanitizer configured for email content
 func NewSanitizer() *Sanitizer {
 	// Create a custom policy for email HTML
@@ -94,14 +97,63 @@ func NewSanitizer() *Sanitizer {
 	p.AllowElements("blockquote", "pre", "code")
 
 	// ==========================================================================
-	// Style elements (safe since emails render in sandboxed iframe)
+	// <style> elements: listed for clarity, but bluemonday strips <style> and
+	// its contents regardless (it needs AllowUnsafe, which is never set), so
+	// the only CSS that reaches the output is inline style="" — governed by
+	// the property allowlist below.
 	// ==========================================================================
 	p.AllowElements("style")
 
 	// ==========================================================================
+	// Inline styles: explicit property allowlist (security report item 15).
+	// Each property is validated by bluemonday's handler for it; anything not
+	// listed is dropped. Properties that can reference a resource
+	// (background, background-image, border-image*, list-style(-image),
+	// cursor, filter, content, mask*, clip-path) are deliberately absent:
+	// bluemonday validates the *decoded* value but emits the *original*, so a
+	// CSS-escaped url(\68ttps://…) would pass a URL handler and still slip
+	// past the remote-image regex. Positioning/overlay properties (position,
+	// top/right/bottom/left, z-index, transform*, animation*, transition*)
+	// are absent so message content cannot overlay app UI where no CSP
+	// applies (composer quote, calendar description). Vendor prefixes
+	// (mso-, -webkit-, …) are stripped by bluemonday before matching.
+	// ==========================================================================
+	p.AllowStyles(
+		// text and fonts
+		"color", "background-color",
+		"font", "font-family", "font-size", "font-style", "font-weight", "font-variant", "font-stretch",
+		"line-height", "letter-spacing", "word-spacing",
+		"text-align", "text-align-last", "text-decoration", "text-decoration-color",
+		"text-decoration-line", "text-decoration-style", "text-indent", "text-transform",
+		"text-overflow", "text-shadow", "white-space", "word-break", "word-wrap", "overflow-wrap",
+		"hyphens", "direction", "unicode-bidi", "writing-mode", "vertical-align",
+		// box model
+		"margin", "margin-top", "margin-right", "margin-bottom", "margin-left",
+		"padding", "padding-top", "padding-right", "padding-bottom", "padding-left",
+		"width", "height", "max-width", "max-height", "min-width", "min-height",
+		"box-sizing", "display", "float", "clear", "overflow", "overflow-x", "overflow-y",
+		"visibility", "opacity", "box-shadow",
+		// borders (no border-image variants)
+		"border", "border-top", "border-right", "border-bottom", "border-left",
+		"border-color", "border-style", "border-width",
+		"border-top-color", "border-top-style", "border-top-width",
+		"border-right-color", "border-right-style", "border-right-width",
+		"border-bottom-color", "border-bottom-style", "border-bottom-width",
+		"border-left-color", "border-left-style", "border-left-width",
+		"border-radius", "border-top-left-radius", "border-top-right-radius",
+		"border-bottom-left-radius", "border-bottom-right-radius",
+		"border-collapse", "border-spacing",
+		"outline", "outline-color", "outline-style", "outline-width", "outline-offset",
+		// tables, lists, print
+		"table-layout", "caption-side", "empty-cells",
+		"list-style-type", "list-style-position",
+		"page-break-before", "page-break-after", "page-break-inside",
+		"break-before", "break-after", "break-inside",
+	).Globally()
+
+	// ==========================================================================
 	// Global attributes
 	// ==========================================================================
-	p.AllowAttrs("style").Globally()
 	p.AllowAttrs("class", "id").Globally()
 	p.AllowAttrs("title").Globally()
 	p.AllowAttrs("lang", "dir").Globally()
@@ -112,7 +164,11 @@ func NewSanitizer() *Sanitizer {
 	// ==========================================================================
 	p.AllowAttrs("align", "valign", "width", "height", "border", "cellpadding", "cellspacing").OnElements("table", "td", "th", "tr", "tbody", "thead", "tfoot")
 	p.AllowAttrs("colspan", "rowspan", "scope", "headers").OnElements("td", "th")
-	p.AllowAttrs("bgcolor", "background").OnElements("table", "td", "th", "tr", "tbody", "thead", "tfoot", "body", "center")
+	p.AllowAttrs("bgcolor").OnElements("table", "td", "th", "tr", "tbody", "thead", "tfoot", "body", "center")
+	// background= is not URL-checked by bluemonday (not a linkable element
+	// attribute); only a canonical http(s) value may survive, which
+	// BlockRemoteImages then neutralises. Scheme-relative "//host" is dropped.
+	p.AllowAttrs("background").Matching(remoteBackgroundAttrRe).OnElements("table", "td", "th", "tr", "tbody", "thead", "tfoot", "body", "center")
 
 	// ==========================================================================
 	// Legacy formatting attributes
@@ -133,8 +189,8 @@ func NewSanitizer() *Sanitizer {
 func (s *Sanitizer) Sanitize(html string) string {
 	// Remove script tags for security
 	html = removeScriptTags(html)
-	// Note: We keep <style> blocks since emails are rendered in a sandboxed iframe
-	// and many HTML emails rely on CSS rules for proper layout
+	// <style> blocks are stripped by bluemonday; only inline style="" survives,
+	// restricted to the property allowlist in NewSanitizer.
 
 	// Apply bluemonday sanitization
 	return s.policy.Sanitize(html)
@@ -182,10 +238,15 @@ func BlockRemoteImages(html string) string {
 		return srcRe.ReplaceAllString(match, `src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100'%3E%3Crect fill='%23ddd' width='100' height='100'/%3E%3Ctext x='50%25' y='50%25' text-anchor='middle' dy='.3em' fill='%23666' font-size='12'%3EImage blocked%3C/text%3E%3C/svg%3E" data-original-src="`+escapeHTML(originalSrc)+`"`)
 	})
 
-	// Block remote URLs in CSS url() references (background-image, background, etc.)
-	// Handles all quote encodings: raw, decimal (&#39;/&#34;), hex (&#x27;/&#x22;), named (&apos;/&quot;)
-	cssURLRe := regexp.MustCompile(`(?i)url\(\s*(?:['"]|&#(?:39|x27|34|x22);|&(?:apos|quot);)?\s*https?://[^)]*?(?:['"]|&#(?:39|x27|34|x22);|&(?:apos|quot);)?\s*\)`)
+	// Block remote URLs in CSS url() / image-set() references. Handles all
+	// quote encodings: raw, decimal (&#39;/&#34;), hex (&#x27;/&#x22;), named
+	// (&apos;/&quot;), plus scheme-relative "//host". Defence in depth for HTML
+	// stored before the inline-style allowlist; the sanitizer policy is the
+	// primary control (it drops every property that can carry a URL).
+	cssURLRe := regexp.MustCompile(`(?i)url\(\s*(?:['"]|&#(?:39|x27|34|x22);|&(?:apos|quot);)?\s*(?:https?:)?//[^)]*?(?:['"]|&#(?:39|x27|34|x22);|&(?:apos|quot);)?\s*\)`)
 	result = cssURLRe.ReplaceAllString(result, `url()`)
+	cssImageSetRe := regexp.MustCompile(`(?i)(?:-webkit-)?image-set\([^)]*(?:https?:)?//[^)]*\)`)
+	result = cssImageSetRe.ReplaceAllString(result, `none`)
 
 	// Block HTML background attribute with remote URLs
 	bgAttrRe := regexp.MustCompile(`(?i)\bbackground\s*=\s*["'](https?://[^"']+)["']`)
