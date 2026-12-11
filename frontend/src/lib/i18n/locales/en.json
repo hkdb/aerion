@@ -1,4 +1,27 @@
 {
+  "accountRail": {
+    "customize": "Customize account icons",
+    "description": "Choose an account and an icon. Changes are saved automatically.",
+    "account": "Account",
+    "icons": {
+      "email": "Email",
+      "account": "Person",
+      "home": "Home",
+      "briefcase": "Work",
+      "star": "Star",
+      "heart": "Heart",
+      "school": "School",
+      "code-tags": "Code",
+      "gamepad-variant": "Games",
+      "shopping": "Shopping",
+      "bank": "Bank",
+      "earth": "Globe",
+      "rocket-launch": "Rocket",
+      "shield": "Shield",
+      "camera": "Camera",
+      "music": "Music"
+    }
+  },
   "spellcheck": {
     "title": "Spellcheck",
     "enable": "Check spelling",
