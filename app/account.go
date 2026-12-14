@@ -296,7 +296,9 @@ func (a *App) RemoveAccount(id string) error {
 		return err
 	}
 
-	// Delete credentials from credential store
+	// End the OAuth grant at the provider while the tokens still exist
+	// (item 16), then delete the local credentials
+	a.revokeOAuthGrant(id)
 	if err := a.credStore.DeleteAllCredentials(id); err != nil {
 		log.Warn().Err(err).Str("account_id", id).Msg("Failed to delete credentials")
 	}

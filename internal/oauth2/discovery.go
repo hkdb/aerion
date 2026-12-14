@@ -15,9 +15,11 @@ import (
 // Metadata document that Aerion needs to build a custom ("bring your own app") flow.
 // Field names use the document's snake_case keys (OIDC Discovery / RFC 8414).
 type OIDCDiscovery struct {
+	Issuer                string `json:"issuer"`
 	AuthorizationEndpoint string `json:"authorization_endpoint"`
 	TokenEndpoint         string `json:"token_endpoint"`
 	UserinfoEndpoint      string `json:"userinfo_endpoint"`
+	RevocationEndpoint    string `json:"revocation_endpoint"`
 }
 
 // discoveryPaths are tried in order: OIDC Discovery first, then RFC 8414's OAuth

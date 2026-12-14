@@ -188,8 +188,10 @@ func (a *App) DeleteContactSource(id string) error {
 		case carddav.SourceTypeCardDAV:
 			a.credStore.DeleteCardDAVPassword(id)
 		case carddav.SourceTypeGoogle, carddav.SourceTypeMicrosoft:
-			// Only delete OAuth tokens for standalone sources (not linked to an account)
+			// Only delete OAuth tokens for standalone sources (not linked to an account);
+			// revoke the grant at the provider first while the token still exists (item 16)
 			if source.AccountID == nil || *source.AccountID == "" {
+				a.revokeContactSourceGrant(id, string(source.Type))
 				a.credStore.DeleteContactSourceOAuthTokens(id)
 			}
 		}

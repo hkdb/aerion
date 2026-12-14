@@ -19,7 +19,17 @@ type ProviderConfig struct {
 	//                       Used by the Contacts extension's write-access flow
 	//                       to constrain the user to a specific email address
 	//                       matching an existing read account. Empty = no hint.
+	Issuer string // Optional: expected ID-token issuer. Google/Microsoft are
+	//                       checked by family in idtoken.go; custom providers are
+	//                       checked against this when discovery supplied it.
+	RevocationEndpoint string // Optional: RFC 7009 endpoint used when an account or
+	//                       source is removed. Empty = provider offers none.
 }
+
+const (
+	googleIssuerURL          = "https://accounts.google.com"
+	googleRevocationEndpoint = "https://oauth2.googleapis.com/revoke"
+)
 
 // GoogleProvider returns the OAuth2 configuration for Google/Gmail
 func GoogleProvider() ProviderConfig {
@@ -35,8 +45,10 @@ func GoogleProvider() ProviderConfig {
 			"https://www.googleapis.com/auth/userinfo.email",          // Get user's email address
 			"openid", // OpenID Connect
 		},
-		ClientID:     GoogleClientID,
-		ClientSecret: GoogleClientSecret,
+		ClientID:           GoogleClientID,
+		ClientSecret:       GoogleClientSecret,
+		Issuer:             googleIssuerURL,
+		RevocationEndpoint: googleRevocationEndpoint,
 	}
 }
 
@@ -74,8 +86,10 @@ func GoogleContactsOnlyProvider() ProviderConfig {
 			"https://www.googleapis.com/auth/userinfo.email",    // Get user's email address
 			"openid", // OpenID Connect
 		},
-		ClientID:     GoogleClientID,
-		ClientSecret: GoogleClientSecret,
+		ClientID:           GoogleClientID,
+		ClientSecret:       GoogleClientSecret,
+		Issuer:             googleIssuerURL,
+		RevocationEndpoint: googleRevocationEndpoint,
 	}
 }
 
@@ -94,8 +108,10 @@ func GoogleCalendarProvider() ProviderConfig {
 			"https://www.googleapis.com/auth/userinfo.email", // Get user's email address
 			"openid", // OpenID Connect
 		},
-		ClientID:     GoogleClientID,
-		ClientSecret: GoogleClientSecret,
+		ClientID:           GoogleClientID,
+		ClientSecret:       GoogleClientSecret,
+		Issuer:             googleIssuerURL,
+		RevocationEndpoint: googleRevocationEndpoint,
 	}
 }
 

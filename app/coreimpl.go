@@ -318,21 +318,35 @@ func (a *extensionAuth) StartIncrementalConsent(req coreapi.StartIncrementalCons
 		return fmt.Errorf("incremental consent: no tokens returned")
 	}
 
-	// Validate the grant came from the same account. Prefer the stable oid+tid
-	// identity — Microsoft's email/UPN/primary-SMTP are mutable and can differ
-	// across mail vs. the returned grant (#337/#328). Fall back to the email
-	// compare for Google / source-keyed / legacy accounts, where email is stable.
+	// The grant must come from the same account (security report item 16).
+	// Prefer the stable identity — Microsoft tid:oid, otherwise the OIDC
+	// subject — because Microsoft's email/UPN/primary-SMTP are mutable
+	// (#337/#328); fall back to a verified email compare; refuse when neither
+	// side can be confirmed instead of passing on a missing claim.
 	grantedStableID := oauth2.ExtractStableSubjectFromIDToken(tokens.IDToken)
 	expectedStableID := ""
+	expectedEmail := req.ExpectedEmail
 	if req.AccountID != "" {
 		expectedStableID, _ = a.app.accountStore.GetOAuthStableID(req.AccountID)
+		if expectedEmail == "" {
+			if acc, aerr := a.app.accountStore.Get(req.AccountID); aerr == nil && acc != nil {
+				expectedEmail = acc.Email
+			}
+		}
 	}
-	haveStablePair := expectedStableID != "" && grantedStableID != ""
-	if haveStablePair && expectedStableID != grantedStableID {
-		return fmt.Errorf("incremental consent: granted account does not match the expected account")
+	grantedEmail := email
+	if tokens.Identity != nil && !tokens.Identity.EmailVerified {
+		grantedEmail = ""
 	}
-	if !haveStablePair && req.ExpectedEmail != "" && email != "" && !strings.EqualFold(email, req.ExpectedEmail) {
-		return fmt.Errorf("incremental consent: granted account %q does not match expected account %q", email, req.ExpectedEmail)
+	if err := consentIdentityCheck(expectedStableID, grantedStableID, expectedEmail, grantedEmail); err != nil {
+		return err
+	}
+	// Self-heal: record the stable identity for accounts that predate it, so
+	// the next consent is checked on the immutable identity.
+	if req.AccountID != "" && expectedStableID == "" && grantedStableID != "" {
+		if serr := a.app.accountStore.SetOAuthStableID(req.AccountID, grantedStableID); serr != nil {
+			log.Warn().Err(serr).Str("account_id", req.AccountID).Msg("Failed to persist OAuth stable identity")
+		}
 	}
 
 	storeTokens := &credentials.OAuthTokens{

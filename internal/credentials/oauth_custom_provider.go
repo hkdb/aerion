@@ -36,6 +36,11 @@ type CustomOAuthProvider struct {
 	Scopes           []string `json:"scopes"`
 	ClientID         string   `json:"client_id"`
 	ClientSecret     string   `json:"client_secret"`
+	// Issuer and RevocationEndpoint come from OIDC discovery when the account
+	// was set up through it; records written before they existed read back
+	// empty, which disables the issuer check and revocation for that account.
+	Issuer             string `json:"issuer,omitempty"`
+	RevocationEndpoint string `json:"revocation_endpoint,omitempty"`
 }
 
 // ensureCustomProvidersTable creates the fallback DB table if needed. Idempotent.

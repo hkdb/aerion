@@ -22,6 +22,7 @@ type AuthSession struct {
 	Provider       string          `json:"provider"`
 	State          string          `json:"state"`
 	CodeVerifier   string          `json:"codeVerifier"` // PKCE
+	Nonce          string          `json:"nonce"`        // OIDC nonce bound to the ID token
 	RedirectPort   int             `json:"redirectPort"`
 	CreatedAt      time.Time       `json:"createdAt"`
 	ProviderConfig *ProviderConfig `json:"-"` // Optional custom provider config
@@ -35,6 +36,10 @@ type TokenResponse struct {
 	ExpiresIn    int    `json:"expires_in"` // Seconds until expiry
 	Scope        string `json:"scope"`
 	IDToken      string `json:"id_token,omitempty"` // OpenID Connect
+
+	// Identity is filled from the validated ID token (nil when the provider
+	// returned none). Not part of the token endpoint's JSON.
+	Identity *Identity `json:"-"`
 }
 
 // UserInfo represents basic user information from ID token or userinfo endpoint
@@ -105,6 +110,12 @@ func (m *Manager) startAuthFlowInternal(ctx context.Context, providerName string
 		return "", fmt.Errorf("failed to generate state: %w", err)
 	}
 
+	// Nonce binds the ID token to this flow (replayed tokens fail validation)
+	nonce, err := generateState()
+	if err != nil {
+		return "", fmt.Errorf("failed to generate nonce: %w", err)
+	}
+
 	// Start callback server
 	m.callbackServer = NewCallbackServer()
 	port, err := m.callbackServer.Start(ctx)
@@ -117,13 +128,14 @@ func (m *Manager) startAuthFlowInternal(ctx context.Context, providerName string
 		Provider:       providerName,
 		State:          state,
 		CodeVerifier:   verifier,
+		Nonce:          nonce,
 		RedirectPort:   port,
 		CreatedAt:      time.Now(),
 		ProviderConfig: customConfig,
 	}
 
 	// Build authorization URL
-	authURL := buildAuthURL(provider, state, challenge, port)
+	authURL := buildAuthURL(provider, state, challenge, nonce, port)
 
 	m.log.Info().
 		Str("provider", providerName).
@@ -174,6 +186,19 @@ func (m *Manager) WaitForCallback(ctx context.Context) (*TokenResponse, string, 
 	tokens, err := m.exchangeCode(provider, result.Code, session.CodeVerifier, session.RedirectPort)
 	if err != nil {
 		return nil, "", fmt.Errorf("token exchange failed: %w", err)
+	}
+
+	// Validate the ID token when the provider returned one: issuer, audience,
+	// expiry and the nonce from this flow. A failure ends the sign-in — the
+	// identity it carries is what the account is keyed on (item 16). Providers
+	// that return no ID token (plain OAuth2 custom servers) fall back to
+	// userinfo for the email as before.
+	if tokens.IDToken != "" {
+		claims, verr := ValidateIDToken(tokens.IDToken, provider, session.Nonce, time.Now())
+		if verr != nil {
+			return nil, "", fmt.Errorf("ID token validation failed: %w", verr)
+		}
+		tokens.Identity = identityFromClaims(claims)
 	}
 
 	// Get user email
@@ -332,8 +357,12 @@ func (m *Manager) exchangeCode(provider ProviderConfig, code, codeVerifier strin
 
 // getUserEmail extracts the user's email from ID token or calls userinfo endpoint
 func (m *Manager) getUserEmail(provider ProviderConfig, tokens *TokenResponse) (string, error) {
-	// Try to extract from ID token first (if present)
-	if tokens.IDToken != "" {
+	// Prefer the validated ID token's email. Identity.Email is "" when the
+	// provider marked the address unverified, so we fall through to userinfo.
+	if tokens.Identity != nil && tokens.Identity.Email != "" {
+		return tokens.Identity.Email, nil
+	}
+	if tokens.Identity == nil && tokens.IDToken != "" {
 		email, err := extractEmailFromIDToken(tokens.IDToken)
 		if err == nil && email != "" {
 			return email, nil
@@ -395,7 +424,7 @@ func (m *Manager) getUserEmail(provider ProviderConfig, tokens *TokenResponse) (
 }
 
 // buildAuthURL constructs the authorization URL with all required parameters
-func buildAuthURL(provider ProviderConfig, state, codeChallenge string, port int) string {
+func buildAuthURL(provider ProviderConfig, state, codeChallenge, nonce string, port int) string {
 	redirectURI := fmt.Sprintf("http://localhost:%d/callback", port)
 
 	params := url.Values{
@@ -406,6 +435,10 @@ func buildAuthURL(provider ProviderConfig, state, codeChallenge string, port int
 		"state":                 {state},
 		"code_challenge":        {codeChallenge},
 		"code_challenge_method": {"S256"},
+	}
+	// OIDC nonce: only meaningful when an ID token is requested
+	if nonce != "" && requestsOpenID(provider.Scopes) {
+		params.Set("nonce", nonce)
 	}
 	// Provider-specific prompt / refresh-token behavior.
 	//
@@ -499,25 +532,29 @@ func extractEmailFromIDToken(idToken string) (string, error) {
 }
 
 // ExtractStableSubjectFromIDToken returns a stable, immutable account identity
-// from the ID token for incremental-consent validation. Microsoft ID tokens
-// carry `oid` (object ID) + `tid` (tenant ID) which — unlike email/UPN/primary
-// SMTP — never change and are identical across the mail and calendar/contacts
-// OAuth clients of the same account. Returns "<tid>:<oid>" when both are present,
-// otherwise "" (Google and others fall back to the email compare, whose email
-// claim is stable). Never fails: an empty/unparseable token yields "".
+// from the ID token for identity checks on re-authorization and incremental
+// consent. Microsoft tokens carry `oid` + `tid`, which never change and are
+// identical across the mail and calendar/contacts OAuth clients of the same
+// account; everything else (Google, custom OIDC) uses the subject, which is
+// likewise stable per user. Returns "" for an empty or unparseable token.
+// Call only on a token that WaitForCallback already validated.
 func ExtractStableSubjectFromIDToken(idToken string) string {
 	if idToken == "" {
 		return ""
 	}
-	var claims struct {
-		OID string `json:"oid"`
-		TID string `json:"tid"`
-	}
+	var claims IDTokenClaims
 	if err := decodeIDTokenClaims(idToken, &claims); err != nil {
 		return ""
 	}
-	if claims.OID == "" || claims.TID == "" {
-		return ""
+	return StableIdentity(&claims)
+}
+
+// requestsOpenID reports whether the scope list asks for an ID token.
+func requestsOpenID(scopes []string) bool {
+	for _, s := range scopes {
+		if s == "openid" {
+			return true
+		}
 	}
-	return claims.TID + ":" + claims.OID
+	return false
 }

@@ -286,8 +286,15 @@ type App struct {
 	oauth2Manager *oauth2.Manager
 
 	// Temporary OAuth token storage (for pending account creation)
-	pendingOAuthTokens *oauth2.TokenResponse
-	pendingOAuthEmail  string
+	pendingOAuthTokens   *oauth2.TokenResponse
+	pendingOAuthEmail    string
+	pendingOAuthStableID string // identity from the validated ID token (item 16)
+
+	// Full OIDC discovery documents keyed by token endpoint, so the custom
+	// provider flow can recover the issuer and revocation endpoint the
+	// frontend does not pass back (it only carries the three endpoints).
+	discoveredOIDC   map[string]oauth2.OIDCDiscovery
+	discoveredOIDCMu goSync.Mutex
 
 	// Pending custom ("bring your own app") OAuth provider config, set by
 	// StartCustomOAuthFlow and consumed by CompleteCustomOAuthAccountSetup so the
