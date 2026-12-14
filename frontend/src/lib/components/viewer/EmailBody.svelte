@@ -496,31 +496,40 @@ ${processedHtml}
     }
   }
 
+  export interface PrintableBody {
+    html: string
+    // False while this message still blocks remote images; the print frame's
+    // CSP keeps them blocked so printing fires no trackers (item 22).
+    remoteImagesAllowed: boolean
+  }
+
   // Returns the message body as printable HTML. The body iframe is sandboxed
   // WITHOUT allow-same-origin, so its DOM isn't readable from here — instead we
   // ask the iframe's own script (over the existing postMessage channel) to hand
   // back its rendered body, with images exactly as displayed (inline resolved,
-  // remote in their loaded/blocked state, so printing fires no trackers). Falls
-  // back to the plain-text render when there's no iframe.
-  export function getPrintableHtml(): Promise<string> {
+  // remote in their loaded/blocked state). Falls back to the plain-text render
+  // when there's no iframe.
+  export function getPrintableHtml(): Promise<PrintableBody> {
     const win = iframeElement?.contentWindow
     if (!win) {
-      return Promise.resolve(bodyText ? `<div style="white-space:pre-wrap">${linkifyText(bodyText)}</div>` : '')
+      const html = bodyText ? `<div style="white-space:pre-wrap">${linkifyText(bodyText)}</div>` : ''
+      return Promise.resolve({ html, remoteImagesAllowed: true })
     }
-    return new Promise<string>((resolve) => {
+    const remoteImagesAllowed = !imagesBlocked
+    return new Promise<PrintableBody>((resolve) => {
       let settled = false
       const onMsg = (ev: MessageEvent) => {
         if (ev.source !== win || ev.data?.type !== 'print-html') return
         settled = true
         window.removeEventListener('message', onMsg)
-        resolve(ev.data.html || '')
+        resolve({ html: ev.data.html || '', remoteImagesAllowed })
       }
       window.addEventListener('message', onMsg)
       win.postMessage({ type: 'request-print-html' }, '*')
       setTimeout(() => {
         if (settled) return
         window.removeEventListener('message', onMsg)
-        resolve('')
+        resolve({ html: '', remoteImagesAllowed: true })
       }, 1500)
     })
   }

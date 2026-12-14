@@ -10,7 +10,7 @@
   // @ts-ignore - wailsjs path
   import { message as messageModels } from '../../../../wailsjs/go/models'
   import AttachmentList from './AttachmentList.svelte'
-  import EmailBody from './EmailBody.svelte'
+  import EmailBody, { type PrintableBody } from './EmailBody.svelte'
   import { toasts } from '$lib/stores/toast'
   import { setFocusedPane, isInputElement, isComposerOpen } from '$lib/stores/keyboard.svelte'
   import { ConfirmDialog } from '$lib/components/ui/confirm-dialog'
@@ -101,7 +101,7 @@
   // State
   let conversation = $state<messageModels.Conversation | null>(null)
   // Per-message EmailBody refs, used to pull each rendered body for printing.
-  let emailBodyRefs: Record<string, { getPrintableHtml(): Promise<string> }> = {}
+  let emailBodyRefs: Record<string, { getPrintableHtml(): Promise<PrintableBody> }> = {}
   let loading = $state(false)
   let error = $state<string | null>(null)
 
@@ -1005,8 +1005,13 @@
     return `<section class="msg">${header}<div class="body">${bodyHtml}</div></section>`
   }
 
-  function printDocument(subject: string, blocks: string[]) {
+  // allowRemote: every printed message has remote images unblocked. One
+  // document has one CSP, so a single still-blocked message keeps remote
+  // images out of the whole printout (item 22).
+  function printDocument(subject: string, blocks: string[], allowRemote: boolean) {
+    const imgSrc = allowRemote ? '* data:' : 'data:'
     const doc = `<!DOCTYPE html><html><head><meta charset="utf-8">
+      <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src ${imgSrc}">
       <style>
         body { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: #000; background: #fff; margin: 0; padding: 0; font-size: 12px; line-height: 1.45; }
         h1 { font-size: 15px; margin: 0 0 14px; }
@@ -1023,6 +1028,10 @@
 
     const frame = document.createElement('iframe')
     frame.setAttribute('aria-hidden', 'true')
+    // No allow-scripts: nothing inside the frame can run. allow-same-origin
+    // keeps contentWindow reachable for print(); allow-modals lets print()
+    // open the dialog from a sandboxed frame.
+    frame.setAttribute('sandbox', 'allow-same-origin allow-modals')
     frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;'
     frame.srcdoc = doc
     frame.onload = () => {
@@ -1048,16 +1057,19 @@
       return
     }
     const blocks: string[] = []
+    let allowRemote = true
     for (const m of msgs) {
       let body: string
       try {
-        body = await emailBodyRefs[m.id].getPrintableHtml()
+        const printable = await emailBodyRefs[m.id].getPrintableHtml()
+        body = printable.html
+        allowRemote = allowRemote && printable.remoteImagesAllowed
       } catch {
         body = ''
       }
       blocks.push(buildPrintBlock(m, body))
     }
-    printDocument(conversation?.subject ?? '', blocks)
+    printDocument(conversation?.subject ?? '', blocks, allowRemote)
   }
 
   // Read receipt handling

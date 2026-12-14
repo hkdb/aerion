@@ -32,6 +32,7 @@
 - Read receipts now authenticate with the account's SMTP credentials instead of the IMAP ones - @PineappleEmperor - 19
 - Removing an account now also revokes extension OAuth grants and deletes its PGP/S/MIME private keys and per-extension tokens from the keyring - @PineappleEmperor - 20
 - Locally stored encrypted S/MIME drafts now use AES-256-GCM and S/MIME encryption calls are serialised - @PineappleEmperor - 21
+- Print preview now runs in a sandboxed frame with a content security policy; blocked remote images stay blocked when printing - @PineappleEmperor - 22
 - Fixed the "re-authorized" card in account settings sticking to every account, and accounts whose sign-in expired are now flagged individually - [#526](https://github.com/hkdb/aerion/issues/526)
 - Fixed re-authorization hanging on "Authorizing..." when the browser had to be started, and added Cancel and Copy Link while it runs
 - Fixed switching the From address on a reply or forward erasing the text already typed
