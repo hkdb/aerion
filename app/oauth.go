@@ -741,39 +741,7 @@ func (a *App) TestOAuthConnection(accountID string) error {
 	return nil
 }
 
-// revokeOAuthGrant ends the account's mail grant at the provider before the
-// local tokens are deleted (security report item 16). Best effort: failures
-// are logged, removal proceeds. Microsoft offers no revocation endpoint; the
-// user revokes the app from their Microsoft account settings.
-func (a *App) revokeOAuthGrant(accountID string) {
-	provider, err := a.credStore.GetOAuthProvider(accountID)
-	if err != nil || provider == "" {
-		return // not an OAuth account
-	}
-	tokens, err := a.credStore.GetOAuthTokens(accountID)
-	if err != nil || tokens == nil {
-		return
-	}
-
-	var cfg oauth2.ProviderConfig
-	switch provider {
-	case customOAuthProviderName:
-		stored, ok, cerr := a.credStore.GetCustomOAuthProvider(accountID)
-		if cerr != nil || !ok {
-			return
-		}
-		cfg = oauth2.CustomProviderConfig(stored.AuthURL, stored.TokenURL, stored.UserinfoEndpoint, stored.Scopes, stored.ClientID, stored.ClientSecret, stored.Issuer, stored.RevocationEndpoint)
-	default:
-		pc, perr := oauth2.GetProvider(provider)
-		if perr != nil {
-			return
-		}
-		cfg = pc
-	}
-	a.revokeTokens(cfg, tokens, "account "+accountID)
-}
-
-// revokeContactSourceGrant is revokeOAuthGrant for a standalone (not
+// revokeContactSourceGrant ends the grant of a standalone (not
 // account-linked) Google/Microsoft contact source.
 func (a *App) revokeContactSourceGrant(sourceID, provider string) {
 	tokens, err := a.credStore.GetContactSourceOAuthTokens(sourceID)
