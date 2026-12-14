@@ -511,8 +511,12 @@ func generateState() (string, error) {
 	return base64.RawURLEncoding.EncodeToString(b), nil
 }
 
-// decodeIDTokenClaims decodes a JWT ID token's payload into out. No signature
-// verification — we trust the token endpoint we just exchanged with over TLS.
+// decodeIDTokenClaims decodes a JWT ID token's payload into out without
+// checking the signature. It is a parsing step only: the claims are
+// validated by ValidateIDToken (issuer, audience, expiry, nonce) before
+// anything is keyed on them. Skipping the signature is what OIDC Core
+// §3.1.3.7 permits for a token received directly from the token endpoint
+// over TLS; the TLS channel, not the JWS, authenticates it.
 func decodeIDTokenClaims(idToken string, out interface{}) error {
 	parts := strings.Split(idToken, ".")
 	if len(parts) != 3 {

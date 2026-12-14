@@ -37,6 +37,7 @@
 - Unix sockets moved to $XDG_RUNTIME_DIR and the socket directory is now verified to be owned by the current user - @PineappleEmperor - 24
 - Fixed opening attachments of encrypted messages spinning forever - @PineappleEmperor - 25
 - PGP keys using the RFC 9980 post-quantum algorithms are recognised, and a key file that fails to import now shows the real parse error - @PineappleEmperor - 26
+- Previous fixes already resolves @PineappleEmperor - 27
 - Fixed the "re-authorized" card in account settings sticking to every account, and accounts whose sign-in expired are now flagged individually - [#526](https://github.com/hkdb/aerion/issues/526)
 - Fixed re-authorization hanging on "Authorizing..." when the browser had to be started, and added Cancel and Copy Link while it runs
 - Fixed switching the From address on a reply or forward erasing the text already typed
