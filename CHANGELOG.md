@@ -28,6 +28,7 @@
 - Inline CSS in messages is now limited to a safe property list so remote content cannot slip past image blocking in the composer or calendar - @PineappleEmperor - 15
 - OAuth sign-ins now validate the ID token, re-authorization and extra consent are refused when granted by a different account, and Google and custom OIDC grants are revoked when an account is removed - @PineappleEmperor - 16
 - Custom OAuth endpoints must now use https (http only for localhost), checked on setup, discovery and every token refresh - @PineappleEmperor - 17
+- OAuth callback server now ignores requests whose state does not match and escapes provider error text - @PineappleEmperor - 18
 - Fixed the "re-authorized" card in account settings sticking to every account, and accounts whose sign-in expired are now flagged individually - [#526](https://github.com/hkdb/aerion/issues/526)
 - Fixed re-authorization hanging on "Authorizing..." when the browser had to be started, and added Cancel and Copy Link while it runs
 - Fixed switching the From address on a reply or forward erasing the text already typed
