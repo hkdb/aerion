@@ -11,7 +11,6 @@ import (
 	"github.com/hkdb/aerion/internal/kit/davutil"
 	"github.com/hkdb/aerion/internal/logging"
 	"github.com/hkdb/aerion/internal/oauth2"
-	"github.com/hkdb/aerion/internal/platform"
 	wailsRuntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
@@ -494,13 +493,6 @@ func (a *App) StartContactsOnlyOAuthFlow(provider string) error {
 		"authURL":  authURL,
 	})
 
-	// Open browser with auth URL. Portal-first for Flatpak/Wayland correctness,
-	// fall back to Wails' BrowserOpenURL on portal error.
-	if perr := platform.PortalOpenURI(authURL); perr != nil {
-		log.Debug().Err(perr).Msg("Portal OpenURI failed, falling back to BrowserOpenURL")
-		wailsRuntime.BrowserOpenURL(a.ctx, authURL)
-	}
-
 	// Wait for callback in background
 	go func() {
 		defer recoverPanic("app.carddav", "CardDAV OAuth callback")
@@ -532,6 +524,7 @@ func (a *App) StartContactsOnlyOAuthFlow(provider string) error {
 		})
 	}()
 
+	a.openAuthURL(authURL)
 	return nil
 }
 

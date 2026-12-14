@@ -14,8 +14,6 @@ import (
 	"github.com/hkdb/aerion/internal/logging"
 	"github.com/hkdb/aerion/internal/notification"
 	"github.com/hkdb/aerion/internal/oauth2"
-	"github.com/hkdb/aerion/internal/platform"
-	wailsRuntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 // coreImpl is the host-side implementation of coreapi.Core handed to each
@@ -305,10 +303,9 @@ func (a *extensionAuth) StartIncrementalConsent(req coreapi.StartIncrementalCons
 		return fmt.Errorf("incremental consent: start flow: %w", err)
 	}
 
-	if perr := platform.PortalOpenURI(authURL); perr != nil {
-		log.Debug().Err(perr).Msg("Portal OpenURI failed, falling back to BrowserOpenURL")
-		wailsRuntime.BrowserOpenURL(a.app.ctx, authURL)
-	}
+	// Non-blocking launch (see App.openAuthURL); the callback wait below is
+	// synchronous for this flow, so a blocking launch would stall it.
+	a.app.openAuthURL(authURL)
 
 	tokens, email, err := a.app.oauth2Manager.WaitForCallback(a.app.ctx)
 	if err != nil {

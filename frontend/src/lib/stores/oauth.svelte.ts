@@ -12,13 +12,9 @@ import {
   SavePendingOAuthTokens,
   ReauthorizeAccount,
   TestOAuthConnection,
-  GetAccount,
 } from '../../../wailsjs/go/app/App'
 // @ts-ignore - wailsjs runtime
 import { EventsOn, EventsOff } from '../../../wailsjs/runtime/runtime'
-import { get } from 'svelte/store'
-import { _ } from '$lib/i18n'
-import { addToast } from './toast'
 
 export type OAuthFlowState = 'idle' | 'pending' | 'success' | 'error' | 'cancelled'
 export type OAuthProvider = 'google' | 'microsoft'
@@ -94,27 +90,6 @@ class OAuthStore {
       this.flowError = null
       this.flowResult = null
     })
-
-    // Listen for reauth required events (token refresh failed)
-    EventsOn('oauth:reauth-required', async (data: { accountId: string; provider: string; error: string }) => {
-      // Get account name for better UX
-      let accountName = data.provider
-      try {
-        const account = await GetAccount(data.accountId)
-        if (account?.name) {
-          accountName = account.name
-        }
-      } catch {
-        // Ignore error, use provider name as fallback
-      }
-
-      // Show toast notification to user
-      addToast({
-        type: 'error',
-        message: get(_)('toast.oauthExpired', { values: { name: accountName } }),
-        duration: 10000, // Show for 10 seconds
-      })
-    })
   }
 
   /**
@@ -129,7 +104,6 @@ class OAuthStore {
     EventsOff('oauth:success')
     EventsOff('oauth:error')
     EventsOff('oauth:cancelled')
-    EventsOff('oauth:reauth-required')
   }
 
   /**
@@ -250,40 +224,64 @@ class OAuthStore {
     // Start the OAuth flow
     await ReauthorizeAccount(accountId)
 
-    // Wait for the OAuth flow to complete
+    // Wait for the OAuth flow to complete. The promise always settles: a
+    // reset back to 'idle' after the flow started (dialog closed, cancelFlow)
+    // counts as cancelled, and the timeout fires whenever nothing settled it.
     return new Promise((resolve, reject) => {
+      let settled = false
+      let sawPending = false
+      const finish = (fn: () => void) => {
+        if (settled) return
+        settled = true
+        clearInterval(checkInterval)
+        fn()
+      }
       const checkInterval = setInterval(() => {
-        if (this.flowState === 'success' && this.flowResult) {
-          clearInterval(checkInterval)
-          // Save the pending tokens to the existing account
-          SavePendingOAuthTokens(accountId)
-            .then(() => {
-              this.reset()
-              resolve()
+        switch (this.flowState) {
+          case 'pending':
+            sawPending = true
+            return
+          case 'success':
+            if (!this.flowResult) return
+            finish(() => {
+              // Save the pending tokens to the existing account
+              SavePendingOAuthTokens(accountId)
+                .then(() => {
+                  this.reset()
+                  resolve()
+                })
+                .catch((err) => {
+                  this.reset()
+                  reject(err)
+                })
             })
-            .catch((err) => {
+            return
+          case 'error':
+            finish(() => {
+              const error = this.flowError || 'OAuth flow failed'
               this.reset()
-              reject(err)
+              reject(new Error(error))
             })
-        } else if (this.flowState === 'error') {
-          clearInterval(checkInterval)
-          const error = this.flowError || 'OAuth flow failed'
-          this.reset()
-          reject(new Error(error))
-        } else if (this.flowState === 'cancelled') {
-          clearInterval(checkInterval)
-          this.reset()
-          reject(new Error('OAuth flow was cancelled'))
+            return
+          case 'cancelled':
+            finish(() => {
+              this.reset()
+              reject(new Error('OAuth flow was cancelled'))
+            })
+            return
+          case 'idle':
+            if (!sawPending) return
+            finish(() => reject(new Error('OAuth flow was cancelled')))
+            return
         }
       }, 100)
 
       // Timeout after 5 minutes
       setTimeout(() => {
-        clearInterval(checkInterval)
-        if (this.flowState === 'pending') {
+        finish(() => {
           this.reset()
           reject(new Error('OAuth flow timed out'))
-        }
+        })
       }, 5 * 60 * 1000)
     })
   }

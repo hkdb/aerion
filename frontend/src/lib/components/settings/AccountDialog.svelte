@@ -91,8 +91,30 @@
   let starredFolderPath = $state('')
 
   let saving = $state(false)
-  let reauthorizing = $state(false)
-  let reauthorizeSuccess = $state(false)
+  // Re-authorization state keyed by account so a flow or a success card
+  // never shows on another account opened in this same dialog instance (#526).
+  let reauthorizingId = $state<string | null>(null)
+  let reauthorizedId = $state<string | null>(null)
+  let reauthorizing = $derived(!!editAccount && reauthorizingId === editAccount.id)
+  let reauthorizeSuccess = $derived(!!editAccount && reauthorizedId === editAccount.id)
+  let needsReauth = $derived(!!editAccount && !!accountStore.reauthRequired[editAccount.id])
+  // Copy-link fallback while a re-authorization waits for the browser.
+  let reauthLinkCopied = $state(false)
+  let reauthCopiedResetTimer: ReturnType<typeof setTimeout> | null = null
+  async function handleCopyReauthLink() {
+    if (!oauthStore.authURL) return
+    try {
+      await navigator.clipboard.writeText(oauthStore.authURL)
+      reauthLinkCopied = true
+      if (reauthCopiedResetTimer) clearTimeout(reauthCopiedResetTimer)
+      reauthCopiedResetTimer = setTimeout(() => { reauthLinkCopied = false }, 1500)
+    } catch {
+      addToast({ type: 'error', message: $_('viewer.failedToCopy') })
+    }
+  }
+  function handleCancelReauthorize() {
+    oauthStore.cancelFlow()
+  }
   let errors = $state<Record<string, string>>({})
   let initialized = $state(false)
 
@@ -148,7 +170,8 @@
     }
   })
 
-  // Reset when dialog closes
+  // Reset when dialog closes. The success card is per dialog session; a
+  // re-authorization still running keeps its own account's spinner.
   $effect(() => {
     if (!open) {
       initialized = false
@@ -156,6 +179,7 @@
       password = ''
       smtpPassword = ''
       allIdentityGroups = []
+      reauthorizedId = null
     }
   })
 
@@ -365,11 +389,12 @@
     const accountId = editAccount.id
     const accountName = editAccount.name
 
-    reauthorizing = true
-    reauthorizeSuccess = false
+    reauthorizingId = accountId
+    reauthorizedId = null
     try {
       await oauthStore.reauthorize(accountId)
-      reauthorizeSuccess = true
+      reauthorizedId = accountId
+      accountStore.clearReauthRequired(accountId)
       addToast({
         type: 'success',
         message: $_('toast.reauthorized', { values: { name: accountName } }),
@@ -383,15 +408,17 @@
         duration: 3000,
       })
     } catch (err) {
-      console.error('Failed to re-authorize:', err)
-      reauthorizeSuccess = false
-      addToast({
-        type: 'error',
-        message: $_('toast.failedToReauthorize'),
-        duration: 8000,
-      })
+      // A user cancel (Cancel button, dialog closed) is not a failure
+      if (!/cancelled/i.test((err as Error)?.message ?? '')) {
+        console.error('Failed to re-authorize:', err)
+        addToast({
+          type: 'error',
+          message: $_('toast.failedToReauthorize'),
+          duration: 8000,
+        })
+      }
     } finally {
-      reauthorizing = false
+      reauthorizingId = null
     }
   }
 </script>
@@ -447,6 +474,11 @@
               {errors}
               {reauthorizing}
               {reauthorizeSuccess}
+              {needsReauth}
+              reauthLink={reauthorizing ? oauthStore.authURL : null}
+              {reauthLinkCopied}
+              onCancelReauthorize={handleCancelReauthorize}
+              onCopyReauthLink={handleCopyReauthLink}
               onNameChange={(v) => name = v}
               onDisplayNameChange={(v) => displayName = v}
               onColorChange={(v) => color = v}

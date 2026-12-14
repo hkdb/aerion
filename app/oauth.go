@@ -10,7 +10,6 @@ import (
 	"github.com/hkdb/aerion/internal/imap"
 	"github.com/hkdb/aerion/internal/logging"
 	"github.com/hkdb/aerion/internal/oauth2"
-	"github.com/hkdb/aerion/internal/platform"
 	wailsRuntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
@@ -64,16 +63,8 @@ func (a *App) StartOAuthFlow(provider string) error {
 		"authURL":  authURL,
 	})
 
-	// Open browser with auth URL. Try the OpenURI portal first — works in
-	// Flatpak sandbox (where xdg-open can't reach host browsers) and triggers
-	// the host's URL-handler notification on Wayland DEs. Fall back to Wails'
-	// BrowserOpenURL on any portal error.
-	if perr := platform.PortalOpenURI(authURL); perr != nil {
-		log.Debug().Err(perr).Msg("Portal OpenURI failed, falling back to BrowserOpenURL")
-		wailsRuntime.BrowserOpenURL(a.ctx, authURL)
-	}
-
-	// Wait for callback in background
+	// Wait for callback in background — started BEFORE the browser launch so
+	// a slow or blocking launch never delays reading the callback.
 	go func() {
 		defer recoverPanic("app.oauth", "OAuth callback")
 		tokens, email, err := a.oauth2Manager.WaitForCallback(a.ctx)
@@ -104,7 +95,22 @@ func (a *App) StartOAuthFlow(provider string) error {
 		})
 	}()
 
+	a.openAuthURL(authURL)
 	return nil
+}
+
+// openAuthURL hands the authorization URL to the system browser through the
+// same hardened, non-blocking opener every external link uses (OpenURL:
+// portal first, then xdg-open/open started without waiting). Wails'
+// BrowserOpenURL runs xdg-open synchronously, which on some desktops blocks
+// until a freshly started browser exits — leaving the flow parked on
+// "Authorizing…" until the user closes the browser. Failure is logged; the
+// frontend offers Copy Link for that case.
+func (a *App) openAuthURL(authURL string) {
+	if err := a.OpenURL(authURL); err != nil {
+		log := logging.WithComponent("app.oauth")
+		log.Warn().Err(err).Msg("Failed to open the browser for OAuth; user can copy the link")
+	}
 }
 
 // CompleteOAuthAccountSetup completes account setup after successful OAuth flow.
@@ -316,16 +322,10 @@ func (a *App) startCustomOAuthFlow(provider *oauth2.ProviderConfig) error {
 		"authURL":  authRedirectURL,
 	})
 
-	// Open browser with auth URL. Portal first (Flatpak/Wayland), Wails fallback —
-	// mirrors StartOAuthFlow.
-	if perr := platform.PortalOpenURI(authRedirectURL); perr != nil {
-		log.Debug().Err(perr).Msg("Portal OpenURI failed, falling back to BrowserOpenURL")
-		wailsRuntime.BrowserOpenURL(a.ctx, authRedirectURL)
-	}
-
-	// Wait for callback in background. For custom providers the userinfo lookup is
-	// unsupported, so email comes back empty (non-fatal) — the frontend uses the
-	// email/username the user entered for the IMAP account.
+	// Wait for callback in background (started before the browser launch; see
+	// openAuthURL). For custom providers the userinfo lookup is unsupported, so
+	// email comes back empty (non-fatal) — the frontend uses the email/username
+	// the user entered for the IMAP account.
 	go func() {
 		defer recoverPanic("app.oauth", "Custom OAuth callback")
 		tokens, email, err := a.oauth2Manager.WaitForCallback(a.ctx)
@@ -354,6 +354,7 @@ func (a *App) startCustomOAuthFlow(provider *oauth2.ProviderConfig) error {
 		})
 	}()
 
+	a.openAuthURL(authRedirectURL)
 	return nil
 }
 

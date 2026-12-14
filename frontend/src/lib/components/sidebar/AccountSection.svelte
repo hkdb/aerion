@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { accountStore } from '$lib/stores/accounts.svelte'
   import Icon from '@iconify/svelte'
   // @ts-ignore - wailsjs path
   import { account, folder } from '../../../../wailsjs/go/models'
@@ -153,6 +154,16 @@
       </div>
     {/if}
   </div>
+
+  <!-- OAuth sign-in stopped working: flagged per account until re-authorized (#526) -->
+  {#if accountStore.reauthRequired[acc.id]}
+    <div class="px-3 py-1.5">
+      <div class="flex items-center gap-2 text-amber-600 dark:text-amber-400">
+        <Icon icon="mdi:shield-alert" class="w-4 h-4 flex-shrink-0" />
+        <p class="text-xs">{$_('sidebar.reauthRequired')}</p>
+      </div>
+    </div>
+  {/if}
 
   <!-- Sync Error — bar removed; spinner in header + phase label in bottom status convey sync state. -->
   {#if syncError}
