@@ -238,6 +238,19 @@ func getFilename(part *gomessage.Entity) string {
 	return FallbackFilename(contentType)
 }
 
+// messageSubDir names the per-message attachment folder: the first 8
+// characters of the message ID, or "misc" for a record without one — a
+// synthetic Attachment used to panic here (security report item 25).
+func messageSubDir(messageID string) string {
+	if len(messageID) >= 8 {
+		return messageID[:8]
+	}
+	if messageID == "" {
+		return "misc"
+	}
+	return messageID
+}
+
 // SaveAttachment saves attachment content to disk
 func (d *AttachmentDownloader) SaveAttachment(att *message.Attachment, content []byte, customPath string) (string, error) {
 	var savePath string
@@ -248,7 +261,7 @@ func (d *AttachmentDownloader) SaveAttachment(att *message.Attachment, content [
 	} else {
 		// Save to default attachments directory
 		// Create subdirectory based on message ID for organization
-		subDir := filepath.Join(d.attachmentsDir, att.MessageID[:8])
+		subDir := filepath.Join(d.attachmentsDir, messageSubDir(att.MessageID))
 		if err := os.MkdirAll(subDir, 0700); err != nil {
 			return "", fmt.Errorf("failed to create attachment directory: %w", err)
 		}

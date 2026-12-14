@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/hkdb/aerion/internal/message"
 )
 
 func TestFallbackFilename(t *testing.T) {
@@ -214,6 +216,26 @@ func TestIsDangerousFilename(t *testing.T) {
 	for _, n := range safe {
 		if IsDangerousFilename(n) {
 			t.Errorf("IsDangerousFilename(%q) = true, want false", n)
+		}
+	}
+}
+
+// TestSaveAttachment_ShortMessageID: the default-path branch must not panic
+// on a record with an empty or short message ID (security report item 25).
+func TestSaveAttachment_ShortMessageID(t *testing.T) {
+	d := NewAttachmentDownloader(t.TempDir())
+	cases := map[string]string{"": "misc", "abc": "abc", "0123456789abcdef": "01234567"}
+	for id, wantDir := range cases {
+		att := &message.Attachment{MessageID: id, Filename: "note.txt"}
+		path, err := d.SaveAttachment(att, []byte("hello"), "")
+		if err != nil {
+			t.Fatalf("id %q: %v", id, err)
+		}
+		if filepath.Base(filepath.Dir(path)) != wantDir {
+			t.Fatalf("id %q saved under %s, want dir %s", id, path, wantDir)
+		}
+		if _, err := os.Stat(path); err != nil {
+			t.Fatalf("id %q: file missing: %v", id, err)
 		}
 	}
 }

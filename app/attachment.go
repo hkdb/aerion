@@ -533,8 +533,11 @@ func (a *App) DownloadEncryptedAttachment(messageID, filename, savePath string) 
 		return "", fmt.Errorf("failed to extract attachment from decrypted message: %w", err)
 	}
 
-	// Create a temporary attachment record for SaveAttachment
+	// Temporary attachment record for SaveAttachment. MessageID picks the
+	// per-message folder; without it SaveAttachment used to panic on the
+	// default-path branch, so Open never completed (security report item 25).
 	att := &message.Attachment{
+		MessageID:   messageID,
 		Filename:    filename,
 		ContentType: "application/octet-stream",
 		Size:        len(content),
