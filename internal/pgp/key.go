@@ -36,15 +36,14 @@ func ParseBinaryKey(data []byte) (openpgp.EntityList, error) {
 	return entities, nil
 }
 
-// ParseKeyAuto auto-detects format and parses a PGP key from raw bytes
+// ParseKeyAuto auto-detects format and parses a PGP key from raw bytes.
+// The format is decided by content, not by which parser fails, so an
+// armored key that does not parse reports the armored error instead of a
+// misleading "binary data" one (security report item 26).
 func ParseKeyAuto(data []byte) (openpgp.EntityList, error) {
-	// Try armored first
-	entities, err := ParseArmoredKey(string(data))
-	if err == nil {
-		return entities, nil
+	if bytes.HasPrefix(bytes.TrimSpace(data), []byte("-----BEGIN PGP")) {
+		return ParseArmoredKey(string(data))
 	}
-
-	// Fall back to binary
 	return ParseBinaryKey(data)
 }
 

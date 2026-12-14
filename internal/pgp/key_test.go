@@ -1,10 +1,14 @@
 package pgp
 
 import (
+	"bytes"
+	"io"
 	"strings"
 	"testing"
 
 	"github.com/ProtonMail/go-crypto/openpgp"
+	"github.com/ProtonMail/go-crypto/openpgp/armor"
+	"github.com/ProtonMail/go-crypto/openpgp/packet"
 )
 
 // generateTestKeyFor builds a key with one or more user IDs (first is the
@@ -212,4 +216,122 @@ func TestExtractKeyMetadata_MultiUID(t *testing.T) {
 			t.Fatalf("UserID = %q, want the identity carrying Email", meta.UserID)
 		}
 	}
+}
+
+// TestParseKeyAuto_ArmoredErrorNotHidden (security report item 26): armored
+// input that fails to parse reports the armored error, not a binary one.
+func TestParseKeyAuto_ArmoredErrorNotHidden(t *testing.T) {
+	bad := "-----BEGIN PGP PUBLIC KEY BLOCK-----\n\nnot base64 at all!!\n-----END PGP PUBLIC KEY BLOCK-----\n"
+	_, err := ParseKeyAuto([]byte(bad))
+	if err == nil {
+		t.Fatal("garbage armored block parsed")
+	}
+	if !strings.Contains(err.Error(), "armored") || strings.Contains(err.Error(), "binary") {
+		t.Fatalf("error should name the armored parse failure, got: %v", err)
+	}
+	if _, err := ParseKeyAuto([]byte{0x01, 0x02, 0x03}); err == nil || !strings.Contains(err.Error(), "binary") {
+		t.Fatalf("binary garbage should report the binary parser's error, got: %v", err)
+	}
+}
+
+// pqcRoundTrip exercises the library calls Aerion's verifier, encryptor and
+// decryptor make, against a post-quantum entity.
+func pqcRoundTrip(t *testing.T, entity *openpgp.Entity, wantPrimary string) {
+	t.Helper()
+	armored, err := ArmorPublicKey(entity)
+	if err != nil {
+		t.Fatalf("armor: %v", err)
+	}
+	parsed, err := ParseKeyAuto([]byte(armored))
+	if err != nil {
+		t.Fatalf("parse post-quantum public key: %v", err)
+	}
+	meta := ExtractKeyMetadata(parsed[0])
+	if meta.Algorithm != wantPrimary {
+		t.Fatalf("primary algorithm = %q, want %q", meta.Algorithm, wantPrimary)
+	}
+	var encAlgo string
+	for _, sk := range parsed[0].Subkeys {
+		if sk.Sig != nil && sk.Sig.FlagEncryptCommunications {
+			encAlgo = algorithmName(sk.PublicKey.PubKeyAlgo)
+		}
+	}
+	if encAlgo != "ML-KEM-768+X25519" {
+		t.Fatalf("encryption subkey algorithm = %q, want ML-KEM-768+X25519", encAlgo)
+	}
+
+	// Sign with the private entity, verify with the parsed public one
+	// (openpgp.CheckArmoredDetachedSignature is what verifier.go calls)
+	msg := []byte("post-quantum signed text")
+	var sig bytes.Buffer
+	if err := openpgp.DetachSign(&sig, entity, bytes.NewReader(msg), nil); err != nil {
+		t.Fatalf("detach sign: %v", err)
+	}
+	var armoredSig bytes.Buffer
+	aw, err := armor.Encode(&armoredSig, "PGP SIGNATURE", nil)
+	if err != nil {
+		t.Fatalf("armor sig: %v", err)
+	}
+	if _, err := aw.Write(sig.Bytes()); err != nil {
+		t.Fatal(err)
+	}
+	if err := aw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	signer, err := openpgp.CheckArmoredDetachedSignature(parsed, bytes.NewReader(msg), &armoredSig, nil)
+	if err != nil {
+		t.Fatalf("verify post-quantum signature: %v", err)
+	}
+	if KeyFingerprint(signer) != KeyFingerprint(entity) {
+		t.Fatal("signature attributed to the wrong key")
+	}
+
+	// Encrypt to the parsed public key, decrypt with the private entity
+	var ct bytes.Buffer
+	w, err := openpgp.Encrypt(&ct, parsed, nil, nil, nil)
+	if err != nil {
+		t.Fatalf("encrypt to post-quantum key: %v", err)
+	}
+	if _, err := w.Write([]byte("secret")); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	md, err := openpgp.ReadMessage(&ct, openpgp.EntityList{entity}, nil, nil)
+	if err != nil {
+		t.Fatalf("decrypt: %v", err)
+	}
+	plain, err := io.ReadAll(md.UnverifiedBody)
+	if err != nil || string(plain) != "secret" {
+		t.Fatalf("plaintext = %q, %v", plain, err)
+	}
+}
+
+// TestPostQuantumKeys (security report item 26): with go-crypto v1.5.2 the
+// RFC 9980 hybrids import, are named, verify and encrypt through the same
+// calls Aerion uses — both the v6 form Proton issues and the v4 form with an
+// ML-KEM encryption subkey that Thunderbird plans.
+func TestPostQuantumKeys(t *testing.T) {
+	v6, err := openpgp.NewEntity("PQ User", "", "pq@example.com", &packet.Config{
+		V6Keys:    true,
+		Algorithm: packet.PubKeyAlgoMldsa65Ed25519,
+	})
+	if err != nil {
+		t.Fatalf("generate v6 ML-DSA key: %v", err)
+	}
+	pqcRoundTrip(t, v6, "ML-DSA-65+Ed25519")
+
+	v4, err := openpgp.NewEntity("PQ User", "", "pq4@example.com", &packet.Config{
+		Algorithm: packet.PubKeyAlgoEd25519,
+	})
+	if err != nil {
+		t.Fatalf("generate v4 Ed25519 key: %v", err)
+	}
+	// Drop the classical X25519 subkey so the ML-KEM one is the encryption key
+	v4.Subkeys = nil
+	if err := v4.AddEncryptionSubkey(&packet.Config{Algorithm: packet.PubKeyAlgoMlkem768X25519}); err != nil {
+		t.Fatalf("add ML-KEM subkey to v4 key: %v", err)
+	}
+	pqcRoundTrip(t, v4, "Ed25519")
 }
