@@ -46,6 +46,10 @@ type linuxNotifier struct {
 	// Backend selection
 	backend       notificationBackend
 	backendTested bool
+
+	// Direct D-Bus server capabilities (probed once)
+	bodyMarkup       bool
+	bodyMarkupProbed bool
 }
 
 func newPlatformNotifier(appName string, useDirectDBus bool) Notifier {
@@ -260,6 +264,14 @@ func (n *linuxNotifier) showDirect(notif Notification) (uint32, error) {
 		icon = "mail-unread"
 	}
 
+	// The spec makes the body markup on servers that advertise body-markup;
+	// escape so a sender's subject cannot inject formatting or links (item 23).
+	// The summary is plain text by definition and is left alone.
+	body := notif.Body
+	if n.serverBodyMarkup(obj) {
+		body = escapeMarkup(body)
+	}
+
 	// Call Notify method
 	call := obj.Call(
 		dbusNotifyInterface+".Notify",
@@ -268,7 +280,7 @@ func (n *linuxNotifier) showDirect(notif Notification) (uint32, error) {
 		uint32(0),
 		icon,
 		notif.Title,
-		notif.Body,
+		body,
 		actions,
 		hints,
 		int32(-1),
@@ -290,6 +302,29 @@ func (n *linuxNotifier) showDirect(notif Notification) (uint32, error) {
 
 	n.log.Debug().Uint32("id", id).Str("title", notif.Title).Msg("Notification shown via direct D-Bus")
 	return id, nil
+}
+
+// serverBodyMarkup reports whether the direct D-Bus notification server
+// renders markup in the body, probing GetCapabilities once. A failed probe
+// counts as "renders markup": escaping is the safe default and every common
+// server supports it.
+func (n *linuxNotifier) serverBodyMarkup(obj dbus.BusObject) bool {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if n.bodyMarkupProbed {
+		return n.bodyMarkup
+	}
+	n.bodyMarkupProbed = true
+	n.bodyMarkup = true
+
+	var caps []string
+	if err := obj.Call(dbusNotifyInterface+".GetCapabilities", 0).Store(&caps); err != nil {
+		n.log.Debug().Err(err).Msg("GetCapabilities failed; assuming body-markup")
+		return n.bodyMarkup
+	}
+	n.bodyMarkup = supportsBodyMarkup(caps)
+	n.log.Debug().Bool("body_markup", n.bodyMarkup).Msg("Notification server capabilities probed")
+	return n.bodyMarkup
 }
 
 func (n *linuxNotifier) SetClickHandler(handler ClickHandler) {
