@@ -219,14 +219,17 @@ func SupportedContactProviders() []string {
 // path (app/compose.go) and the extension Auth Broker (internal/extensions/auth) so both
 // resolve a custom account's provider config identically — GetProvider/GetProviderForClientConfig
 // can't, since a custom provider's endpoints are per-account, not statically registered.
-func CustomProviderConfig(authURL, tokenURL, userinfoEndpoint string, scopes []string, clientID, clientSecret string) ProviderConfig {
+func CustomProviderConfig(authURL, tokenURL, userinfoEndpoint string, scopes []string, clientID, clientSecret, issuer, revocationEndpoint string) ProviderConfig {
 	return ProviderConfig{
-		Name:             "custom",
-		AuthURL:          authURL,
-		TokenURL:         tokenURL,
-		UserinfoEndpoint: userinfoEndpoint,
-		Scopes:           scopes,
-		ClientID:         clientID,
-		ClientSecret:     clientSecret,
+		Name:               "custom",
+		DisplayName:        "Custom",
+		AuthURL:            authURL,
+		TokenURL:           tokenURL,
+		UserinfoEndpoint:   userinfoEndpoint,
+		Scopes:             scopes,
+		ClientID:           clientID,
+		ClientSecret:       clientSecret,
+		Issuer:             issuer,
+		RevocationEndpoint: revocationEndpoint,
 	}
 }

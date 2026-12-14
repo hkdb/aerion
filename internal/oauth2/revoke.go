@@ -28,6 +28,9 @@ func RevokeToken(ctx context.Context, p ProviderConfig, token string) error {
 	if token == "" {
 		return fmt.Errorf("no token to revoke")
 	}
+	if err := ValidateEndpointURL(p.RevocationEndpoint, "revocation endpoint"); err != nil {
+		return err
+	}
 
 	form := url.Values{"token": {token}, "token_type_hint": {"refresh_token"}}
 	if p.ClientSecret == "" && p.ClientID != "" {

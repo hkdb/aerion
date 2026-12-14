@@ -94,6 +94,11 @@ func (m *Manager) StartAuthFlowWithProvider(ctx context.Context, provider *Provi
 
 // startAuthFlowInternal is the common implementation for starting OAuth flows
 func (m *Manager) startAuthFlowInternal(ctx context.Context, providerName string, provider ProviderConfig, customConfig *ProviderConfig) (string, error) {
+	// Never start a flow against plaintext endpoints (item 17)
+	if err := provider.ValidateEndpoints(); err != nil {
+		return "", err
+	}
+
 	// Cancel any existing session
 	m.CancelAuthFlow()
 
@@ -244,6 +249,11 @@ func (m *Manager) RefreshToken(providerName, refreshToken string) (*TokenRespons
 // ProviderConfig. Used by the extension Auth Broker to refresh tokens issued
 // under non-mail client configurations (e.g., google-extensions).
 func (m *Manager) RefreshTokenWithProvider(provider ProviderConfig, refreshToken string) (*TokenResponse, error) {
+	// Configurations saved before the scheme check existed are covered here:
+	// a refresh token never leaves for a plaintext endpoint (item 17)
+	if err := provider.ValidateEndpoints(); err != nil {
+		return nil, err
+	}
 	data := url.Values{
 		"grant_type":    {"refresh_token"},
 		"refresh_token": {refreshToken},
@@ -374,6 +384,9 @@ func (m *Manager) getUserEmail(provider ProviderConfig, tokens *TokenResponse) (
 	var userinfoURL string
 	switch {
 	case provider.UserinfoEndpoint != "":
+		if err := ValidateEndpointURL(provider.UserinfoEndpoint, "userinfo endpoint"); err != nil {
+			return "", err
+		}
 		userinfoURL = provider.UserinfoEndpoint
 	case provider.Name == "google":
 		userinfoURL = "https://www.googleapis.com/oauth2/v2/userinfo"

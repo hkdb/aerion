@@ -276,27 +276,23 @@ func (a *App) StartCustomOAuthFlow(authURL, tokenURL, userinfoURL string, scopes
 		return fmt.Errorf("custom OAuth requires authorization URL, token URL, and client ID")
 	}
 
-	provider := &oauth2.ProviderConfig{
-		Name:             customOAuthProviderName,
-		DisplayName:      "Custom",
-		AuthURL:          authURL,
-		TokenURL:         tokenURL,
-		UserinfoEndpoint: userinfoURL,
-		Scopes:           scopes,
-		ClientID:         clientID,
-		ClientSecret:     clientSecret,
-	}
 	// Recover issuer + revocation endpoint from the discovery document the
 	// frontend fetched for these endpoints (item 16). Manually entered
 	// endpoints have none: the issuer check is skipped and nothing is revoked.
+	var issuer, revocation string
 	a.discoveredOIDCMu.Lock()
 	if doc, ok := a.discoveredOIDC[tokenURL]; ok {
-		provider.Issuer = doc.Issuer
-		provider.RevocationEndpoint = doc.RevocationEndpoint
+		issuer, revocation = doc.Issuer, doc.RevocationEndpoint
 	}
 	a.discoveredOIDCMu.Unlock()
 
-	return a.startCustomOAuthFlow(provider)
+	provider := oauth2.CustomProviderConfig(authURL, tokenURL, userinfoURL, scopes, clientID, clientSecret, issuer, revocation)
+	// Refuse plaintext endpoints here so the user sees the reason from the
+	// binding, before any flow state changes (item 17)
+	if err := provider.ValidateEndpoints(); err != nil {
+		return err
+	}
+	return a.startCustomOAuthFlow(&provider)
 }
 
 // startCustomOAuthFlow runs the browser flow for a fully built custom
@@ -688,7 +684,8 @@ func (a *App) ReauthorizeAccount(accountID string) error {
 		if cerr != nil || !ok {
 			return fmt.Errorf("could not load custom OAuth provider for account")
 		}
-		return a.startCustomOAuthFlow(customProviderConfig(cfg))
+		provider := oauth2.CustomProviderConfig(cfg.AuthURL, cfg.TokenURL, cfg.UserinfoEndpoint, cfg.Scopes, cfg.ClientID, cfg.ClientSecret, cfg.Issuer, cfg.RevocationEndpoint)
+		return a.startCustomOAuthFlow(&provider)
 	}
 
 	// Start OAuth flow - frontend will handle storing new tokens
@@ -744,23 +741,6 @@ func (a *App) TestOAuthConnection(accountID string) error {
 	return nil
 }
 
-// customProviderConfig rebuilds a runtime ProviderConfig from the per-account
-// stored definition of a "bring your own app" provider.
-func customProviderConfig(cfg credentials.CustomOAuthProvider) *oauth2.ProviderConfig {
-	return &oauth2.ProviderConfig{
-		Name:               customOAuthProviderName,
-		DisplayName:        "Custom",
-		AuthURL:            cfg.AuthURL,
-		TokenURL:           cfg.TokenURL,
-		UserinfoEndpoint:   cfg.UserinfoEndpoint,
-		Scopes:             cfg.Scopes,
-		ClientID:           cfg.ClientID,
-		ClientSecret:       cfg.ClientSecret,
-		Issuer:             cfg.Issuer,
-		RevocationEndpoint: cfg.RevocationEndpoint,
-	}
-}
-
 // revokeOAuthGrant ends the account's mail grant at the provider before the
 // local tokens are deleted (security report item 16). Best effort: failures
 // are logged, removal proceeds. Microsoft offers no revocation endpoint; the
@@ -782,7 +762,7 @@ func (a *App) revokeOAuthGrant(accountID string) {
 		if cerr != nil || !ok {
 			return
 		}
-		cfg = *customProviderConfig(stored)
+		cfg = oauth2.CustomProviderConfig(stored.AuthURL, stored.TokenURL, stored.UserinfoEndpoint, stored.Scopes, stored.ClientID, stored.ClientSecret, stored.Issuer, stored.RevocationEndpoint)
 	default:
 		pc, perr := oauth2.GetProvider(provider)
 		if perr != nil {

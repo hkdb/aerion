@@ -133,7 +133,7 @@ func (ops *composeOps) refreshOAuthToken(accountID string, tokens *credentials.O
 		return nil, fmt.Errorf("custom OAuth provider config missing for account")
 	}
 
-	provider := oauth2.CustomProviderConfig(cfg.AuthURL, cfg.TokenURL, cfg.UserinfoEndpoint, cfg.Scopes, cfg.ClientID, cfg.ClientSecret)
+	provider := oauth2.CustomProviderConfig(cfg.AuthURL, cfg.TokenURL, cfg.UserinfoEndpoint, cfg.Scopes, cfg.ClientID, cfg.ClientSecret, cfg.Issuer, cfg.RevocationEndpoint)
 	return ops.oauth2Manager.RefreshTokenWithProvider(provider, tokens.RefreshToken)
 }
 
