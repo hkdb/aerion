@@ -15,7 +15,8 @@
   // opens with `defaultStart` snapped to that slot.
 
   import { onMount, onDestroy } from 'svelte'
-  import { _ } from 'svelte-i18n'
+  import { _, locale } from 'svelte-i18n'
+  import { clockOptions } from '$extensions/calendar/frontend/lib/timeFormat'
   import EventCard from '$extensions/calendar/frontend/components/EventCard.svelte'
   import { events } from '$extensions/calendar/frontend/stores/events.svelte'
   import { calendarSources } from '$extensions/calendar/frontend/stores/calendarSources.svelte'
@@ -41,12 +42,14 @@
   const HOUR_PX = 48
   const DAY_PX = HOUR_PX * 24
 
-  // Hour labels: pure 00..23 in the user's chosen tz. Use a UTC reference
-  // date and format in UTC so the strings stay DST-safe — we only want the
-  // hour-of-day labels for the column gutter, not real timed values.
+  // Hour labels: 00..23 (24h) or 12 AM..11 PM (12h) following the time
+  // format setting. Use a UTC reference date and format in UTC so the
+  // strings stay DST-safe — we only want the hour-of-day labels for the
+  // column gutter, not real timed values.
   const hourLabels = $derived.by(() => {
-    const fmt = new Intl.DateTimeFormat(undefined, {
-      hour: '2-digit', hour12: false, timeZone: 'UTC',
+    const hour12 = calendarSettings.effectiveHour12
+    const fmt = new Intl.DateTimeFormat($locale || undefined, {
+      hour: hour12 ? 'numeric' : '2-digit', hour12, timeZone: 'UTC',
     })
     const out: string[] = []
     for (let h = 0; h < 24; h++) {
@@ -881,8 +884,8 @@
               onclick={(e) => onBlockClick(block.instance, e)}
             >
               <div class="font-mono text-[10px] text-muted-foreground leading-tight">
-                {new Intl.DateTimeFormat(undefined, {
-                  hour: '2-digit', minute: '2-digit', hour12: false,
+                {new Intl.DateTimeFormat($locale || undefined, {
+                  ...clockOptions(calendarSettings.effectiveHour12),
                   timeZone: calendarSettings.effectiveTimezone,
                 }).format(new Date(block.instance.instanceStartUnix * 1000))}
               </div>

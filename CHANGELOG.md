@@ -41,6 +41,7 @@
 - Corrected the TLS claims in SECURITY.md and the privacy policy, and recorded the security-round changes accordingly - @PineappleEmperor - 28
 - Calendar event descriptions can no longer borrow the app's stylesheet to draw over the window - @satyakommula96
 - All-day calendar events now stay on the right day after the display timezone changes, for example after travelling
+- Added a 12-hour / 24-hour time format setting to the calendar; it applies to every view, the event editor and reminder notifications - [#527](https://github.com/hkdb/aerion/issues/527)
 - Fixed the "re-authorized" card in account settings sticking to every account, and accounts whose sign-in expired are now flagged individually - [#526](https://github.com/hkdb/aerion/issues/526)
 - Fixed re-authorization hanging on "Authorizing..." when the browser had to be started, and added Cancel and Copy Link while it runs
 - Fixed switching the From address on a reply or forward erasing the text already typed

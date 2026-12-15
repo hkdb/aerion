@@ -16,6 +16,7 @@
   //   - Enter (LIST_OPEN) → calendarView.selectEvent → opens DetailOverlay.
 
   import { _, locale } from 'svelte-i18n'
+  import { clockOptions } from '$extensions/calendar/frontend/lib/timeFormat'
   import ListPane from '$lib/components/kit/ListPane.svelte'
   import ListRow from '$lib/components/kit/ListRow.svelte'
   import ListHeader from '$lib/components/kit/ListHeader.svelte'
@@ -42,7 +43,7 @@
     timeZone: calendarSettings.effectiveTimezone,
   }))
   const timeFmt = $derived(new Intl.DateTimeFormat($locale || undefined, {
-    hour: '2-digit', minute: '2-digit',
+    ...clockOptions(calendarSettings.effectiveHour12),
     timeZone: calendarSettings.effectiveTimezone,
   }))
   const rangeFmt = $derived(new Intl.DateTimeFormat($locale || undefined, {

@@ -19,6 +19,7 @@
   import { Input } from '$lib/components/ui/input'
   import { Label } from '$lib/components/ui/label'
   import RichTextEditor from '$lib/components/kit/RichTextEditor.svelte'
+  import TimeField from './TimeField.svelte'
   import Icon from '@iconify/svelte'
   import { toasts } from '$lib/stores/toast'
   import { dialogGuardOpen, dialogGuardClose } from '$lib/stores/dialogGuard'
@@ -745,7 +746,7 @@
         {#if !isAllDay}
           <div oninput={shiftEndWithStart}>
             <Label for="cal-composer-starttime">{$_('calendar.composer.startTimeLabel')}</Label>
-            <Input id="cal-composer-starttime" type="time" bind:value={startTime} disabled={submitting} />
+            <TimeField id="cal-composer-starttime" bind:value={startTime} hour12={calendarSettings.effectiveHour12} disabled={submitting} onCommit={shiftEndWithStart} />
           </div>
         {/if}
       </div>
@@ -758,7 +759,7 @@
         {#if !isAllDay}
           <div>
             <Label for="cal-composer-endtime">{$_('calendar.composer.endTimeLabel')}</Label>
-            <Input id="cal-composer-endtime" type="time" bind:value={endTime} disabled={submitting} />
+            <TimeField id="cal-composer-endtime" bind:value={endTime} hour12={calendarSettings.effectiveHour12} disabled={submitting} />
           </div>
         {/if}
       </div>

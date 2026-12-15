@@ -104,6 +104,16 @@ func (a *API) SetDisplayTimezone(tz string) (changed bool, err error) {
 	return true, nil
 }
 
+// SetTimeFormat persists the resolved clock preference ("12h" or "24h") the
+// frontend settled on, so reminder notifications — formatted in Go — use the
+// same convention as the views (#527). Anything else clears it (12h default).
+func (a *API) SetTimeFormat(format string) error {
+	if format != "12h" && format != "24h" {
+		format = ""
+	}
+	return a.store.SetMeta("time_format", format)
+}
+
 // AddCalDAVSource probes the user-entered server, persists the source +
 // discovered calendars in a single transaction, and stores the password
 // via coreapi.Secrets. Returns the new source ID.

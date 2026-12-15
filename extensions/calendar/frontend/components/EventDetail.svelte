@@ -5,6 +5,7 @@
   // sized for the ~340px sidebar overlay.
 
   import { _, locale } from 'svelte-i18n'
+  import { clockOptions } from '$extensions/calendar/frontend/lib/timeFormat'
   import { calendarSources } from '$extensions/calendar/frontend/stores/calendarSources.svelte'
   import { calendarSettings } from '$extensions/calendar/frontend/stores/calendarSettings.svelte'
   import { toTzDate } from '$extensions/calendar/frontend/lib/tzMath'
@@ -170,7 +171,7 @@
     timeZone: calendarSettings.effectiveTimezone,
   }))
   const timeFmt = $derived(new Intl.DateTimeFormat($locale || undefined, {
-    hour: '2-digit', minute: '2-digit',
+    ...clockOptions(calendarSettings.effectiveHour12),
     timeZone: calendarSettings.effectiveTimezone,
   }))
 

@@ -154,6 +154,10 @@ export function Calendar_SetSyncInterval(arg1, arg2) {
   return window['go']['app']['App']['Calendar_SetSyncInterval'](arg1, arg2);
 }
 
+export function Calendar_SetTimeFormat(arg1) {
+  return window['go']['app']['App']['Calendar_SetTimeFormat'](arg1);
+}
+
 export function Calendar_SyncAllSources() {
   return window['go']['app']['App']['Calendar_SyncAllSources']();
 }

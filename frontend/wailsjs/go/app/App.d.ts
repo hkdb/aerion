@@ -95,6 +95,8 @@ export function Calendar_SetOrganizerIdentity(arg1:string,arg2:string):Promise<v
 
 export function Calendar_SetSyncInterval(arg1:string,arg2:number):Promise<void>;
 
+export function Calendar_SetTimeFormat(arg1:string):Promise<void>;
+
 export function Calendar_SyncAllSources():Promise<void>;
 
 export function Calendar_SyncSource(arg1:string):Promise<void>;

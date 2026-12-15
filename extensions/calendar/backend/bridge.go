@@ -158,6 +158,18 @@ func (b *CalendarBridge) ensureInit() error {
 	return b.initErr
 }
 
+// Calendar_SetTimeFormat stores the resolved 12h/24h clock preference the
+// frontend uses, so reminder notifications match the views (#527).
+func (b *CalendarBridge) Calendar_SetTimeFormat(format string) error {
+	if !b.gateEnabled() {
+		return errors.New("calendar: extension disabled")
+	}
+	if err := b.ensureInit(); err != nil {
+		return err
+	}
+	return b.api.SetTimeFormat(format)
+}
+
 // --- Wails-bound surface (Calendar_*) ----------------------------------------
 //
 // All methods gate on gateEnabled() so disabled extensions short-circuit
