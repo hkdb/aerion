@@ -134,6 +134,17 @@ func (b *CalendarBridge) ensureInit() error {
 		if tz, mErr := store.GetMeta("display_timezone"); mErr == nil && tz != "" {
 			SetConfiguredTimezone(tz)
 		}
+		// One-shot heal for installs that synced before anchors followed zone
+		// changes: re-anchor every stored all-day/floating row once, before the
+		// syncer starts writing.
+		if done, _ := store.GetMeta("tzless_reanchor_v1"); done == "" {
+			if n, rerr := store.ReanchorTZLessEvents(); rerr == nil {
+				_ = store.SetMeta("tzless_reanchor_v1", "1")
+				if n > 0 {
+					b.deps.Core.Log().Info(fmt.Sprintf("calendar: re-anchored %d all-day/floating events to the configured timezone", n))
+				}
+			}
+		}
 
 		secrets := b.deps.Core.Storage().Secrets(extensionID)
 		auth := b.deps.Core.Auth()
@@ -211,7 +222,16 @@ func (b *CalendarBridge) Calendar_SetDisplayTimezone(tz string) error {
 	if err := b.ensureInit(); err != nil {
 		return err
 	}
-	return b.api.SetDisplayTimezone(tz)
+	changed, err := b.api.SetDisplayTimezone(tz)
+	if err != nil {
+		return err
+	}
+	if changed {
+		// Anchors moved: the same signal a sync emits makes the frontend
+		// refetch its window and the alarm scheduler re-arm.
+		_ = b.deps.Core.Events().Publish("calendar:sync-complete", map[string]any{"sourceId": ""})
+	}
+	return nil
 }
 
 // Calendar_ReprobeCalDAVOrganizerIdentities re-runs the principal
