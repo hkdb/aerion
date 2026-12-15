@@ -82,6 +82,7 @@
       "urlLabel": "Sunucu URL'si",
       "urlPlaceholder": "https://cloud.example.com/remote.php/dav",
       "urlHelp": "Temel URL'yi veya tam takvim ana dizini URL'sini girin. Aerion yaygın yolları yoklar.",
+      "plainHttpWarning": "Bu sunucu düz http kullanıyor. Parolanız şifrelenmeden gönderilecek.",
       "usernameLabel": "Kullanıcı adı",
       "passwordLabel": "Parola",
       "authMethod": "Kimlik doğrulama",
@@ -243,7 +244,12 @@
       "renameTitle": "Kaynağı yeniden adlandır",
       "renameToastSuccess": "\"{name}\" olarak yeniden adlandırıldı",
       "timezoneSection": "Görüntüleme saat dilimi",
-      "timezoneHelp": "Aerion'un etkinlik saatlerini göstermek için hangi saat dilimini kullanacağını seçin. Otomatik algıla, sistem saat diliminizi kullanır."
+      "timezoneHelp": "Aerion'un etkinlik saatlerini göstermek için hangi saat dilimini kullanacağını seçin. Otomatik algıla, sistem saat diliminizi kullanır.",
+      "timeFormatSection": "Saat biçimi",
+      "timeFormatHelp": "Saatlerin tüm takvim görünümlerinde, etkinlik düzenleyicide ve hatırlatıcılarda nasıl gösterileceği ve yazılacağı.",
+      "timeFormatAuto": "Otomatik (dili izler)",
+      "timeFormat12h": "12 saat (ÖS 1:30)",
+      "timeFormat24h": "24 saat (13:30)"
     },
     "localCalendar": {
       "title": "Yerel takvim ekle",
@@ -292,6 +298,8 @@
       "free": "Boş"
     },
     "composer": {
+      "timePlaceholder12h": "ÖÖ h:mm",
+      "timePlaceholder24h": "HH:MM",
       "titleCreate": "Yeni etkinlik",
       "titleEdit": "Etkinliği düzenle",
       "summaryLabel": "Başlık",

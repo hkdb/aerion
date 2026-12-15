@@ -82,6 +82,7 @@
       "urlLabel": "URL do servidor",
       "urlPlaceholder": "https://cloud.exemplo.com/remote.php/dav",
       "urlHelp": "Informe a URL base ou a URL completa do calendar-home. O Aerion testará os caminhos mais comuns.",
+      "plainHttpWarning": "Este servidor usa http sem criptografia. Sua senha será enviada sem criptografia.",
       "usernameLabel": "Nome de usuário",
       "passwordLabel": "Senha",
       "authMethod": "Autenticação",
@@ -243,7 +244,12 @@
       "renameTitle": "Renomear fonte",
       "renameToastSuccess": "Renomeada para \"{name}\"",
       "timezoneSection": "Fuso horário de exibição",
-      "timezoneHelp": "Escolha qual fuso horário o Aerion usa para exibir os horários dos eventos. A detecção automática usa o fuso horário do sistema."
+      "timezoneHelp": "Escolha qual fuso horário o Aerion usa para exibir os horários dos eventos. A detecção automática usa o fuso horário do sistema.",
+      "timeFormatSection": "Formato de hora",
+      "timeFormatHelp": "Como os horários são exibidos e digitados em todas as visualizações da agenda, no editor de eventos e nos lembretes.",
+      "timeFormatAuto": "Automático (segue o idioma)",
+      "timeFormat12h": "12 horas (1:30 PM)",
+      "timeFormat24h": "24 horas (13:30)"
     },
     "localCalendar": {
       "title": "Adicionar agenda local",
@@ -292,6 +298,8 @@
       "free": "Livre"
     },
     "composer": {
+      "timePlaceholder12h": "h:mm AM",
+      "timePlaceholder24h": "HH:MM",
       "titleCreate": "Novo evento",
       "titleEdit": "Editar evento",
       "summaryLabel": "Título",

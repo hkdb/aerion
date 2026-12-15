@@ -82,6 +82,7 @@
       "urlLabel": "URL serveru",
       "urlPlaceholder": "https://cloud.example.com/remote.php/dav",
       "urlHelp": "Zadejte základní URL nebo úplnou URL domovského adresáře kalendáře. Aerion automaticky vyzkouší běžné cesty.",
+      "plainHttpWarning": "Tento server používá nešifrované http. Vaše heslo bude odesláno nezašifrované.",
       "usernameLabel": "Uživatelské jméno",
       "passwordLabel": "Heslo",
       "authMethod": "Ověření",
@@ -243,7 +244,12 @@
       "renameTitle": "Přejmenovat zdroj",
       "renameToastSuccess": "Přejmenováno na „{name}“",
       "timezoneSection": "Časové pásmo",
-      "timezoneHelp": "Vyberte časové pásmo, které Aerion používá pro zobrazování časů událostí. Automatická detekce používá časové pásmo vašeho systému."
+      "timezoneHelp": "Vyberte časové pásmo, které Aerion používá pro zobrazování časů událostí. Automatická detekce používá časové pásmo vašeho systému.",
+      "timeFormatSection": "Formát času",
+      "timeFormatHelp": "Jak se zobrazují a zadávají časy ve všech zobrazeních kalendáře, v editoru událostí a v připomenutích.",
+      "timeFormatAuto": "Automaticky (podle jazyka)",
+      "timeFormat12h": "12hodinový (1:30 PM)",
+      "timeFormat24h": "24hodinový (13:30)"
     },
     "localCalendar": {
       "title": "Přidat místní kalendář",
@@ -292,6 +298,8 @@
       "free": "K dispozici"
     },
     "composer": {
+      "timePlaceholder12h": "h:mm AM",
+      "timePlaceholder24h": "HH:MM",
       "titleCreate": "Nová událost",
       "titleEdit": "Upravit událost",
       "summaryLabel": "Název",

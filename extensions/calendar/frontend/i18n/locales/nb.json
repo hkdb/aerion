@@ -82,6 +82,7 @@
       "urlLabel": "Tjener-URL",
       "urlPlaceholder": "https://cloud.example.com/remote.php/dav",
       "urlHelp": "Skriv inn grunn-URL-en eller den fullstendige URL-en til kalenderhjemmet. Aerion vil undersøke vanlige stier.",
+      "plainHttpWarning": "Denne tjeneren bruker ukryptert http. Passordet ditt sendes ukryptert.",
       "usernameLabel": "Brukernavn",
       "passwordLabel": "Passord",
       "authMethod": "Autentisering",
@@ -243,7 +244,12 @@
       "renameTitle": "Gi kilden nytt navn",
       "renameToastSuccess": "Fikk nytt navn til «{name}»",
       "timezoneSection": "Visningstidssone",
-      "timezoneHelp": "Velg hvilken tidssone Aerion bruker til å vise hendelsestider. Automatisk oppdaging bruker systemets tidssone."
+      "timezoneHelp": "Velg hvilken tidssone Aerion bruker til å vise hendelsestider. Automatisk oppdaging bruker systemets tidssone.",
+      "timeFormatSection": "Tidsformat",
+      "timeFormatHelp": "Hvordan klokkeslett vises og skrives inn i alle kalendervisninger, hendelsesredigeringen og påminnelser.",
+      "timeFormatAuto": "Automatisk (følger språket)",
+      "timeFormat12h": "12-timers (1:30 PM)",
+      "timeFormat24h": "24-timers (13:30)"
     },
     "localCalendar": {
       "title": "Legg til lokal kalender",
@@ -292,6 +298,8 @@
       "free": "Ledig"
     },
     "composer": {
+      "timePlaceholder12h": "h:mm AM",
+      "timePlaceholder24h": "HH:MM",
       "titleCreate": "Ny hendelse",
       "titleEdit": "Rediger hendelse",
       "summaryLabel": "Tittel",

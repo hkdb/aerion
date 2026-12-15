@@ -82,6 +82,7 @@
       "urlLabel": "Server-URL",
       "urlPlaceholder": "https://cloud.example.com/remote.php/dav",
       "urlHelp": "Gib die Basis-URL oder die vollständige Kalender-Haupt-URL ein. Aerion wird gängige Pfade automatisch prüfen.",
+      "plainHttpWarning": "Dieser Server verwendet unverschlüsseltes http. Dein Passwort wird unverschlüsselt gesendet.",
       "usernameLabel": "Benutzername",
       "passwordLabel": "Passwort",
       "authMethod": "Authentifizierung",
@@ -243,7 +244,12 @@
       "renameTitle": "Quelle umbenennen",
       "renameToastSuccess": "Umbenannt in „{name}“",
       "timezoneSection": "Anzeige-Zeitzone",
-      "timezoneHelp": "Wähle die Zeitzone, die Aerion zur Darstellung der Termine verwenden soll. 'Automatisch' nutzt deine Systemzeitzone."
+      "timezoneHelp": "Wähle die Zeitzone, die Aerion zur Darstellung der Termine verwenden soll. 'Automatisch' nutzt deine Systemzeitzone.",
+      "timeFormatSection": "Zeitformat",
+      "timeFormatHelp": "Wie Uhrzeiten in allen Kalenderansichten, im Ereignis-Editor und in Erinnerungen angezeigt und eingegeben werden.",
+      "timeFormatAuto": "Automatisch (folgt der Sprache)",
+      "timeFormat12h": "12 Stunden (1:30 PM)",
+      "timeFormat24h": "24 Stunden (13:30)"
     },
     "localCalendar": {
       "title": "Lokalen Kalender hinzufügen",
@@ -292,6 +298,8 @@
       "free": "Frei"
     },
     "composer": {
+      "timePlaceholder12h": "h:mm AM",
+      "timePlaceholder24h": "HH:MM",
       "titleCreate": "Neues Ereignis",
       "titleEdit": "Ereignis bearbeiten",
       "summaryLabel": "Titel",

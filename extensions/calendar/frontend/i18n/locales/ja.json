@@ -82,6 +82,7 @@
       "urlLabel": "サーバーURL",
       "urlPlaceholder": "https://cloud.example.com/remote.php/dav",
       "urlHelp": "ベースURLまたはカレンダーホームの完全なURLを入力してください。Aerionが一般的なパスを自動検出します。",
+      "plainHttpWarning": "このサーバーは暗号化されていない http を使用しています。パスワードは暗号化されずに送信されます。",
       "usernameLabel": "ユーザー名",
       "passwordLabel": "パスワード",
       "authMethod": "認証",
@@ -243,7 +244,12 @@
       "renameTitle": "ソース名を変更",
       "renameToastSuccess": "「{name}」に名前を変更しました",
       "timezoneSection": "表示タイムゾーン",
-      "timezoneHelp": "Aerionがイベント時刻の表示に使用するタイムゾーンを選択してください。自動検出ではシステムのタイムゾーンを使用します。"
+      "timezoneHelp": "Aerionがイベント時刻の表示に使用するタイムゾーンを選択してください。自動検出ではシステムのタイムゾーンを使用します。",
+      "timeFormatSection": "時刻の形式",
+      "timeFormatHelp": "すべてのカレンダー表示、イベントの編集、リマインダーでの時刻の表示と入力の形式。",
+      "timeFormatAuto": "自動（言語に従う）",
+      "timeFormat12h": "12 時間制（午後 1:30）",
+      "timeFormat24h": "24 時間制（13:30）"
     },
     "localCalendar": {
       "title": "ローカルカレンダーを追加",
@@ -292,6 +298,8 @@
       "free": "空き"
     },
     "composer": {
+      "timePlaceholder12h": "午前 h:mm",
+      "timePlaceholder24h": "HH:MM",
       "titleCreate": "新規イベント",
       "titleEdit": "イベントを編集",
       "summaryLabel": "タイトル",

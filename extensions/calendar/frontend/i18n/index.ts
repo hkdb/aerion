@@ -17,6 +17,7 @@ export function registerExtensionI18n(): void {
   register('it', () => import('./locales/it.json'))
   register('ja', () => import('./locales/ja.json'))
   register('nb', () => import('./locales/nb.json'))
+  register('pl', () => import('./locales/pl.json'))
   register('pt-BR', () => import('./locales/pt-BR.json'))
   register('tr', () => import('./locales/tr.json'))
   register('vi', () => import('./locales/vi.json'))
