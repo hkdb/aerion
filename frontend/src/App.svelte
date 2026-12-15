@@ -1156,6 +1156,7 @@
           const mode = getLayoutMode()
           if (view === 'viewer') {
             hideViewer()
+            setFocusedPane('messageList')
             return
           }
           if (mode === 'narrow' && view === 'default') {
@@ -1276,6 +1277,7 @@
       }
       if (isResponsive() && getResponsiveView() === 'viewer') {
         hideViewer()
+        setFocusedPane('messageList')
         return
       }
       if (isResponsive() && getResponsiveView() === 'sidebar') {
@@ -1481,8 +1483,11 @@
     return viewerRef?.getLastMessageId() ?? null
   }
 
-  // Handle click on pane to set focus
+  // Handle click on pane to set focus. A click that reaches the viewer pane
+  // while it is a hidden overlay (the back arrow's click bubbling up after
+  // hideViewer() ran) must not hand keyboard focus to the off-screen viewer (#510).
   function handlePaneClick(pane: FocusablePane) {
+    if (pane === 'viewer' && viewerIsOverlay && !viewerIsVisible) return
     setFocusedPane(pane)
   }
 
@@ -1707,7 +1712,7 @@
         isFocused={getFocusedPane() === 'viewer'}
         isFlashing={isPaneFlashing('viewer')}
         showBackButton={isResponsive()}
-        onBack={() => { focusMode = 'off'; focusedMessageIdInFocus = null; hideViewer() }}
+        onBack={() => { focusMode = 'off'; focusedMessageIdInFocus = null; hideViewer(); setFocusedPane('messageList') }}
         inFocusMode={focusMode !== 'off'}
         focusModeKind={focusMode === 'off' ? null : focusMode}
         focusedMessageIdInFocus={focusedMessageIdInFocus}

@@ -48,6 +48,7 @@
 - Fixed defunct `xdg-open` and composer processes left behind after opening files, links or detached composers - [#531](https://github.com/hkdb/aerion/issues/531)
 - Fixed the original draft being left on the server after editing a saved draft from the Drafts folder and sending it - [#525](https://github.com/hkdb/aerion/issues/525)
 - Fixed the Contacts "All" view stopping early and skipping contacts when a page contained duplicates - [#529](https://github.com/hkdb/aerion/issues/529)
+- Fixed pressing Tab after the back arrow reopening the message in the narrow layout - [#510](https://github.com/hkdb/aerion/issues/510)
 - Fixed the "re-authorized" card in account settings sticking to every account, and accounts whose sign-in expired are now flagged individually - [#526](https://github.com/hkdb/aerion/issues/526)
 - Fixed re-authorization hanging on "Authorizing..." when the browser had to be started, and added Cancel and Copy Link while it runs
 - Fixed switching the From address on a reply or forward erasing the text already typed
