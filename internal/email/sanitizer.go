@@ -10,7 +10,8 @@ import (
 
 // Sanitizer provides HTML email sanitization
 type Sanitizer struct {
-	policy *bluemonday.Policy
+	policy    *bluemonday.Policy // viewer iframe: full policy
+	appPolicy *bluemonday.Policy // application window: no class/id (see SanitizeForAppWindow)
 }
 
 // remoteBackgroundAttrRe is the only shape the background= attribute may take.
@@ -18,6 +19,14 @@ var remoteBackgroundAttrRe = regexp.MustCompile(`^https?://[^\s"'<>]+$`)
 
 // NewSanitizer creates a new HTML sanitizer configured for email content
 func NewSanitizer() *Sanitizer {
+	return &Sanitizer{policy: buildPolicy(false), appPolicy: buildPolicy(true)}
+}
+
+// buildPolicy constructs the bluemonday policy. appWindow selects the
+// variant for HTML rendered directly into the application window, which
+// differs only in dropping class and id attributes (everything else is
+// shared so the two variants cannot drift).
+func buildPolicy(appWindow bool) *bluemonday.Policy {
 	// Create a custom policy for email HTML
 	p := bluemonday.NewPolicy()
 
@@ -154,7 +163,10 @@ func NewSanitizer() *Sanitizer {
 	// ==========================================================================
 	// Global attributes
 	// ==========================================================================
-	p.AllowAttrs("class", "id").Globally()
+	// class/id only where no app stylesheet can give them meaning
+	if !appWindow {
+		p.AllowAttrs("class", "id").Globally()
+	}
 	p.AllowAttrs("title").Globally()
 	p.AllowAttrs("lang", "dir").Globally()
 	p.AllowAttrs("role", "aria-label", "aria-hidden", "aria-describedby").Globally()
@@ -182,7 +194,7 @@ func NewSanitizer() *Sanitizer {
 	// ==========================================================================
 	p.AllowDataAttributes()
 
-	return &Sanitizer{policy: p}
+	return p
 }
 
 // Sanitize cleans HTML content for safe display

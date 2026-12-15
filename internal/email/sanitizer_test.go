@@ -167,3 +167,26 @@ func TestBlockRemoteImages_CSSVariants(t *testing.T) {
 		}
 	}
 }
+
+// TestSanitizeForAppWindow_DropsClassAndID: HTML rendered in the application
+// window cannot carry class/id (it would borrow the app's stylesheet), while
+// the viewer variant keeps them.
+func TestSanitizeForAppWindow_DropsClassAndID(t *testing.T) {
+	s := NewSanitizer()
+	input := `<div class="fixed inset-0 z-50" id="x" style="color:red;position:fixed">hi</div>`
+
+	app := s.SanitizeForAppWindow(input)
+	for _, bad := range []string{"class=", "id=", "position"} {
+		if strings.Contains(app, bad) {
+			t.Fatalf("app-window output still contains %q: %s", bad, app)
+		}
+	}
+	if !strings.Contains(app, "color: red") || !strings.Contains(app, "hi") {
+		t.Fatalf("app-window output lost allowed content: %s", app)
+	}
+
+	viewer := s.Sanitize(input)
+	if !strings.Contains(viewer, `class="fixed inset-0 z-50"`) || !strings.Contains(viewer, `id="x"`) {
+		t.Fatalf("viewer variant must keep class/id: %s", viewer)
+	}
+}

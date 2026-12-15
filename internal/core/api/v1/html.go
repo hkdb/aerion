@@ -8,5 +8,8 @@ package v1
 type HTML interface {
 	// Sanitize returns a safe subset of the input HTML: scripts, event
 	// handlers, and dangerous tags are removed and remote images are blocked.
+	// The output is meant to be rendered inside the application window, so
+	// class and id attributes are removed too — they would otherwise let the
+	// content borrow the app's own stylesheet.
 	Sanitize(html string) string
 }
