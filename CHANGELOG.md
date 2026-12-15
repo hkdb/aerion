@@ -3,13 +3,13 @@
 **v0.3.7 - 12-11-2026**
 ---
 
-- Fixed attachment filenames being able to escape the chosen folder on "Save all" - @PineappleEmperor - 1
+- Fixed attachment filenames being able to escape the chosen folder on "Save all" - @PineappleEmperor & @satyakommula96 - 1
 - Fixed attachments going missing or duplicating after a sync - [#482](https://github.com/hkdb/aerion/issues/482)
 - Fixed quoted-printable attachments being corrupted on save, open and inline display - [#485](https://github.com/hkdb/aerion/issues/485)
 - Fixed background sync re-fetching empty calendar messages in a loop until the app froze - [#524](https://github.com/hkdb/aerion/issues/524)
-- S/MIME signatures are now validated against system trust roots, and only trusted signer certificates are cached - @PineappleEmperor - 2
-- Accepted server certificates are now trusted only for the account's mail servers, not globally - @PineappleEmperor - 3
-- Fixed SMTP STARTTLS fallback logic - @PineappleEmperor - 4
+- S/MIME signatures are now validated against system trust roots, and only trusted signer certificates are cached - @PineappleEmperor & @satyakommula96 - 2
+- Accepted server certificates are now trusted only for the account's mail servers, not globally - @PineappleEmperor & @satyakommula96 - 3
+- Fixed SMTP STARTTLS fallback logic - @PineappleEmperor & @satyakommula96 - 4
 - Fixed sending silently skipping signing or encryption when the sender's certificate or key is unusable - @PineappleEmperor - 5
 - Updated S/MIME, PGP and image decoding libraries to patched releases - @PineappleEmperor - 6
 - Fixed drafts being saved and uploaded in plaintext when encryption failed - @PineappleEmperor - 7
@@ -17,7 +17,7 @@
 - All external links now open through one hardened path - @PineappleEmperor - 9
 - Added more guard rails on attachments - @PineappleEmperor - 10
 - Hardened read receipts against header injection - @PineappleEmperor - 11
-- PGP keys found for a different address are now flagged in the composer, and signers are checked against the sender - @PineappleEmperor - 12
+- PGP keys found for a different address are now flagged in the composer, and signers are checked against the sender - @PineappleEmperor & @satyakommula96 - 12
 - Allow single PGP key for multiple accounts - [#517](https://github.com/hkdb/aerion/issues/517)
 - PGP messages now protect their headers: the subject is encrypted and hidden in transit (switchable per account), and protected subjects from other clients are shown instead of "..." - [#174](https://github.com/hkdb/aerion/issues/174)
 - Added RFC 9788 `hp="clear"` on PGP signed mail
@@ -25,14 +25,14 @@
 - Fixed mail you signed yourself showing "Unknown key" instead of verifying against your own key
 - DAV credentials no longer follow redirects to other hosts or to plain http, and the add-source dialogs warn about http:// servers - @PineappleEmperor - 13
 - DAV connections to servers given by IP address now verify the certificate against that address instead of skipping the name check - @PineappleEmperor - 14
-- Inline CSS in messages is now limited to a safe property list so remote content cannot slip past image blocking in the composer or calendar - @PineappleEmperor - 15
+- Inline CSS in messages is now limited to a safe property list so remote content cannot slip past image blocking in the composer or calendar - @PineappleEmperor & @satyakommula96 - 15
 - OAuth sign-ins now validate the ID token, re-authorization and extra consent are refused when granted by a different account, and Google and custom OIDC grants are revoked when an account is removed - @PineappleEmperor - 16
 - Custom OAuth endpoints must now use https (http only for localhost), checked on setup, discovery and every token refresh - @PineappleEmperor - 17
 - OAuth callback server now ignores requests whose state does not match and escapes provider error text - @PineappleEmperor - 18
 - Read receipts now authenticate with the account's SMTP credentials instead of the IMAP ones - @PineappleEmperor - 19
 - Removing an account now also revokes extension OAuth grants and deletes its PGP/S/MIME private keys and per-extension tokens from the keyring - @PineappleEmperor - 20
 - Locally stored encrypted S/MIME drafts now use AES-256-GCM and S/MIME encryption calls are serialised - @PineappleEmperor - 21
-- Print preview now runs in a sandboxed frame with a content security policy; blocked remote images stay blocked when printing - @PineappleEmperor - 22
+- Print preview now runs in a sandboxed frame with a content security policy; blocked remote images stay blocked when printing - @PineappleEmperor & @satyakommula96 - 22
 - Notification text is now escaped so a message subject cannot inject formatting or links into desktop notifications - @PineappleEmperor - 23
 - Unix sockets moved to $XDG_RUNTIME_DIR and the socket directory is now verified to be owned by the current user - @PineappleEmperor - 24
 - Fixed opening attachments of encrypted messages spinning forever - @PineappleEmperor - 25
