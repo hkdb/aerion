@@ -934,10 +934,8 @@ Special thanks to translation contributors for making Aerion more accessible:
 <table align="left">
   <tr>
     <td align="center" width="180">
-      <a href="https://github.com/theluckystrike">
-        <img src="https://github.com/theluckystrike.png" width="80"><br>
-        <sub><b>theluckystrike</b></sub>
-      </a><br>
+      <img src="https://github.com/github.png" width="80"><br>
+      <sub><b>theluckystrike</b></sub><br>
       <sub>Japanese (ja)</sub><br>
       <sub>&nbsp;</sub>
     </td>
