@@ -265,7 +265,7 @@ func (a *App) openFile(path string, allowDangerous bool) error {
 		return fmt.Errorf("unsupported platform: %s", runtime.GOOS)
 	}
 
-	return cmd.Start()
+	return startDetached(cmd)
 }
 
 // validateOpenPath checks that the path is under an allowed root directory
@@ -343,7 +343,7 @@ func (a *App) OpenFolder(path string) error {
 		return fmt.Errorf("unsupported platform: %s", runtime.GOOS)
 	}
 
-	return cmd.Start()
+	return startDetached(cmd)
 }
 
 // SaveAllAttachments shows a folder picker and saves all attachments from a message to that folder

@@ -14,6 +14,19 @@ let focusedPane = $state<FocusablePane>('messageList')
 let flashingPane = $state<FocusablePane | null>(null)
 let flashTimeoutId: ReturnType<typeof setTimeout> | null = null
 
+// How the user last interacted — the same heuristic browsers use for
+// :focus-visible. The pane border flash is a keyboard-navigation aid; a
+// pointer click already shows where the user is, so it stays quiet. Tracked
+// here rather than at the call sites because DOM focus handlers (onfocusin,
+// the kit panes' handleFocus) fire for clicks and Tab alike and cannot tell
+// them apart; the pointerdown that causes a click always lands first.
+type InputModality = 'keyboard' | 'pointer'
+let lastInput: InputModality = 'keyboard'
+if (typeof window !== 'undefined') {
+  window.addEventListener('pointerdown', () => { lastInput = 'pointer' }, true)
+  window.addEventListener('keydown', () => { lastInput = 'keyboard' }, true)
+}
+
 /**
  * Get the currently focused pane
  */
@@ -43,9 +56,11 @@ export function getFlashingPane(): FocusablePane | null {
 }
 
 /**
- * Trigger flash animation on a pane
+ * Trigger flash animation on a pane — keyboard-initiated focus changes only.
  */
 function triggerFlash(pane: FocusablePane) {
+  if (lastInput === 'pointer') return
+
   // Clear any existing flash timeout
   if (flashTimeoutId) {
     clearTimeout(flashTimeoutId)

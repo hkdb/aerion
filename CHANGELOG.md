@@ -44,6 +44,8 @@
 - Added a 12-hour / 24-hour time format setting to the calendar; it applies to every view, the event editor and reminder notifications - [#527](https://github.com/hkdb/aerion/issues/527)
 - Hovering a sender or recipient in the message header now shows their email address
 - Added Spanish, Polish and Brazilian Portuguese spell-check dictionaries - [#535](https://github.com/hkdb/aerion/issues/535), [#504](https://github.com/hkdb/aerion/issues/504), [#523](https://github.com/hkdb/aerion/issues/523)
+- Pane borders now flash only on keyboard navigation, not when a pane is clicked
+- Fixed defunct `xdg-open` and composer processes left behind after opening files, links or detached composers - [#531](https://github.com/hkdb/aerion/issues/531)
 - Fixed the "re-authorized" card in account settings sticking to every account, and accounts whose sign-in expired are now flagged individually - [#526](https://github.com/hkdb/aerion/issues/526)
 - Fixed re-authorization hanging on "Authorizing..." when the browser had to be started, and added Cancel and Copy Link while it runs
 - Fixed switching the From address on a reply or forward erasing the text already typed
