@@ -669,11 +669,12 @@
 
     try {
       // Load the draft content from backend
-      const draftMessage = await GetDraft(draftId)
+      const loaded = await GetDraft(draftId)
 
       composerAccountId = accountId
-      composerInitialMessage = draftMessage || null
-      composerDraftId = draftId
+      composerInitialMessage = loaded?.message || null
+      // Carry the resolved draft row id, never the Drafts-folder message id (#525)
+      composerDraftId = loaded?.draftId || draftId
       showComposer = true
     } catch (err) {
       console.error('Failed to load draft:', err)

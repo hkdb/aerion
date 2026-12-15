@@ -31,6 +31,14 @@ type DraftResult struct {
 	Draft *draft.Draft `json:"draft"`
 }
 
+// DraftLoadResult is what GetDraft hands the composer: the content plus the
+// resolved draft row id, so the composer never has to carry a Drafts-folder
+// message id around as if it were a draft id (#525).
+type DraftLoadResult struct {
+	DraftID string               `json:"draftId"`
+	Message *smtp.ComposeMessage `json:"message"`
+}
+
 // encryptResult holds the result of encrypting a draft body for storage
 type encryptResult struct {
 	bodyHTML         string
@@ -234,6 +242,64 @@ func (ops *draftOps) saveDraftToDB(accountID string, localDraft *draft.Draft, ms
 	}
 	log.Debug().Str("draftID", localDraft.ID).Bool("encrypted", enc.encrypted).Bool("pgpEncrypted", enc.pgpEncrypted).Msg("Created new draft")
 	return localDraft, nil
+}
+
+// resolveDraft maps any id the frontend may hold — a draft row id, or the
+// message id of a synced Drafts-folder copy — to the local draft row. A
+// Drafts-folder message with no row (created in webmail, on another device,
+// or before this existed) gets a linked row marked synced with that message's
+// UID and folder, so the normal save-replaces / send-deletes logic reaches
+// the server copy (#525). Returns nil when nothing matches or the message is
+// not in the account's Drafts folder.
+func (ops *draftOps) resolveDraft(id string) (*draft.Draft, error) {
+	if id == "" {
+		return nil, nil
+	}
+	if d, err := ops.draftStore.Get(id); err != nil || d != nil {
+		return d, err
+	}
+
+	msg, err := ops.messageStore.Get(id)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get message: %w", err)
+	}
+	if msg == nil {
+		return nil, nil
+	}
+	if d, err := ops.draftStore.GetByIMAPUID(msg.FolderID, msg.UID); err != nil || d != nil {
+		return d, err
+	}
+
+	draftsFolder, err := ops.getSpecialFolder(msg.AccountID, folder.TypeDrafts)
+	if err != nil || draftsFolder == nil || draftsFolder.ID != msg.FolderID {
+		return nil, nil
+	}
+
+	// Link a local row to the server copy
+	cm := ops.composeFromMessage(msg)
+	row, err := ops.saveDraftToDB(msg.AccountID, nil, *cm, &encryptResult{bodyHTML: cm.HTMLBody, bodyText: cm.TextBody})
+	if err != nil {
+		return nil, err
+	}
+	if err := ops.draftStore.UpdateSyncStatus(row.ID, draft.SyncStatusSynced, msg.UID, msg.FolderID, ""); err != nil {
+		return nil, fmt.Errorf("failed to link draft to server copy: %w", err)
+	}
+	log := logging.WithComponent("draft")
+	log.Info().Str("draftID", row.ID).Str("messageID", id).Uint32("uid", msg.UID).Msg("Linked local draft to existing server draft")
+	return ops.draftStore.Get(row.ID)
+}
+
+// composeFromMessage converts a synced Drafts-folder message to a ComposeMessage.
+func (ops *draftOps) composeFromMessage(msg *message.Message) *smtp.ComposeMessage {
+	return &smtp.ComposeMessage{
+		To:        parseAddressList(msg.ToList),
+		Cc:        parseAddressList(msg.CcList),
+		Bcc:       parseAddressList(msg.BccList),
+		Subject:   msg.Subject,
+		HTMLBody:  msg.BodyHTML,
+		TextBody:  msg.BodyText,
+		InReplyTo: msg.InReplyTo,
+	}
 }
 
 // deleteDraftCore deletes a draft from IMAP (if synced), cleans up the message
@@ -579,15 +645,16 @@ func (a *App) SaveDraft(accountID string, msg smtp.ComposeMessage, existingDraft
 
 	var localDraft *draft.Draft
 
-	// Try to load existing draft if ID provided
+	// Try to load existing draft if ID provided (a Drafts-folder message id
+	// resolves to its row too, so an edited server draft is replaced, not duplicated)
 	if existingDraftID != "" {
-		existing, err := a.draftStore.Get(existingDraftID)
+		existing, err := a.draftOps.resolveDraft(existingDraftID)
 		if err != nil {
 			log.Warn().Err(err).Str("draftID", existingDraftID).Msg("Failed to load existing draft")
 		}
 		if err == nil && existing != nil {
 			localDraft = existing
-			log.Debug().Str("draftID", existingDraftID).Msg("Loaded existing draft for update")
+			log.Debug().Str("draftID", existingDraftID).Str("resolvedID", existing.ID).Msg("Loaded existing draft for update")
 		}
 	}
 
@@ -715,17 +782,21 @@ func (a *App) draftToComposeMessage(d *draft.Draft) *smtp.ComposeMessage {
 func (a *App) DeleteDraft(draftID string) error {
 	log := logging.WithComponent("app")
 
-	// Cancel any in-flight IMAP sync goroutine and wait for it to finish.
-	// This ensures the goroutine can't upload the draft after we delete it.
-	a.cancelDraftSync(draftID)
-
-	// Get the draft to find IMAP UID (re-read after cancel to get latest state)
-	d, err := a.draftStore.Get(draftID)
+	// Resolve first: the composer may hold a Drafts-folder message id (#525)
+	d, err := a.draftOps.resolveDraft(draftID)
 	if err != nil {
 		return fmt.Errorf("failed to get draft: %w", err)
 	}
 	if d == nil {
 		return nil // Already deleted
+	}
+
+	// Cancel any in-flight IMAP sync goroutine (keyed by the row id) so it
+	// can't upload the draft after we delete it; re-read for the latest state
+	a.cancelDraftSync(draftID)
+	a.cancelDraftSync(d.ID)
+	if fresh, ferr := a.draftStore.Get(d.ID); ferr == nil && fresh != nil {
+		d = fresh
 	}
 
 	draftsFolder, err := a.draftOps.deleteDraftCore(a.ctx, d)
@@ -757,23 +828,23 @@ func (a *App) DeleteDraft(draftID string) error {
 	return nil
 }
 
-// GetDraft returns a draft by ID as a ComposeMessage (for editing in composer)
-// The ID can be either a draft ID or a message ID (from the Drafts folder)
-func (a *App) GetDraft(id string) (*smtp.ComposeMessage, error) {
+// GetDraft returns a draft for editing in the composer, with the resolved draft
+// row id. The id may be a draft id or a Drafts-folder message id; either way
+// the composer must carry the row id back on save/delete (#525).
+func (a *App) GetDraft(id string) (*DraftLoadResult, error) {
 	log := logging.WithComponent("app")
 
-	// First, try to get it as a draft ID
-	d, err := a.draftStore.Get(id)
+	d, err := a.draftOps.resolveDraft(id)
 	if err != nil {
 		return nil, err
 	}
 	if d != nil {
-		log.Debug().Str("draftID", id).Msg("Found draft by draft ID")
-		return a.draftToComposeMessage(d), nil
+		log.Debug().Str("id", id).Str("draftID", d.ID).Msg("Resolved draft for editing")
+		return &DraftLoadResult{DraftID: d.ID, Message: a.draftToComposeMessage(d)}, nil
 	}
 
-	// Not found as draft ID - try as message ID
-	// Get the message to find its IMAP UID and folder
+	// Not a draft row and not a Drafts-folder message: fall back to the
+	// message content (e.g. a message outside the Drafts folder)
 	msg, err := a.messageStore.Get(id)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get message: %w", err)
@@ -781,34 +852,13 @@ func (a *App) GetDraft(id string) (*smtp.ComposeMessage, error) {
 	if msg == nil {
 		return nil, nil
 	}
-
-	// Look up draft by IMAP UID and folder
-	d, err = a.draftStore.GetByIMAPUID(msg.FolderID, msg.UID)
-	if err != nil {
-		return nil, err
-	}
-	if d != nil {
-		log.Debug().Str("messageID", id).Str("draftID", d.ID).Msg("Found draft by message IMAP UID")
-		return a.draftToComposeMessage(d), nil
-	}
-
-	// No draft found - this might be a draft that was created outside Aerion
-	// (e.g., from webmail). Build a ComposeMessage from the message itself.
-	log.Debug().Str("messageID", id).Msg("No local draft found, building from message")
-	return a.messageToComposeMessage(msg), nil
+	log.Debug().Str("messageID", id).Msg("No draft found, building from message")
+	return &DraftLoadResult{Message: a.messageToComposeMessage(msg)}, nil
 }
 
 // messageToComposeMessage converts a message (from Drafts folder) to a ComposeMessage
 func (a *App) messageToComposeMessage(msg *message.Message) *smtp.ComposeMessage {
-	return &smtp.ComposeMessage{
-		To:        parseAddressList(msg.ToList),
-		Cc:        parseAddressList(msg.CcList),
-		Bcc:       parseAddressList(msg.BccList),
-		Subject:   msg.Subject,
-		HTMLBody:  msg.BodyHTML,
-		TextBody:  msg.BodyText,
-		InReplyTo: msg.InReplyTo,
-	}
+	return a.draftOps.composeFromMessage(msg)
 }
 
 // ListDrafts returns all drafts for an account

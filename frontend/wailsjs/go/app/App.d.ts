@@ -10,7 +10,6 @@ import {message} from '../models';
 import {folder} from '../models';
 import {contact} from '../models';
 import {context} from '../models';
-import {smtp} from '../models';
 import {imap} from '../models';
 import {settings} from '../models';
 import {pgp} from '../models';
@@ -18,6 +17,7 @@ import {smime} from '../models';
 import {appstate} from '../models';
 import {sync} from '../models';
 import {draft} from '../models';
+import {smtp} from '../models';
 
 export function AcceptCertificate(arg1:Array<string>,arg2:certificate.CertificateInfo,arg3:boolean):Promise<void>;
 
@@ -269,7 +269,7 @@ export function GetDefaultAddress(arg1:string,arg2:string):Promise<string>;
 
 export function GetDefaultAddressEnabled(arg1:string,arg2:string):Promise<boolean>;
 
-export function GetDraft(arg1:string):Promise<smtp.ComposeMessage>;
+export function GetDraft(arg1:string):Promise<app.DraftLoadResult>;
 
 export function GetFTSIndexStatus(arg1:string):Promise<message.FTSIndexStatus>;
 

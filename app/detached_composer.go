@@ -341,7 +341,7 @@ func (c *ComposerApp) loadInitialData() error {
 
 	// If resuming a draft, load it
 	if c.config.DraftID != "" {
-		draft, err := c.draftStore.Get(c.config.DraftID)
+		draft, err := c.draftOps.resolveDraft(c.config.DraftID)
 		if err != nil {
 			log.Error().Err(err).Str("draftID", c.config.DraftID).Msg("Failed to get draft from store")
 			return fmt.Errorf("failed to load draft: %w", err)
@@ -706,7 +706,7 @@ func (c *ComposerApp) SaveDraft(accountID string, msg smtp.ComposeMessage, exist
 
 	// Try to load existing draft if ID provided
 	if existingDraftID != "" {
-		existing, err := c.draftStore.Get(existingDraftID)
+		existing, err := c.draftOps.resolveDraft(existingDraftID)
 		if err != nil {
 			log.Warn().Err(err).Str("draftID", existingDraftID).Msg("Failed to load existing draft from ID")
 		}
@@ -788,8 +788,8 @@ func (c *ComposerApp) DeleteDraft(draftID string) error {
 	// This ensures the goroutine can't upload the draft after we delete it.
 	c.cancelDraftSync()
 
-	// Load the draft directly from database (re-read after cancel to get latest state)
-	draftToDelete, err := c.draftStore.Get(draftID)
+	// Resolve (a Drafts-folder message id maps to its row, #525); re-read after cancel
+	draftToDelete, err := c.draftOps.resolveDraft(draftID)
 	if err != nil {
 		log.Warn().Err(err).Str("draftID", draftID).Msg("Failed to load draft for deletion")
 		return fmt.Errorf("failed to load draft: %w", err)
