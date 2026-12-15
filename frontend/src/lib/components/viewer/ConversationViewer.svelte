@@ -984,6 +984,16 @@
     }
   }
 
+  // Native tooltip for header addresses: the address itself on the first
+  // line, then the copy hint — the name alone hides the address for
+  // address-book contacts.
+  function addressTitle(email: string | undefined): string {
+    const hint = $_('viewer.copyEmail')
+    // Blank line between the two: native tooltips take no styling, so the
+    // gap is the only spacing available.
+    return email ? `${email}\n\n${hint}` : hint
+  }
+
   function escapeHtmlText(s: string): string {
     return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
   }
@@ -1527,7 +1537,7 @@
                         role="button"
                         tabindex="0"
                         class="text-sm text-muted-foreground hover:text-primary hover:underline cursor-pointer"
-                        title={$_('viewer.copyEmail')}
+                        title={addressTitle(msg.fromEmail)}
                         onclick={(e) => { e.stopPropagation(); copyToClipboard(formatEmailForCopy(msg.fromName, msg.fromEmail), $_('viewer.from')) }}
                         onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); copyToClipboard(formatEmailForCopy(msg.fromName, msg.fromEmail), $_('viewer.from')) }}}
                       >&lt;{msg.fromEmail}&gt;</span>
@@ -1545,7 +1555,7 @@
                           role="button"
                           tabindex="0"
                           class="hover:text-primary hover:underline cursor-pointer text-muted-foreground"
-                          title={$_('viewer.copyEmail')}
+                          title={addressTitle(msg.replyTo)}
                           onclick={(e) => { e.stopPropagation(); copyToClipboard(msg.replyTo!, $_('viewer.replyTo')) }}
                           onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); copyToClipboard(msg.replyTo!, $_('viewer.replyTo')) }}}
                         >{msg.replyTo}</span>
@@ -1561,7 +1571,7 @@
                             role="button"
                             tabindex="0"
                             class="hover:text-primary hover:underline cursor-pointer text-muted-foreground"
-                            title={$_('viewer.copyEmail')}
+                            title={addressTitle(recipient.email)}
                             onclick={(e) => { e.stopPropagation(); copyToClipboard(formatEmailForCopy(recipient.name, recipient.email), $_('viewer.to')) }}
                             onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); copyToClipboard(formatEmailForCopy(recipient.name, recipient.email), $_('viewer.to')) }}}
                           >{recipient.name || recipient.email}{i < recipients.length - 1 ? ',' : ''}</span>
@@ -1579,7 +1589,7 @@
                               role="button"
                               tabindex="0"
                               class="hover:text-primary hover:underline cursor-pointer text-muted-foreground"
-                              title={$_('viewer.copyEmail')}
+                              title={addressTitle(recipient.email)}
                               onclick={(e) => { e.stopPropagation(); copyToClipboard(formatEmailForCopy(recipient.name, recipient.email), $_('viewer.cc')) }}
                               onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); copyToClipboard(formatEmailForCopy(recipient.name, recipient.email), $_('viewer.cc')) }}}
                             >{recipient.name || recipient.email}{i < ccRecipients.length - 1 ? ',' : ''}</span>
@@ -1598,7 +1608,7 @@
                               role="button"
                               tabindex="0"
                               class="hover:text-primary hover:underline cursor-pointer text-muted-foreground"
-                              title={$_('viewer.copyEmail')}
+                              title={addressTitle(recipient.email)}
                               onclick={(e) => { e.stopPropagation(); copyToClipboard(formatEmailForCopy(recipient.name, recipient.email), $_('viewer.bcc')) }}
                               onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); copyToClipboard(formatEmailForCopy(recipient.name, recipient.email), $_('viewer.bcc')) }}}
                             >{recipient.name || recipient.email}{i < bccRecipients.length - 1 ? ',' : ''}</span>
