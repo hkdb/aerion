@@ -68,14 +68,29 @@ type PooledConnection struct {
 	createdAt time.Time
 	lastUsed  time.Time
 	inUse     bool
-	mu        sync.Mutex
+	// closed marks a force-closed connection. The client pointer is kept so a
+	// holder that still has this connection checked out gets an error from its
+	// next command instead of a nil *Client (#509).
+	closed bool
+	mu     sync.Mutex
+}
+
+// forceCloseLocked closes the socket but keeps pc.client non-nil: a sync that
+// has this connection checked out must get an error from its next command,
+// never a nil *Client (#509). Idempotent. Caller holds pc.mu.
+func (pc *PooledConnection) forceCloseLocked() {
+	if pc.closed || pc.client == nil {
+		return
+	}
+	pc.closed = true
+	pc.client.ForceClose()
 }
 
 // isHealthyLocked checks health without acquiring lock (caller must hold lock).
 // Sends a NOOP to verify the connection is alive — catches closed sockets
 // that still have non-nil client references (e.g., after server-side disconnect).
 func (pc *PooledConnection) isHealthyLocked() bool {
-	if pc.client == nil || pc.client.client == nil {
+	if pc.closed || pc.client == nil || pc.client.client == nil {
 		return false
 	}
 
@@ -149,8 +164,9 @@ const healthProbeFreshWindow = 10 * time.Second
 // released within healthProbeFreshWindow are trusted without a NOOP; anything
 // older is probed. Caller holds p.mu and conn.mu.
 func (p *Pool) probeIfStaleLocked(conn *PooledConnection, accountID string) bool {
-	// A connection with no client is dead regardless of how fresh it looks.
-	if conn.client == nil || conn.client.client == nil {
+	// A closed connection, or one with no client, is dead regardless of how
+	// fresh it looks.
+	if conn.closed || conn.client == nil || conn.client.client == nil {
 		return false
 	}
 	if time.Since(conn.lastUsed) < healthProbeFreshWindow {
@@ -511,10 +527,7 @@ func (p *Pool) Discard(conn *PooledConnection) {
 
 	// Force-close the connection (known dead, skip graceful logout)
 	conn.mu.Lock()
-	if conn.client != nil {
-		conn.client.ForceClose()
-		conn.client = nil
-	}
+	conn.forceCloseLocked()
 	conn.mu.Unlock()
 
 	// Remove from pool
@@ -549,10 +562,7 @@ func (p *Pool) CloseAccount(accountID string) {
 
 	for _, conn := range conns {
 		conn.mu.Lock()
-		if conn.client != nil {
-			conn.client.ForceClose()
-			conn.client = nil
-		}
+		conn.forceCloseLocked()
 		conn.mu.Unlock()
 	}
 
@@ -606,9 +616,7 @@ func (p *Pool) CleanupIdle() {
 
 			if idle {
 				conn.mu.Lock()
-				if conn.client != nil {
-					conn.client.ForceClose()
-				}
+				conn.forceCloseLocked()
 				conn.mu.Unlock()
 				cleaned++
 			} else {
