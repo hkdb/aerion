@@ -143,7 +143,7 @@ export function Contacts_LinkAccountSource(arg1:string,arg2:string,arg3:number):
 
 export function Contacts_ListAddressbooks(arg1:string):Promise<Array<v1.Addressbook>>;
 
-export function Contacts_ListContactsForBrowse(arg1:string,arg2:string,arg3:number,arg4:number):Promise<Array<v1.Contact>>;
+export function Contacts_ListContactsForBrowse(arg1:string,arg2:string,arg3:number,arg4:number):Promise<backend.ContactPage>;
 
 export function Contacts_ListSources():Promise<Array<v1.ContactSource>>;
 
