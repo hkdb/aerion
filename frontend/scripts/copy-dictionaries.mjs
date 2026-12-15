@@ -13,9 +13,11 @@ const scriptsDir = dirname(fileURLToPath(import.meta.url))
 const frontend = dirname(scriptsDir)
 const outDir = join(frontend, 'public', 'spellcheck')
 
-// Latin-script locales Aerion ships translations for. zh-* excluded (CJK has no
-// Latin-style per-word spelling); vi omitted until a usable dictionary exists.
-const LOCALES = ['en', 'en-gb', 'cs', 'de', 'fr', 'it', 'nb', 'nl', 'tr']
+// Latin-script dictionaries Aerion ships: the languages it has translations
+// for plus requested extras (nl, es). zh-* excluded (CJK has no Latin-style
+// per-word spelling); vi omitted until a usable dictionary exists. 'pt' is
+// wooorm's Brazilian Portuguese package.
+const LOCALES = ['en', 'en-gb', 'cs', 'de', 'es', 'fr', 'it', 'nb', 'nl', 'pl', 'pt', 'tr']
 
 await rm(outDir, { recursive: true, force: true })
 await mkdir(outDir, { recursive: true })

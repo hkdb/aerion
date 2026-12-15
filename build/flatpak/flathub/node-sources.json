@@ -1688,6 +1688,13 @@
     },
     {
         "type": "file",
+        "url": "https://registry.npmjs.org/dictionary-es/-/dictionary-es-4.0.0.tgz",
+        "sha512": "f09dc861d6876269288f1aa107e0e7790a5e93a37fb373306d59376cf3464124c14f993126d99bba24f42d20cfd0097a2bd55ebe8d6c8eca46f0018ff58bf18b",
+        "dest-filename": "c861d6876269288f1aa107e0e7790a5e93a37fb373306d59376cf3464124c14f993126d99bba24f42d20cfd0097a2bd55ebe8d6c8eca46f0018ff58bf18b",
+        "dest": "flatpak-node/npm-cache/_cacache/content-v2/sha512/f0/9d"
+    },
+    {
+        "type": "file",
         "url": "https://registry.npmjs.org/dictionary-fr/-/dictionary-fr-3.0.0.tgz",
         "sha512": "7e10d15f5711c873c0ebd18983c4785e035881242f6cd1e3de4af952abc41b5392e6926a1fa3f719b3bbc294c2c2faf928c434371188b17a6cf4fe4dc9745512",
         "dest-filename": "d15f5711c873c0ebd18983c4785e035881242f6cd1e3de4af952abc41b5392e6926a1fa3f719b3bbc294c2c2faf928c434371188b17a6cf4fe4dc9745512",
@@ -1713,6 +1720,20 @@
         "sha512": "04946ede34f9da61230ee9dba42f58d54890272db6554b80fcdeacd8e7392ae37e8474b73030a84d08b28e27de3dddab947b594b2d1f199681d2a5e208687b57",
         "dest-filename": "6ede34f9da61230ee9dba42f58d54890272db6554b80fcdeacd8e7392ae37e8474b73030a84d08b28e27de3dddab947b594b2d1f199681d2a5e208687b57",
         "dest": "flatpak-node/npm-cache/_cacache/content-v2/sha512/04/94"
+    },
+    {
+        "type": "file",
+        "url": "https://registry.npmjs.org/dictionary-pl/-/dictionary-pl-2.0.0.tgz",
+        "sha512": "8e0d63e03335da2ea8ca9df845ee54795619021daee18d108bccd47cb5508d1994400f0fb073b8d5286864b0f07109bb9967de4de6630cf2eff70ca03ddaa3dd",
+        "dest-filename": "63e03335da2ea8ca9df845ee54795619021daee18d108bccd47cb5508d1994400f0fb073b8d5286864b0f07109bb9967de4de6630cf2eff70ca03ddaa3dd",
+        "dest": "flatpak-node/npm-cache/_cacache/content-v2/sha512/8e/0d"
+    },
+    {
+        "type": "file",
+        "url": "https://registry.npmjs.org/dictionary-pt/-/dictionary-pt-4.0.0.tgz",
+        "sha512": "af2251840b6c6ae9c15b0f60ad85e65457ed7da6fcf81090e70c21edf53358ed2860478cb91d655b6b9bbb500776fc4e2f7d973febb9c16fd785b16ea05baaf1",
+        "dest-filename": "51840b6c6ae9c15b0f60ad85e65457ed7da6fcf81090e70c21edf53358ed2860478cb91d655b6b9bbb500776fc4e2f7d973febb9c16fd785b16ea05baaf1",
+        "dest": "flatpak-node/npm-cache/_cacache/content-v2/sha512/af/22"
     },
     {
         "type": "file",
@@ -4919,6 +4940,12 @@
     },
     {
         "type": "inline",
+        "contents": "d3e20dde83188358d3b86fed9da877a6ae83ac39\t{\"key\": \"make-fetch-happen:request-cache:https://registry.npmjs.org/dictionary-es/-/dictionary-es-4.0.0.tgz\",\"integrity\": \"sha512-8J3IYdaHYmkojxqhB+DneQpek6N/s3MwbVk3bPNGQSTBT5kxJtmbuiT0LSDP0Al6K9Vevo1sjspG8AGP9Yvxiw==\",\"time\": 0,\"size\": 0,\"metadata\": {\"url\": \"https://registry.npmjs.org/dictionary-es/-/dictionary-es-4.0.0.tgz\",\"reqHeaders\": {},\"resHeaders\": {}}}",
+        "dest-filename": "94d66eb99bd1161b1d43b83b20131ddf3456024f596b3c9a9fe5d35ef3ea",
+        "dest": "flatpak-node/npm-cache/_cacache/index-v5/d6/36"
+    },
+    {
+        "type": "inline",
         "contents": "0b387a7d6e0376b4dedadd663c21ad30bc845b1a\t{\"key\": \"make-fetch-happen:request-cache:https://registry.npmjs.org/dictionary-fr/-/dictionary-fr-3.0.0.tgz\",\"integrity\": \"sha512-fhDRX1cRyHPA69GJg8R4XgNYgSQvbNHj3kr5UqvEG1OS5pJqH6P3GbO7wpTCwvr5KMQ0NxGIsXps9P5NyXRVEg==\",\"time\": 0,\"size\": 0,\"metadata\": {\"url\": \"https://registry.npmjs.org/dictionary-fr/-/dictionary-fr-3.0.0.tgz\",\"reqHeaders\": {},\"resHeaders\": {}}}",
         "dest-filename": "f253a3a616dfabdac8b863d939d4658effab735c90f27f33a9adb2880391",
         "dest": "flatpak-node/npm-cache/_cacache/index-v5/69/3e"
@@ -4940,6 +4967,18 @@
         "contents": "e5b92b7f37896a491b802d92b56362bec33b697e\t{\"key\": \"make-fetch-happen:request-cache:https://registry.npmjs.org/dictionary-nl/-/dictionary-nl-2.0.0.tgz\",\"integrity\": \"sha512-BJRu3jT52mEjDunbpC9Y1UiQJy22VUuA/N6s2Oc5KuN+hHS3MDCoTQiyjifePd2rlHtZSy0fGZaB0qXiCGh7Vw==\",\"time\": 0,\"size\": 0,\"metadata\": {\"url\": \"https://registry.npmjs.org/dictionary-nl/-/dictionary-nl-2.0.0.tgz\",\"reqHeaders\": {},\"resHeaders\": {}}}",
         "dest-filename": "e96f8e5a3064db7cef2a08086192f6721ae8cee1c300b752802757cef86a",
         "dest": "flatpak-node/npm-cache/_cacache/index-v5/ed/48"
+    },
+    {
+        "type": "inline",
+        "contents": "fedb66f99f3262fbc84578a162d9cd1f4a126e8b\t{\"key\": \"make-fetch-happen:request-cache:https://registry.npmjs.org/dictionary-pl/-/dictionary-pl-2.0.0.tgz\",\"integrity\": \"sha512-jg1j4DM12i6oyp34Re5UeVYZAh2u4Y0Qi8zUfLVQjRmUQA8PsHO41ShoZLDwcQm7mWfeTeZjDPLv9wygPdqj3Q==\",\"time\": 0,\"size\": 0,\"metadata\": {\"url\": \"https://registry.npmjs.org/dictionary-pl/-/dictionary-pl-2.0.0.tgz\",\"reqHeaders\": {},\"resHeaders\": {}}}",
+        "dest-filename": "3cf801d822d528926283a9d072f53d8edeb6c8f8e7bbfb1430585258576e",
+        "dest": "flatpak-node/npm-cache/_cacache/index-v5/d7/20"
+    },
+    {
+        "type": "inline",
+        "contents": "6fcce57f04c0738c0a6e00630b734ce150c04972\t{\"key\": \"make-fetch-happen:request-cache:https://registry.npmjs.org/dictionary-pt/-/dictionary-pt-4.0.0.tgz\",\"integrity\": \"sha512-ryJRhAtsaunBWw9grYXmVFftfab8+BCQ5wwh7fUzWO0oYEeMuR1lW2ubu1AHdvxOL32XP+u5wW/XhbFuoFuq8Q==\",\"time\": 0,\"size\": 0,\"metadata\": {\"url\": \"https://registry.npmjs.org/dictionary-pt/-/dictionary-pt-4.0.0.tgz\",\"reqHeaders\": {},\"resHeaders\": {}}}",
+        "dest-filename": "a42eff3ecd9e4bfbb8772872d347fe37fe1c28d42f7c942703efe2c4b622",
+        "dest": "flatpak-node/npm-cache/_cacache/index-v5/1b/4a"
     },
     {
         "type": "inline",

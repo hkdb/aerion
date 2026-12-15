@@ -68,7 +68,7 @@ function correctInAny(word: string): boolean {
 
 // a-z plus the accented letters used by the shipped European dictionaries, so
 // substitution/insertion candidates can reach accented corrections.
-const SUGGEST_ALPHABET = 'abcdefghijklmnopqrstuvwxyzàáâäãåæçèéêëìíîïñòóôöõøœùúûüýÿ'
+const SUGGEST_ALPHABET = 'abcdefghijklmnopqrstuvwxyzàáâäãåæçèéêëìíîïñòóôöõøœùúûüýÿąćęłńśźż'
 
 // All edit-distance-1 variants of a word, ordered by how common the typo is:
 // adjacent transposition, substitution, insertion, then deletion.
