@@ -32,7 +32,7 @@ fi
 echo "Checking for required runtimes..."
 if ! flatpak list --runtime | grep -q "org.gnome.Platform.*50"; then
     echo "GNOME Platform 50 not found. Installing..."
-    flatpak install -y --user flathub org.gnome.Platform//50 org.gnome.Sdk//50
+    flatpak install -y --user flathub org.gnome.Platform//51 org.gnome.Sdk//51
 fi
 
 echo "All runtimes installed"
