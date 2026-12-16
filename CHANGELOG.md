@@ -3,6 +3,9 @@
 **v0.3.7 - 12-11-2026**
 ---
 
+- Hovering a sender or recipient in the message header now shows their email address
+- Added Spanish, Polish and Brazilian Portuguese spell-check dictionaries - [#535](https://github.com/hkdb/aerion/issues/535), [#504](https://github.com/hkdb/aerion/issues/504), [#523](https://github.com/hkdb/aerion/issues/523)
+- Pane borders now flash only on keyboard navigation, not when a pane is clicked
 - Fixed attachment filenames being able to escape the chosen folder on "Save all" - @PineappleEmperor & @satyakommula96 - 1
 - Fixed attachments going missing or duplicating after a sync - [#482](https://github.com/hkdb/aerion/issues/482)
 - Fixed quoted-printable attachments being corrupted on save, open and inline display - [#485](https://github.com/hkdb/aerion/issues/485)
@@ -42,9 +45,6 @@
 - Calendar event descriptions can no longer borrow the app's stylesheet to draw over the window - @satyakommula96
 - All-day calendar events now stay on the right day after the display timezone changes, for example after travelling
 - Added a 12-hour / 24-hour time format setting to the calendar; it applies to every view, the event editor and reminder notifications - [#527](https://github.com/hkdb/aerion/issues/527)
-- Hovering a sender or recipient in the message header now shows their email address
-- Added Spanish, Polish and Brazilian Portuguese spell-check dictionaries - [#535](https://github.com/hkdb/aerion/issues/535), [#504](https://github.com/hkdb/aerion/issues/504), [#523](https://github.com/hkdb/aerion/issues/523)
-- Pane borders now flash only on keyboard navigation, not when a pane is clicked
 - Fixed defunct `xdg-open` and composer processes left behind after opening files, links or detached composers - [#531](https://github.com/hkdb/aerion/issues/531)
 - Fixed the original draft being left on the server after editing a saved draft from the Drafts folder and sending it - [#525](https://github.com/hkdb/aerion/issues/525)
 - Fixed the Contacts "All" view stopping early and skipping contacts when a page contained duplicates - [#529](https://github.com/hkdb/aerion/issues/529)
