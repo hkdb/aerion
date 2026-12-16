@@ -73,6 +73,9 @@ func (e *Engine) SyncMessages(ctx context.Context, accountID, folderID string, s
 	// capture the original pointer and leak the replacement connection.
 	defer func() { e.pool.Release(conn) }()
 
+	// Local unread count just before the STATUS snapshot; see mergeUnread.
+	baseUnread := e.unreadNow(folderID, f.UnreadCount)
+
 	// Server-authoritative unseen count. Issue STATUS on this connection BEFORE
 	// selecting the mailbox — STATUS on the currently-selected mailbox is
 	// RFC 3501 §6.3.10-undefined and some servers return bogus values there (the
@@ -406,13 +409,18 @@ func (e *Engine) SyncMessages(ctx context.Context, accountID, folderID string, s
 	f.TotalCount = int(mailbox.Messages)
 	f.LastSync = &now
 
-	// Prefer the server's authoritative unread count, but only when it's
-	// plausible — unseen can never exceed the total message count. A bogus value
-	// (the sidebar "random big number", from an undefined STATUS on a selected
-	// mailbox) or a missing STATUS falls back to the local unread count.
-	serverUnseenOK := mailboxStatus != nil && int(mailboxStatus.Unseen) <= f.TotalCount
-	if serverUnseenOK {
-		f.UnreadCount = int(mailboxStatus.Unseen)
+	// Prefer the server's authoritative unread count, folded with any local
+	// read/delete that happened while this sync ran (mergeUnread), but only
+	// when it's plausible — unseen can never exceed the total message count. A
+	// bogus value (the sidebar "random big number", from an undefined STATUS on
+	// a selected mailbox) or a missing STATUS falls back to the local unread count.
+	serverUnseenOK := false
+	if mailboxStatus != nil {
+		var merged int
+		merged, serverUnseenOK = mergeUnread(int(mailboxStatus.Unseen), f.TotalCount, baseUnread, e.unreadNow(folderID, baseUnread))
+		if serverUnseenOK {
+			f.UnreadCount = merged
+		}
 	}
 	if !serverUnseenOK {
 		if localCount, cErr := e.messageStore.CountUnreadByFolder(folderID); cErr == nil {
@@ -480,6 +488,9 @@ func (e *Engine) SyncFolderFlags(ctx context.Context, accountID, folderID string
 	}
 	defer func() { e.pool.Release(conn) }()
 
+	// Local unread count just before the STATUS snapshot; see mergeUnread.
+	baseUnread := e.unreadNow(folderID, f.UnreadCount)
+
 	// Server-authoritative unseen count — STATUS before SELECT, same rationale as
 	// SyncMessages (STATUS on the selected mailbox is RFC 3501 §6.3.10-undefined).
 	mailboxStatus, statusErr := conn.Client().GetMailboxStatus(ctx, f.Path)
@@ -527,11 +538,16 @@ func (e *Engine) SyncFolderFlags(ctx context.Context, accountID, folderID string
 	// Advance the persisted modseq only when the flag sync succeeded.
 	f.HighestModSeq = nextModSeq(flagSyncOK, mailbox.HighestModSeq, prevModSeq)
 
-	// Prefer the server's unseen count when plausible (unseen ≤ total), else the
-	// local count — same sanity guard as SyncMessages against a bogus STATUS.
-	serverUnseenOK := mailboxStatus != nil && int(mailboxStatus.Unseen) <= f.TotalCount
-	if serverUnseenOK {
-		f.UnreadCount = int(mailboxStatus.Unseen)
+	// Prefer the server's unseen count when plausible (unseen ≤ total), folded
+	// with local changes made during this sync (mergeUnread), else the local
+	// count — same sanity guard as SyncMessages against a bogus STATUS.
+	serverUnseenOK := false
+	if mailboxStatus != nil {
+		var merged int
+		merged, serverUnseenOK = mergeUnread(int(mailboxStatus.Unseen), f.TotalCount, baseUnread, e.unreadNow(folderID, baseUnread))
+		if serverUnseenOK {
+			f.UnreadCount = merged
+		}
 	}
 	if !serverUnseenOK {
 		if localCount, cErr := e.messageStore.CountUnreadByFolder(folderID); cErr == nil {

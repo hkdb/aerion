@@ -53,6 +53,7 @@
 - Fixed the "re-authorized" card in account settings sticking to every account, and accounts whose sign-in expired are now flagged individually - [#526](https://github.com/hkdb/aerion/issues/526)
 - Fixed re-authorization hanging on "Authorizing..." when the browser had to be started, and added Cancel and Copy Link while it runs
 - Fixed switching the From address on a reply or forward erasing the text already typed
+- Fixed the sidebar unread count sticking at 1 after reading or deleting the last unread message
 - Bumped flatpak build to Gnome 51 runtime
 
 
