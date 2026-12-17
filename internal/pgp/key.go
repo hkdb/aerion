@@ -3,6 +3,7 @@ package pgp
 import (
 	"bytes"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -35,15 +36,14 @@ func ParseBinaryKey(data []byte) (openpgp.EntityList, error) {
 	return entities, nil
 }
 
-// ParseKeyAuto auto-detects format and parses a PGP key from raw bytes
+// ParseKeyAuto auto-detects format and parses a PGP key from raw bytes.
+// The format is decided by content, not by which parser fails, so an
+// armored key that does not parse reports the armored error instead of a
+// misleading "binary data" one (security report item 26).
 func ParseKeyAuto(data []byte) (openpgp.EntityList, error) {
-	// Try armored first
-	entities, err := ParseArmoredKey(string(data))
-	if err == nil {
-		return entities, nil
+	if bytes.HasPrefix(bytes.TrimSpace(data), []byte("-----BEGIN PGP")) {
+		return ParseArmoredKey(string(data))
 	}
-
-	// Fall back to binary
 	return ParseBinaryKey(data)
 }
 
@@ -61,18 +61,22 @@ func ExtractKeyMetadata(entity *openpgp.Entity) *Key {
 	createdAt := pk.CreationTime
 	key.CreatedAtKey = &createdAt
 
-	// Extract user ID and email
+	// Addresses: entity.Identities is a map, so pick deterministically. The
+	// user ID shown is the identity carrying the chosen address.
+	key.Emails = KeyEmails(entity)
+	key.Email = SignerEmail(entity, "")
 	for _, ident := range entity.Identities {
-		key.UserID = ident.Name
-		if ident.UserId != nil && ident.UserId.Email != "" {
-			key.Email = ident.UserId.Email
+		if key.UserID == "" {
+			key.UserID = ident.Name
+		}
+		if ident.UserId != nil && strings.EqualFold(ident.UserId.Email, key.Email) {
+			key.UserID = ident.Name
 		}
 		// Check expiration from self-signature
 		if ident.SelfSignature != nil && ident.SelfSignature.KeyLifetimeSecs != nil {
 			expiry := pk.CreationTime.Add(time.Duration(*ident.SelfSignature.KeyLifetimeSecs) * time.Second)
 			key.ExpiresAtKey = &expiry
 		}
-		break // Use first identity
 	}
 
 	// Check if key is expired
@@ -89,14 +93,86 @@ func KeyFingerprint(entity *openpgp.Entity) string {
 	return fmt.Sprintf("%X", entity.PrimaryKey.Fingerprint)
 }
 
-// ExtractEmailFromKey extracts the email address from the first identity of a PGP entity
-func ExtractEmailFromKey(entity *openpgp.Entity) string {
+// KeyEmails returns every email address carried by the entity's user IDs,
+// lower-cased and sorted, so callers get a deterministic view of a key with
+// several identities (entity.Identities is a map).
+func KeyEmails(entity *openpgp.Entity) []string {
+	seen := make(map[string]struct{})
+	var emails []string
 	for _, ident := range entity.Identities {
-		if ident.UserId != nil && ident.UserId.Email != "" {
-			return ident.UserId.Email
+		if ident.UserId == nil || ident.UserId.Email == "" {
+			continue
+		}
+		e := strings.ToLower(ident.UserId.Email)
+		if _, dup := seen[e]; dup {
+			continue
+		}
+		seen[e] = struct{}{}
+		emails = append(emails, e)
+	}
+	sort.Strings(emails)
+	return emails
+}
+
+// joinEmails / splitEmails map Key.Emails to the comma-joined column form.
+func joinEmails(emails []string) string {
+	return strings.Join(emails, ",")
+}
+
+func splitEmails(s string) []string {
+	if s == "" {
+		return nil
+	}
+	parts := strings.Split(s, ",")
+	out := make([]string, 0, len(parts))
+	for _, p := range parts {
+		if p = strings.ToLower(strings.TrimSpace(p)); p != "" {
+			out = append(out, p)
 		}
 	}
-	return ""
+	return out
+}
+
+// KeyHasEmail reports whether one of the entity's user IDs carries email.
+func KeyHasEmail(entity *openpgp.Entity, email string) bool {
+	want := strings.ToLower(strings.TrimSpace(email))
+	for _, e := range KeyEmails(entity) {
+		if e == want {
+			return true
+		}
+	}
+	return false
+}
+
+// EntityForEmail returns the first entity whose user IDs carry email, or
+// nil when none does.
+func EntityForEmail(entities openpgp.EntityList, email string) *openpgp.Entity {
+	for _, entity := range entities {
+		if KeyHasEmail(entity, email) {
+			return entity
+		}
+	}
+	return nil
+}
+
+// SignerEmail picks the address to show for a signing key: preferred when
+// the key carries it, otherwise the first of the key's addresses in sorted
+// order. Never depends on map iteration order.
+func SignerEmail(entity *openpgp.Entity, preferred string) string {
+	emails := KeyEmails(entity)
+	if len(emails) == 0 {
+		return ""
+	}
+	if preferred != "" && KeyHasEmail(entity, preferred) {
+		return strings.ToLower(preferred)
+	}
+	return emails[0]
+}
+
+// ExtractEmailFromKey returns the entity's first email address in sorted
+// order (deterministic), or "" when the key has none.
+func ExtractEmailFromKey(entity *openpgp.Entity) string {
+	return SignerEmail(entity, "")
 }
 
 // IsKeyExpired checks if a PGP entity's primary key is expired
@@ -131,6 +207,30 @@ func algorithmName(algo packet.PublicKeyAlgorithm) string {
 		return "EdDSA"
 	case packet.PubKeyAlgoECDH:
 		return "ECDH"
+	case packet.PubKeyAlgoX25519:
+		return "X25519"
+	case packet.PubKeyAlgoX448:
+		return "X448"
+	case packet.PubKeyAlgoEd25519:
+		return "Ed25519"
+	case packet.PubKeyAlgoEd448:
+		return "Ed448"
+	// Post-quantum hybrids (RFC 9980), named so a v6 key is at least
+	// recognisable in the key list even where it cannot yet be used.
+	case packet.PubKeyAlgoMldsa65Ed25519:
+		return "ML-DSA-65+Ed25519"
+	case packet.PubKeyAlgoMldsa87Ed448:
+		return "ML-DSA-87+Ed448"
+	case packet.PubKeyAlgoSlhdsaShake128s:
+		return "SLH-DSA-SHAKE-128s"
+	case packet.PubKeyAlgoSlhdsaShake128f:
+		return "SLH-DSA-SHAKE-128f"
+	case packet.PubKeyAlgoSlhdsaShake256s:
+		return "SLH-DSA-SHAKE-256s"
+	case packet.PubKeyAlgoMlkem768X25519:
+		return "ML-KEM-768+X25519"
+	case packet.PubKeyAlgoMlkem1024X448:
+		return "ML-KEM-1024+X448"
 	default:
 		return fmt.Sprintf("Unknown(%d)", algo)
 	}

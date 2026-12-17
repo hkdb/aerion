@@ -168,6 +168,15 @@
   let pgpEncryptMessage = $state(false)
   let showPGPEncryptOption = $state(false)  // Only show if account has a PGP key
   let recipientPGPKeyStatus = $state<Record<string, boolean>>({})
+  // Recipients whose only key was found for a different address (email → key user ID)
+  let unverifiedPGPKeys = $state<Record<string, string>>({})
+  let unverifiedPGPKeyRecipients = $derived.by(() => {
+    if (!pgpEncryptMessage) return []
+    const allRecipients = [...toRecipients, ...ccRecipients, ...bccRecipients]
+    return allRecipients
+      .map(r => r.address)
+      .filter(email => email && unverifiedPGPKeys[email] !== undefined)
+  })
   let missingPGPKeyRecipients = $derived.by(() => {
     if (!pgpEncryptMessage) return []
     const allRecipients = [...toRecipients, ...ccRecipients, ...bccRecipients]
@@ -253,10 +262,41 @@
             }
           } catch { /* silent — lookup failure is not an error for the user */ }
         }
+        unverifiedPGPKeys = await api.getUnverifiedRecipientPGPKeys(emails)
       } catch (err) {
         console.error('Failed to check recipient PGP keys:', err)
       }
     }, 300)
+  }
+
+  async function refreshRecipientPGPKeys() {
+    const allEmails = [...toRecipients, ...ccRecipients, ...bccRecipients]
+      .map(r => r.address).filter(Boolean)
+    recipientPGPKeyStatus = await api.checkRecipientPGPKeys(allEmails)
+    unverifiedPGPKeys = await api.getUnverifiedRecipientPGPKeys(allEmails)
+  }
+
+  async function handleTrustRecipientPGPKey(email: string) {
+    try {
+      await api.trustRecipientPGPKey(email)
+      await refreshRecipientPGPKeys()
+    } catch (err) {
+      console.error('Failed to trust recipient PGP key:', err)
+    }
+  }
+
+  // Import a key file for one recipient; the file replaces whatever lookup found.
+  async function handleImportPGPKeyFor(email: string) {
+    try {
+      const filePath = await api.pickRecipientPGPKeyFile()
+      if (!filePath) return
+      await api.importRecipientPGPKey(email, filePath)
+      addToast({ type: 'success', message: $_('composer.pgpKeyImported', { values: { email } }) })
+      await refreshRecipientPGPKeys()
+    } catch (err) {
+      console.error('Failed to import recipient PGP key:', err)
+      addToast({ type: 'error', message: $_('composer.failedToImportPGPKey') })
+    }
   }
 
   async function handleImportRecipientCert() {
@@ -285,9 +325,7 @@
       if (missingPGPKeyRecipients.length > 0) {
         await api.importRecipientPGPKey(missingPGPKeyRecipients[0], filePath)
         addToast({ type: 'success', message: $_('composer.pgpKeyImported', { values: { email: missingPGPKeyRecipients[0] } }) })
-        const allEmails = [...toRecipients, ...ccRecipients, ...bccRecipients]
-          .map(r => r.address).filter(Boolean)
-        recipientPGPKeyStatus = await api.checkRecipientPGPKeys(allEmails)
+        await refreshRecipientPGPKeys()
       }
     } catch (err) {
       console.error('Failed to import recipient PGP key:', err)
@@ -296,6 +334,7 @@
   }
 
   let syncStatus = $state<'pending' | 'synced' | 'failed'>('pending') // IMAP sync status
+  let saveError = $state('') // Backend reason for the last failed save (shown on hover)
   let lastSavedAt = $state<Date | null>(null)
   let saveTimeoutId: ReturnType<typeof setTimeout> | null = null
   let lastContent = ''  // Track content changes to avoid unnecessary saves
@@ -328,7 +367,9 @@
   })
   let draftStatusLabel = $derived.by(() => {
     if (saveStatus === 'saving') return (encryptMessage || pgpEncryptMessage) ? $_('composer.encrypting') : $_('composer.saving')
-    if (saveStatus === 'error') return $_('composer.saveFailed')
+    // An encrypted draft that failed to save was NOT stored (the backend
+    // refuses to fall back to plaintext) — say so instead of a generic failure
+    if (saveStatus === 'error') return (encryptMessage || pgpEncryptMessage) ? $_('composer.encryptFailed') : $_('composer.saveFailed')
     if (saveStatus !== 'saved' || !lastSavedAt) return ''
     if (encryptMessage || pgpEncryptMessage) {
       switch (syncStatus) {
@@ -644,11 +685,13 @@
       currentDraftId = result.id
       lastContent = currentHash
       saveStatus = 'saved'
+      saveError = ''
       syncStatus = result.syncStatus as 'pending' | 'synced' | 'failed'
       lastSavedAt = new Date()
     } catch (err) {
       console.error('Failed to save draft:', err)
       saveStatus = 'error'
+      saveError = (err as Error)?.message ?? String(err)
     } finally {
       isSaving = false
       resolveSaving!()
@@ -1193,6 +1236,20 @@
 
   // Pre-send validation - returns true if we should proceed, false if waiting for confirmation
   function validateBeforeSend(): boolean {
+    // Block send if signing/encryption is on but the selected sender has no
+    // valid certificate or key (e.g. a draft saved before the cert expired
+    // or was removed). The backend refuses too; this gives a clear message.
+    const smimeWanted = signMessage || encryptMessage
+    const pgpWanted = pgpSignMessage || pgpEncryptMessage
+    if ((smimeWanted && !(showSignOption || showEncryptOption)) ||
+        (pgpWanted && !(showPGPSignOption || showPGPEncryptOption))) {
+      addToast({
+        type: 'error',
+        message: $_('composer.senderCertUnavailable'),
+      })
+      return false
+    }
+
     // Block send if encrypt is on but recipients are missing certs
     if (encryptMessage && missingCertRecipients.length > 0) {
       addToast({
@@ -1283,9 +1340,11 @@
       onClose?.()
     } catch (err) {
       console.error('Failed to send message:', err)
+      // Surface the backend reason (e.g. "no S/MIME certificate for …") so a
+      // refused signing/encryption step is never a silent failure
       addToast({
         type: 'error',
-        message: $_('composer.failedToSend'),
+        message: $_('composer.failedToSend') + ' ' + ((err as Error)?.message ?? String(err)),
       })
     } finally {
       sending = false
@@ -1395,7 +1454,7 @@
       console.error('Failed to pop out composer:', err)
       addToast({
         type: 'error',
-        message: $_('composer.failedToOpenComposer'),
+        message: $_('composer.failedToOpenComposer') + ' ' + ((err as Error)?.message ?? String(err)),
       })
       poppingOut = false
     }
@@ -1887,7 +1946,7 @@
       </h2>
       <!-- Draft status indicator -->
       {#if draftStatusLabel}
-        <span class="text-xs text-muted-foreground flex items-center gap-1">
+        <span class="text-xs text-muted-foreground flex items-center gap-1" title={saveStatus === 'error' ? saveError : ''}>
           <Icon icon={draftStatusIcon} class="w-3 h-3 {draftStatusColor} {saveStatus === 'saving' ? 'animate-spin' : ''}" />
           {draftStatusLabel}
         </span>
@@ -2190,6 +2249,18 @@
         <button onclick={handleImportRecipientPGPKey} class="px-2 py-0.5 rounded bg-amber-200 dark:bg-amber-800 hover:bg-amber-300 dark:hover:bg-amber-700 font-medium transition-colors">{$_('composer.import')}</button>
         <button onclick={() => pgpEncryptMessage = false} class="px-2 py-0.5 rounded hover:bg-amber-200 dark:hover:bg-amber-800 font-medium transition-colors">{$_('common.cancel')}</button>
       </div>
+    {/if}
+
+    <!-- PGP key found for a different address (lookup via a key server that does not verify addresses) -->
+    {#if pgpEncryptMessage && unverifiedPGPKeyRecipients.length > 0}
+      {#each unverifiedPGPKeyRecipients as email (email)}
+        <div class="flex items-center gap-2 text-xs px-3 py-1.5 bg-amber-50 dark:bg-amber-950/30 border-t border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300">
+          <Icon icon="mdi:key-alert" class="w-3.5 h-3.5 flex-shrink-0" />
+          <span class="flex-1">{$_('composer.pgpKeyAddressMismatch', { values: { email, uids: unverifiedPGPKeys[email] || '?' } })}</span>
+          <button onclick={() => handleTrustRecipientPGPKey(email)} class="px-2 py-0.5 rounded bg-amber-200 dark:bg-amber-800 hover:bg-amber-300 dark:hover:bg-amber-700 font-medium transition-colors">{$_('composer.trustKey')}</button>
+          <button onclick={() => handleImportPGPKeyFor(email)} class="px-2 py-0.5 rounded hover:bg-amber-200 dark:hover:bg-amber-800 font-medium transition-colors">{$_('composer.import')}</button>
+        </div>
+      {/each}
     {/if}
 
     <!-- Footer -->

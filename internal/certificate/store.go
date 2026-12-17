@@ -2,17 +2,20 @@ package certificate
 
 import (
 	"database/sql"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/google/uuid"
 )
 
-// Store manages trusted certificates in the database and session memory
+// Store manages trusted certificates in the database and session memory.
+// Trust is bound to the host that presented the certificate: a certificate
+// accepted for one server never satisfies another.
 type Store struct {
 	db      *sql.DB
 	mu      sync.RWMutex
-	session map[string]bool // fingerprint -> trusted (session only)
+	session map[string]bool // sessionKey(host, fingerprint) -> trusted (session only)
 }
 
 // NewStore creates a new certificate trust store
@@ -23,11 +26,21 @@ func NewStore(db *sql.DB) *Store {
 	}
 }
 
-// IsTrusted checks if a certificate fingerprint is trusted (DB or session)
-func (s *Store) IsTrusted(fingerprint string) bool {
+func sessionKey(host, fingerprint string) string {
+	return host + "\x00" + fingerprint
+}
+
+// IsTrusted reports whether the certificate fingerprint has been accepted
+// for this host (DB or session). An empty host is never trusted: there is
+// nothing to bind the acceptance to.
+func (s *Store) IsTrusted(host, fingerprint string) bool {
+	if host == "" {
+		return false
+	}
+
 	// Check session memory first (fast path)
 	s.mu.RLock()
-	if s.session[fingerprint] {
+	if s.session[sessionKey(host, fingerprint)] {
 		s.mu.RUnlock()
 		return true
 	}
@@ -36,8 +49,8 @@ func (s *Store) IsTrusted(fingerprint string) bool {
 	// Check database
 	var count int
 	err := s.db.QueryRow(
-		"SELECT COUNT(*) FROM trusted_certificates WHERE fingerprint = ?",
-		fingerprint,
+		"SELECT COUNT(*) FROM trusted_certificates WHERE host = ? AND fingerprint = ?",
+		host, fingerprint,
 	).Scan(&count)
 	if err != nil {
 		return false
@@ -45,7 +58,7 @@ func (s *Store) IsTrusted(fingerprint string) bool {
 	return count > 0
 }
 
-// AcceptPermanently stores a certificate in the database
+// AcceptPermanently stores a certificate for one host in the database
 func (s *Store) AcceptPermanently(host string, info *CertificateInfo) error {
 	id := uuid.New().String()
 	_, err := s.db.Exec(
@@ -56,10 +69,10 @@ func (s *Store) AcceptPermanently(host string, info *CertificateInfo) error {
 	return err
 }
 
-// AcceptSession stores a certificate fingerprint in session memory only
-func (s *Store) AcceptSession(fingerprint string) {
+// AcceptSession trusts a certificate for one host in session memory only
+func (s *Store) AcceptSession(host, fingerprint string) {
 	s.mu.Lock()
-	s.session[fingerprint] = true
+	s.session[sessionKey(host, fingerprint)] = true
 	s.mu.Unlock()
 }
 
@@ -99,16 +112,21 @@ func (s *Store) GetByHosts(hosts []string) ([]*CertificateInfo, error) {
 	return certs, rows.Err()
 }
 
-// Remove deletes a trusted certificate from the database by fingerprint
+// Remove deletes a trusted certificate from the database by fingerprint,
+// for every host it was accepted on, and drops it from the session too.
 func (s *Store) Remove(fingerprint string) error {
 	_, err := s.db.Exec("DELETE FROM trusted_certificates WHERE fingerprint = ?", fingerprint)
 	if err != nil {
 		return err
 	}
 
-	// Also remove from session
+	suffix := "\x00" + fingerprint
 	s.mu.Lock()
-	delete(s.session, fingerprint)
+	for key := range s.session {
+		if strings.HasSuffix(key, suffix) {
+			delete(s.session, key)
+		}
+	}
 	s.mu.Unlock()
 
 	return nil

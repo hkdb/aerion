@@ -82,6 +82,7 @@
       "urlLabel": "服务器 URL",
       "urlPlaceholder": "https://cloud.example.com/remote.php/dav",
       "urlHelp": "输入基础 URL 或完整的 calendar-home URL。Aerion 将探测常见路径。",
+      "plainHttpWarning": "此服务器使用未加密的 http。您的密码将以明文发送。",
       "usernameLabel": "用户名",
       "passwordLabel": "密码",
       "authMethod": "认证",
@@ -243,7 +244,12 @@
       "renameTitle": "重命名来源",
       "renameToastSuccess": "已重命名为“{name}”",
       "timezoneSection": "显示时区",
-      "timezoneHelp": "选择 Aerion 用于呈现活动时间的时区。自动检测使用您的系统时区。"
+      "timezoneHelp": "选择 Aerion 用于呈现活动时间的时区。自动检测使用您的系统时区。",
+      "timeFormatSection": "时间格式",
+      "timeFormatHelp": "在所有日历视图、活动编辑器和提醒中显示和输入时间的方式。",
+      "timeFormatAuto": "自动（跟随语言）",
+      "timeFormat12h": "12 小时制（下午 1:30）",
+      "timeFormat24h": "24 小时制（13:30）"
     },
     "localCalendar": {
       "title": "添加本地日历",
@@ -292,6 +298,8 @@
       "free": "空闲"
     },
     "composer": {
+      "timePlaceholder12h": "上午 h:mm",
+      "timePlaceholder24h": "HH:MM",
       "titleCreate": "新活动",
       "titleEdit": "编辑活动",
       "summaryLabel": "标题",

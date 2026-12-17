@@ -170,12 +170,24 @@
     sources: false,
     defaults: false,
     timezone: false,
+    timeFormat: false,
     oauth: false,
   })
 
   function toggle(key: string) {
     expanded[key] = !expanded[key]
     expanded = { ...expanded }
+  }
+
+  function timeFormatLabel(pref: string): string {
+    switch (pref) {
+      case '12h':
+        return $_('calendar.settings.timeFormat12h')
+      case '24h':
+        return $_('calendar.settings.timeFormat24h')
+      default:
+        return $_('calendar.settings.timeFormatAuto')
+    }
   }
 
   function organizerDisplay(src: backend.Source): string {
@@ -780,6 +792,42 @@
             {$_('calendar.settings.timezoneHelp')}
           </p>
           <TimezonePicker />
+        </div>
+        {/if}
+      </section>
+
+      <!-- Time format — one 12h/24h choice for every view, the event editor
+           and reminder notifications (#527). -->
+      <section class="border border-border rounded-md">
+        <button
+          type="button"
+          class="w-full flex items-center justify-between p-3 text-left hover:bg-muted/30 rounded-md"
+          onclick={() => toggle('timeFormat')}
+          aria-expanded={expanded.timeFormat}
+        >
+          <h3 class="text-sm font-semibold text-foreground">
+            {$_('calendar.settings.timeFormatSection')}
+          </h3>
+          <Icon icon={expanded.timeFormat ? 'mdi:chevron-up' : 'mdi:chevron-down'} class="w-4 h-4 text-muted-foreground" />
+        </button>
+        {#if expanded.timeFormat}
+        <div class="px-3 pb-3 pt-1 space-y-2">
+          <p class="text-xs text-muted-foreground">
+            {$_('calendar.settings.timeFormatHelp')}
+          </p>
+          <Select.Root
+            value={calendarSettings.timeFormat}
+            onValueChange={(v) => { if (v === 'auto' || v === '12h' || v === '24h') calendarSettings.setTimeFormat(v) }}
+          >
+            <Select.Trigger class="h-9 w-full text-sm">
+              {timeFormatLabel(calendarSettings.timeFormat)}
+            </Select.Trigger>
+            <Select.Content>
+              <Select.Item value="auto" label={$_('calendar.settings.timeFormatAuto')} />
+              <Select.Item value="12h" label={$_('calendar.settings.timeFormat12h')} />
+              <Select.Item value="24h" label={$_('calendar.settings.timeFormat24h')} />
+            </Select.Content>
+          </Select.Root>
         </div>
         {/if}
       </section>

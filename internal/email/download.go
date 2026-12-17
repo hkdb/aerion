@@ -13,7 +13,9 @@ import (
 
 	gomessage "github.com/emersion/go-message"
 	msgcharset "github.com/emersion/go-message/charset"
+	"github.com/hkdb/aerion/internal/logging"
 	"github.com/hkdb/aerion/internal/message"
+	"github.com/hkdb/aerion/internal/platform"
 	"golang.org/x/text/encoding/htmlindex"
 )
 
@@ -45,12 +47,8 @@ func (d *AttachmentDownloader) ExtractAttachmentContent(raw []byte, targetFilena
 
 	// Single-part message: the whole entity may itself be the attachment.
 	if getFilename(entity) == targetFilename {
-		content, err := io.ReadAll(entity.Body)
-		if err != nil {
-			return nil, err
-		}
-		transferEncoding := strings.ToLower(entity.Header.Get("Content-Transfer-Encoding"))
-		return decodeContent(content, transferEncoding), nil
+		// go-message has already undone the transfer encoding (#485)
+		return io.ReadAll(entity.Body)
 	}
 
 	return nil, fmt.Errorf("attachment not found: %s", targetFilename)
@@ -111,18 +109,14 @@ func (d *AttachmentDownloader) findInlineAttachmentsInMultipart(mr gomessage.Mul
 			contentType = "application/octet-stream"
 		}
 
-		// Read content
+		// Read content (go-message has already undone the transfer encoding, #485)
 		content, err := io.ReadAll(part.Body)
 		if err != nil {
 			continue
 		}
 
-		// Decode content if transfer-encoded
-		transferEncoding := strings.ToLower(part.Header.Get("Content-Transfer-Encoding"))
-		decodedContent := decodeContent(content, transferEncoding)
-
 		// Build data URL
-		dataURL := buildDataURL(contentType, decodedContent)
+		dataURL := buildDataURL(contentType, content)
 		result[contentID] = dataURL
 	}
 }
@@ -180,14 +174,8 @@ func (d *AttachmentDownloader) findAttachmentInMultipart(mr gomessage.MultipartR
 		// Check filename
 		filename := getFilename(part)
 		if filename == targetFilename {
-			content, err := io.ReadAll(part.Body)
-			if err != nil {
-				return nil, err
-			}
-
-			// Decode content if transfer-encoded
-			transferEncoding := strings.ToLower(part.Header.Get("Content-Transfer-Encoding"))
-			return decodeContent(content, transferEncoding), nil
+			// go-message has already undone the transfer encoding (#485)
+			return io.ReadAll(part.Body)
 		}
 	}
 
@@ -250,6 +238,19 @@ func getFilename(part *gomessage.Entity) string {
 	return FallbackFilename(contentType)
 }
 
+// messageSubDir names the per-message attachment folder: the first 8
+// characters of the message ID, or "misc" for a record without one — a
+// synthetic Attachment used to panic here (security report item 25).
+func messageSubDir(messageID string) string {
+	if len(messageID) >= 8 {
+		return messageID[:8]
+	}
+	if messageID == "" {
+		return "misc"
+	}
+	return messageID
+}
+
 // SaveAttachment saves attachment content to disk
 func (d *AttachmentDownloader) SaveAttachment(att *message.Attachment, content []byte, customPath string) (string, error) {
 	var savePath string
@@ -260,26 +261,12 @@ func (d *AttachmentDownloader) SaveAttachment(att *message.Attachment, content [
 	} else {
 		// Save to default attachments directory
 		// Create subdirectory based on message ID for organization
-		subDir := filepath.Join(d.attachmentsDir, att.MessageID[:8])
+		subDir := filepath.Join(d.attachmentsDir, messageSubDir(att.MessageID))
 		if err := os.MkdirAll(subDir, 0700); err != nil {
 			return "", fmt.Errorf("failed to create attachment directory: %w", err)
 		}
 
-		// Generate unique filename to avoid conflicts
-		safeName := filepath.Base(att.Filename)
-		savePath = filepath.Join(subDir, safeName)
-
-		// If file exists, append a number
-		if _, err := os.Stat(savePath); err == nil {
-			ext := filepath.Ext(safeName)
-			base := safeName[:len(safeName)-len(ext)]
-			for i := 1; ; i++ {
-				savePath = filepath.Join(subDir, fmt.Sprintf("%s_%d%s", base, i, ext))
-				if _, err := os.Stat(savePath); os.IsNotExist(err) {
-					break
-				}
-			}
-		}
+		savePath = UniquePath(subDir, SafeFilename(att.Filename))
 	}
 
 	// Write content to file
@@ -287,5 +274,98 @@ func (d *AttachmentDownloader) SaveAttachment(att *message.Attachment, content [
 		return "", fmt.Errorf("failed to write attachment: %w", err)
 	}
 
+	// Tell the OS this file came from the network (Windows Mark of the Web,
+	// macOS quarantine) so SmartScreen / Protected View / Gatekeeper apply
+	// when it is opened. Best effort: some filesystems cannot carry the mark.
+	if err := platform.MarkDownloaded(savePath); err != nil {
+		log := logging.WithComponent("email")
+		log.Warn().Err(err).Str("path", savePath).Msg("Could not mark attachment as downloaded")
+	}
+
 	return savePath, nil
+}
+
+// SafeFilename reduces a sender-controlled attachment name to a single path
+// element that cannot leave the folder it is joined to: directory parts are
+// dropped (both separator styles, so Windows-style traversal is reduced on
+// every platform), Unicode direction-override characters are removed so the
+// displayed and saved name cannot disguise the real extension, leading dots
+// are removed so mail can never produce a hidden file such as a shell
+// startup file, and anything left that is empty or non-local becomes
+// "attachment". Used for every on-disk name derived from a message; the name
+// used to locate the MIME part is not changed.
+func SafeFilename(name string) string {
+	name = StripBidiControls(name)
+	name = filepath.Base(strings.ReplaceAll(name, "\\", "/"))
+	name = strings.TrimLeft(name, ".")
+	if name == "" || name == "/" || !filepath.IsLocal(name) {
+		return "attachment"
+	}
+	return name
+}
+
+// StripBidiControls removes the Unicode bidirectional control characters
+// (embeddings, overrides, isolates and marks) that can make a filename read
+// differently from what it is, e.g. "invoice‮fdp.exe".
+func StripBidiControls(s string) string {
+	return strings.Map(func(r rune) rune {
+		switch {
+		case r >= 0x202A && r <= 0x202E, // LRE, RLE, PDF, LRO, RLO
+			r >= 0x2066 && r <= 0x2069, // LRI, RLI, FSI, PDI
+			r == 0x200E, r == 0x200F,   // LRM, RLM
+			r == 0x061C: // ALM
+			return -1
+		}
+		return r
+	}, s)
+}
+
+// dangerousExtensions lists file types the host OS will run or interpret
+// when opened rather than display: Windows executables and scripts, macOS
+// bundles and installers, and Unix shell scripts. Archives are not listed —
+// deciding what to do with their contents belongs to the archive tool.
+var dangerousExtensions = map[string]struct{}{
+	// Windows
+	"exe": {}, "com": {}, "bat": {}, "cmd": {}, "scr": {}, "pif": {}, "msi": {}, "msp": {},
+	"msc": {}, "cpl": {}, "hta": {}, "js": {}, "jse": {}, "vbs": {}, "vbe": {}, "wsf": {},
+	"wsh": {}, "ps1": {}, "psm1": {}, "reg": {}, "lnk": {}, "inf": {}, "scf": {}, "url": {},
+	"jar": {}, "appref-ms": {},
+	// macOS
+	"app": {}, "command": {}, "dmg": {}, "pkg": {}, "terminal": {}, "workflow": {},
+	// Unix
+	"sh": {}, "bash": {}, "zsh": {}, "run": {}, "desktop": {},
+}
+
+// IsDangerousFilename reports whether opening a file with this name hands it
+// to the OS as a program or script rather than a document. The check uses
+// the final extension of the bidi-stripped name, so "report.pdf.exe" and a
+// direction-override disguise are both caught.
+func IsDangerousFilename(name string) bool {
+	ext := strings.ToLower(strings.TrimPrefix(filepath.Ext(StripBidiControls(name)), "."))
+	if ext == "" {
+		return false
+	}
+	_, dangerous := dangerousExtensions[ext]
+	return dangerous
+}
+
+// UniquePath joins dir and name, appending _1, _2, … before the extension
+// while a file with that name already exists, so a save never overwrites.
+func UniquePath(dir, name string) string {
+	savePath := filepath.Join(dir, name)
+	if _, err := os.Stat(savePath); err != nil {
+		return savePath
+	}
+	ext := filepath.Ext(name)
+	if ext == name {
+		// A dotless name like "bashrc" has no extension to keep
+		ext = ""
+	}
+	base := name[:len(name)-len(ext)]
+	for i := 1; ; i++ {
+		savePath = filepath.Join(dir, fmt.Sprintf("%s_%d%s", base, i, ext))
+		if _, err := os.Stat(savePath); os.IsNotExist(err) {
+			return savePath
+		}
+	}
 }

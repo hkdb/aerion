@@ -14,7 +14,8 @@ import (
 )
 
 // linuxSingleInstanceLock uses a Unix socket for single-instance detection.
-// The socket lives alongside the IPC socket at /tmp/aerion-{uid}/instance.sock.
+// The socket lives alongside the IPC socket in the per-user socket directory
+// (see SocketDir) as instance.sock.
 type linuxSingleInstanceLock struct {
 	listener   net.Listener
 	socketPath string
@@ -145,14 +146,13 @@ func (l *linuxSingleInstanceLock) handleConnection(conn net.Conn) {
 	fn(cmd)
 }
 
-// buildSocketPath returns the path for the instance lock socket.
+// buildSocketPath returns the path for the instance lock socket. A refused
+// directory surfaces as an error before anything is dialled, so TryLock
+// runs unlocked and sends the activation message nowhere.
 func (l *linuxSingleInstanceLock) buildSocketPath() (string, error) {
-	uid := os.Getuid()
-	socketDir := filepath.Join(os.TempDir(), fmt.Sprintf("aerion-%d", uid))
-
-	if err := os.MkdirAll(socketDir, 0700); err != nil {
-		return "", fmt.Errorf("failed to create socket directory: %w", err)
+	dir, err := SocketDir()
+	if err != nil {
+		return "", err
 	}
-
-	return filepath.Join(socketDir, "instance.sock"), nil
+	return filepath.Join(dir, "instance.sock"), nil
 }

@@ -3,6 +3,7 @@ package oauth2
 import (
 	"context"
 	"fmt"
+	"html"
 	"net"
 	"net/http"
 	"sync"
@@ -22,21 +23,25 @@ type CallbackResult struct {
 
 // CallbackServer is a temporary HTTP server that handles OAuth callbacks
 type CallbackServer struct {
-	log      zerolog.Logger
-	server   *http.Server
-	listener net.Listener
-	resultCh chan CallbackResult
-	done     chan struct{}
-	mu       sync.Mutex
-	started  bool
+	log           zerolog.Logger
+	server        *http.Server
+	listener      net.Listener
+	resultCh      chan CallbackResult
+	done          chan struct{}
+	mu            sync.Mutex
+	started       bool
+	expectedState string
 }
 
-// NewCallbackServer creates a new OAuth callback server
-func NewCallbackServer() *CallbackServer {
+// NewCallbackServer creates a new OAuth callback server. Only a /callback
+// request carrying expectedState is accepted as the flow's result; anything
+// else on the loopback port is answered and ignored (security report item 18).
+func NewCallbackServer(expectedState string) *CallbackServer {
 	return &CallbackServer{
-		log:      logging.WithComponent("oauth2-callback"),
-		resultCh: make(chan CallbackResult, 1),
-		done:     make(chan struct{}),
+		log:           logging.WithComponent("oauth2-callback"),
+		resultCh:      make(chan CallbackResult, 1),
+		done:          make(chan struct{}),
+		expectedState: expectedState,
 	}
 }
 
@@ -154,14 +159,23 @@ func (s *CallbackServer) handleCallback(w http.ResponseWriter, r *http.Request) 
 		ErrorDescription: query.Get("error_description"),
 	}
 
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+
+	// A request without this flow's state is not the provider's redirect:
+	// answer it and keep waiting, so a stray local request cannot end the
+	// sign-in (the flow-level check in WaitForCallback stays as a second gate)
+	if result.State != s.expectedState {
+		s.log.Warn().Msg("OAuth callback ignored: state mismatch")
+		w.WriteHeader(http.StatusBadRequest)
+		writeErrorPage(w, "invalid_request", "State parameter did not match the pending sign-in; this request was ignored.")
+		return
+	}
+
 	// Send result (non-blocking, only first result counts)
 	select {
 	case s.resultCh <- result:
 	default:
 	}
-
-	// Respond to browser
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 
 	if result.Error != "" {
 		s.log.Warn().
@@ -170,13 +184,19 @@ func (s *CallbackServer) handleCallback(w http.ResponseWriter, r *http.Request) 
 			Msg("OAuth callback received error")
 
 		w.WriteHeader(http.StatusBadRequest)
-		fmt.Fprintf(w, errorPageHTML, result.Error, result.ErrorDescription)
+		writeErrorPage(w, result.Error, result.ErrorDescription)
 		return
 	}
 
 	s.log.Info().Msg("OAuth callback received authorization code")
 	w.WriteHeader(http.StatusOK)
 	fmt.Fprint(w, successPageHTML)
+}
+
+// writeErrorPage renders the failure page; both values come from the query
+// string and are escaped so they render as text, not markup.
+func writeErrorPage(w http.ResponseWriter, code, description string) {
+	fmt.Fprintf(w, errorPageHTML, html.EscapeString(code), html.EscapeString(description))
 }
 
 // handleRoot handles requests to the root path (redirect to callback info)

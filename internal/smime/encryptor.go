@@ -8,7 +8,6 @@ import (
 
 	"github.com/hkdb/aerion/internal/credentials"
 	"github.com/rs/zerolog"
-	"go.mozilla.org/pkcs7"
 )
 
 // Encryptor handles S/MIME message encryption
@@ -48,9 +47,8 @@ func (enc *Encryptor) EncryptBytes(accountID, fromEmail string, data []byte) ([]
 		return nil, fmt.Errorf("failed to parse sender certificate: %w", err)
 	}
 
-	// Encrypt using PKCS#7 with AES-256-CBC
-	pkcs7.ContentEncryptionAlgorithm = pkcs7.EncryptionAlgorithmAES256CBC
-	encrypted, err := pkcs7.Encrypt(data, []*x509.Certificate{senderCert})
+	// Local draft blob: authenticated cipher, read only by Aerion
+	encrypted, err := encryptCMS(data, []*x509.Certificate{senderCert}, localDraftCipher)
 	if err != nil {
 		return nil, fmt.Errorf("failed to encrypt data: %w", err)
 	}
@@ -108,9 +106,8 @@ func (enc *Encryptor) EncryptMessageToSelf(accountID, fromEmail string, rawMsg [
 	innerContent.WriteString("\r\n")
 	innerContent.Write(messageBody)
 
-	// Encrypt using PKCS#7 with AES-256-CBC (to self only)
-	pkcs7.ContentEncryptionAlgorithm = pkcs7.EncryptionAlgorithmAES256CBC
-	encrypted, err := pkcs7.Encrypt(innerContent.Bytes(), []*x509.Certificate{senderCert})
+	// Encrypt to self only; interoperable cipher since the draft lives on IMAP
+	encrypted, err := encryptCMS(innerContent.Bytes(), []*x509.Certificate{senderCert}, mailCipher)
 	if err != nil {
 		return nil, fmt.Errorf("failed to encrypt message: %w", err)
 	}
@@ -174,18 +171,18 @@ func (enc *Encryptor) EncryptMessage(accountID, fromEmail string, recipientEmail
 		recipientCerts = append(recipientCerts, cert)
 	}
 
-	// Include sender's own certificate so they can decrypt their own sent mail
-	// Try identity-specific cert first, fall back to account default
-	senderCert, senderPEM, _ := enc.store.GetCertificateByEmail(accountID, fromEmail)
-	if senderCert == nil {
-		senderCert, senderPEM, _ = enc.store.GetDefaultCertificate(accountID)
+	// Include the sender's own certificate so they can read their sent mail.
+	// Required: the identity's valid certificate, no default fallback, and a
+	// failure here fails the send rather than silently dropping encrypt-to-self.
+	_, senderPEM, err := enc.store.IdentityCertificate(accountID, fromEmail)
+	if err != nil {
+		return nil, err
 	}
-	if senderCert != nil {
-		ownCert, parseErr := parseCertificateFromPEM(senderPEM)
-		if parseErr == nil {
-			recipientCerts = append(recipientCerts, ownCert)
-		}
+	ownCert, err := parseCertificateFromPEM(senderPEM)
+	if err != nil {
+		return nil, fmt.Errorf("failed to parse sender certificate: %w", err)
 	}
+	recipientCerts = append(recipientCerts, ownCert)
 
 	// Split the raw message into headers and body
 	headerEnd := bytes.Index(rawMsg, []byte("\r\n\r\n"))
@@ -216,9 +213,8 @@ func (enc *Encryptor) EncryptMessage(accountID, fromEmail string, recipientEmail
 	innerContent.WriteString("\r\n")
 	innerContent.Write(messageBody)
 
-	// Encrypt using PKCS#7 with AES-256-CBC
-	pkcs7.ContentEncryptionAlgorithm = pkcs7.EncryptionAlgorithmAES256CBC
-	encrypted, err := pkcs7.Encrypt(innerContent.Bytes(), recipientCerts)
+	// Interoperable cipher for mail other clients must decrypt
+	encrypted, err := encryptCMS(innerContent.Bytes(), recipientCerts, mailCipher)
 	if err != nil {
 		return nil, fmt.Errorf("failed to encrypt message: %w", err)
 	}

@@ -341,7 +341,7 @@ func (c *ComposerApp) loadInitialData() error {
 
 	// If resuming a draft, load it
 	if c.config.DraftID != "" {
-		draft, err := c.draftStore.Get(c.config.DraftID)
+		draft, err := c.draftOps.resolveDraft(c.config.DraftID)
 		if err != nil {
 			log.Error().Err(err).Str("draftID", c.config.DraftID).Msg("Failed to get draft from store")
 			return fmt.Errorf("failed to load draft: %w", err)
@@ -706,7 +706,7 @@ func (c *ComposerApp) SaveDraft(accountID string, msg smtp.ComposeMessage, exist
 
 	// Try to load existing draft if ID provided
 	if existingDraftID != "" {
-		existing, err := c.draftStore.Get(existingDraftID)
+		existing, err := c.draftOps.resolveDraft(existingDraftID)
 		if err != nil {
 			log.Warn().Err(err).Str("draftID", existingDraftID).Msg("Failed to load existing draft from ID")
 		}
@@ -788,8 +788,8 @@ func (c *ComposerApp) DeleteDraft(draftID string) error {
 	// This ensures the goroutine can't upload the draft after we delete it.
 	c.cancelDraftSync()
 
-	// Load the draft directly from database (re-read after cancel to get latest state)
-	draftToDelete, err := c.draftStore.Get(draftID)
+	// Resolve (a Drafts-folder message id maps to its row, #525); re-read after cancel
+	draftToDelete, err := c.draftOps.resolveDraft(draftID)
 	if err != nil {
 		log.Warn().Err(err).Str("draftID", draftID).Msg("Failed to load draft for deletion")
 		return fmt.Errorf("failed to load draft: %w", err)
@@ -1080,6 +1080,18 @@ func (c *ComposerApp) CheckRecipientPGPKeys(emails []string) (map[string]bool, e
 	return result, nil
 }
 
+// GetUnverifiedRecipientPGPKeys returns, for each recipient whose usable key
+// was found by a lookup but does not carry that address, the key's user ID.
+func (c *ComposerApp) GetUnverifiedRecipientPGPKeys(emails []string) (map[string]string, error) {
+	return c.pgpStore.GetUnverifiedSenderKeys(emails)
+}
+
+// TrustRecipientPGPKey marks the recipient's current key as belonging to
+// that address after the user confirmed it.
+func (c *ComposerApp) TrustRecipientPGPKey(email string) error {
+	return c.pgpStore.TrustSenderKey(email)
+}
+
 // PickRecipientPGPKeyFile opens a file picker for PGP public key files.
 func (c *ComposerApp) PickRecipientPGPKeyFile() (string, error) {
 	path, err := wailsRuntime.OpenFileDialog(c.ctx, wailsRuntime.OpenDialogOptions{
@@ -1116,7 +1128,7 @@ func (c *ComposerApp) ImportRecipientPGPKey(email, filePath string) error {
 
 // LookupWKD performs a Web Key Directory lookup for the given email address.
 func (c *ComposerApp) LookupWKD(email string) (string, error) {
-	armored, err := pgp.LookupWKD(email)
+	armored, match, err := pgp.LookupWKD(email)
 	if err != nil {
 		return "", fmt.Errorf("WKD lookup failed: %w", err)
 	}
@@ -1125,7 +1137,7 @@ func (c *ComposerApp) LookupWKD(email string) (string, error) {
 	}
 
 	// Cache the discovered key
-	if err := c.pgpStore.CacheSenderKey(email, armored, "wkd"); err != nil {
+	if err := c.pgpStore.CacheSenderKeyVerified(email, armored, "wkd", match); err != nil {
 		return armored, nil
 	}
 
@@ -1134,7 +1146,7 @@ func (c *ComposerApp) LookupWKD(email string) (string, error) {
 
 // LookupHKP performs an HKP key server lookup for the given email address.
 func (c *ComposerApp) LookupHKP(email string) (string, error) {
-	armored, err := pgp.LookupHKP(email, c.getHKPServers())
+	armored, match, err := pgp.LookupHKP(email, c.getHKPServers())
 	if err != nil {
 		return "", fmt.Errorf("HKP lookup failed: %w", err)
 	}
@@ -1142,7 +1154,7 @@ func (c *ComposerApp) LookupHKP(email string) (string, error) {
 		return "", nil
 	}
 
-	if err := c.pgpStore.CacheSenderKey(email, armored, "hkp"); err != nil {
+	if err := c.pgpStore.CacheSenderKeyVerified(email, armored, "hkp", match); err != nil {
 		return armored, nil
 	}
 
@@ -1159,7 +1171,9 @@ func (c *ComposerApp) LookupPGPKey(email string) (string, error) {
 		return "", nil
 	}
 
-	if err := c.pgpStore.CacheSenderKey(email, result.Armored, result.Source); err != nil {
+	// A key that does not carry the address is kept but flagged so the
+	// composer can warn before encrypting to it (security report item 12).
+	if err := c.pgpStore.CacheSenderKeyVerified(email, result.Armored, result.Source, result.AddressMatch); err != nil {
 		return result.Armored, nil
 	}
 

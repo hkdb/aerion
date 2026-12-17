@@ -1,6 +1,7 @@
 package app
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -136,8 +137,10 @@ func (a *App) DownloadAttachment(attachmentID, savePath string) (string, error) 
 	return localPath, nil
 }
 
-// OpenAttachment downloads (if needed) and opens an attachment with the default application
-func (a *App) OpenAttachment(attachmentID string) error {
+// OpenAttachment downloads (if needed) and opens an attachment with the
+// default application. confirmed must be true to open a file type the OS
+// would run as a program (see IsDangerousAttachmentName); the UI asks first.
+func (a *App) OpenAttachment(attachmentID string, confirmed bool) error {
 	// Download if not already downloaded
 	localPath, err := a.DownloadAttachment(attachmentID, "")
 	if err != nil {
@@ -145,8 +148,19 @@ func (a *App) OpenAttachment(attachmentID string) error {
 	}
 
 	// Open with default application using runtime
-	return a.openFile(localPath)
+	return a.openFile(localPath, confirmed)
 }
+
+// IsDangerousAttachmentName reports whether a file with this name would be
+// handed to the OS as a program or script when opened, so the UI can ask
+// for confirmation before downloading and opening it.
+func (a *App) IsDangerousAttachmentName(filename string) bool {
+	return email.IsDangerousFilename(filename)
+}
+
+// ErrDangerousAttachment is returned when a program-like file is opened
+// without confirmation.
+var ErrDangerousAttachment = errors.New("this file type can run programs on this computer; confirm before opening")
 
 // SaveAttachmentAs shows a Save As dialog and saves the attachment to the user-selected location
 // Returns the path where the file was saved, or empty string if cancelled
@@ -174,7 +188,7 @@ func (a *App) SaveAttachmentAs(attachmentID string) (string, error) {
 
 	// In Flatpak, use portal save dialog (Wails GTK dialog doesn't route through portal)
 	if platform.IsFlatpak() {
-		savePath, err := platform.PortalSaveFile("Save Attachment", att.Filename, defaultDir)
+		savePath, err := platform.PortalSaveFile("Save Attachment", email.SafeFilename(att.Filename), defaultDir)
 		if err != nil {
 			log.Error().Err(err).Msg("Failed to show portal save dialog")
 			return "", fmt.Errorf("failed to show save dialog: %w", err)
@@ -190,7 +204,7 @@ func (a *App) SaveAttachmentAs(attachmentID string) (string, error) {
 	// Native: use Wails dialog
 	savePath, err := wailsRuntime.SaveFileDialog(a.ctx, wailsRuntime.SaveDialogOptions{
 		DefaultDirectory: defaultDir,
-		DefaultFilename:  att.Filename,
+		DefaultFilename:  email.SafeFilename(att.Filename),
 		Title:            "Save Attachment",
 	})
 	if err != nil {
@@ -219,7 +233,13 @@ func (a *App) SaveAttachmentAs(attachmentID string) (string, error) {
 }
 
 // openFile opens a file with the system default application
-func (a *App) openFile(path string) error {
+func (a *App) openFile(path string, allowDangerous bool) error {
+	// Never hand a program or script to the OS without the user having
+	// confirmed it — the frontend asks via IsDangerousAttachmentName first.
+	if !allowDangerous && email.IsDangerousFilename(filepath.Base(path)) {
+		return fmt.Errorf("%s: %w", filepath.Base(path), ErrDangerousAttachment)
+	}
+
 	if runtime.GOOS == "linux" && platform.IsFlatpak() {
 		if platform.IsDocPortalPath(path) {
 			wailsRuntime.EventsEmit(a.ctx, "flatpak:filesystem-dialog")
@@ -245,7 +265,7 @@ func (a *App) openFile(path string) error {
 		return fmt.Errorf("unsupported platform: %s", runtime.GOOS)
 	}
 
-	return cmd.Start()
+	return startDetached(cmd)
 }
 
 // validateOpenPath checks that the path is under an allowed root directory
@@ -288,12 +308,13 @@ func (a *App) validateOpenPath(path string) error {
 	return fmt.Errorf("path %q is outside allowed directories", path)
 }
 
-// OpenFile opens a file with the system default application (exposed to frontend)
-func (a *App) OpenFile(path string) error {
+// OpenFile opens a file with the system default application (exposed to
+// frontend). confirmed must be true for program-like file types.
+func (a *App) OpenFile(path string, confirmed bool) error {
 	if err := a.validateOpenPath(path); err != nil {
 		return err
 	}
-	return a.openFile(path)
+	return a.openFile(path, confirmed)
 }
 
 // OpenFolder opens the folder containing a file in the system file manager
@@ -322,7 +343,7 @@ func (a *App) OpenFolder(path string) error {
 		return fmt.Errorf("unsupported platform: %s", runtime.GOOS)
 	}
 
-	return cmd.Start()
+	return startDetached(cmd)
 }
 
 // SaveAllAttachments shows a folder picker and saves all attachments from a message to that folder
@@ -398,7 +419,7 @@ func (a *App) SaveAllAttachments(messageID string) (string, error) {
 			continue
 		}
 
-		savePath := filepath.Join(saveDir, att.Filename)
+		savePath := email.UniquePath(saveDir, email.SafeFilename(att.Filename))
 		_, err = downloader.SaveAttachment(att, content, savePath)
 		if err != nil {
 			log.Warn().Err(err).Str("filename", att.Filename).Msg("Failed to save attachment")
@@ -467,13 +488,16 @@ func (a *App) decryptMessageBody(msg *message.Message) ([]byte, error) {
 			innerBytes = decrypted
 		}
 
-		// Unwrap signature if present
+		// Drop the protected-headers wrapper (#174), unwrap signature if
+		// present, then drop the wrapper the signed part may carry
+		innerBytes, _ = pgp.StripProtectedHeaders(innerBytes)
 		ct := extractContentType(innerBytes)
 		if pgp.IsPGPSigned(ct) {
 			_, unwrapped := a.pgpVerifier.VerifyAndUnwrap(innerBytes)
 			if unwrapped != nil {
 				innerBytes = unwrapped
 			}
+			innerBytes, _ = pgp.StripProtectedHeaders(innerBytes)
 		}
 
 		return innerBytes, nil
@@ -509,8 +533,11 @@ func (a *App) DownloadEncryptedAttachment(messageID, filename, savePath string) 
 		return "", fmt.Errorf("failed to extract attachment from decrypted message: %w", err)
 	}
 
-	// Create a temporary attachment record for SaveAttachment
+	// Temporary attachment record for SaveAttachment. MessageID picks the
+	// per-message folder; without it SaveAttachment used to panic on the
+	// default-path branch, so Open never completed (security report item 25).
 	att := &message.Attachment{
+		MessageID:   messageID,
 		Filename:    filename,
 		ContentType: "application/octet-stream",
 		Size:        len(content),
@@ -535,7 +562,7 @@ func (a *App) SaveEncryptedAttachmentAs(messageID, filename string) (string, err
 
 	// In Flatpak, use portal save dialog (Wails GTK dialog doesn't route through portal)
 	if platform.IsFlatpak() {
-		savePath, err := platform.PortalSaveFile("Save Attachment", filename, defaultDir)
+		savePath, err := platform.PortalSaveFile("Save Attachment", email.SafeFilename(filename), defaultDir)
 		if err != nil {
 			return "", fmt.Errorf("failed to show save dialog: %w", err)
 		}
@@ -549,7 +576,7 @@ func (a *App) SaveEncryptedAttachmentAs(messageID, filename string) (string, err
 	// Native: use Wails dialog
 	savePath, err := wailsRuntime.SaveFileDialog(a.ctx, wailsRuntime.SaveDialogOptions{
 		DefaultDirectory: defaultDir,
-		DefaultFilename:  filename,
+		DefaultFilename:  email.SafeFilename(filename),
 		Title:            "Save Attachment",
 	})
 	if err != nil {
@@ -563,13 +590,14 @@ func (a *App) SaveEncryptedAttachmentAs(messageID, filename string) (string, err
 	return a.DownloadEncryptedAttachment(messageID, filename, savePath)
 }
 
-// OpenEncryptedAttachment decrypts an encrypted message, extracts and opens an attachment.
-func (a *App) OpenEncryptedAttachment(messageID, filename string) error {
+// OpenEncryptedAttachment decrypts an encrypted message, extracts and opens
+// an attachment. confirmed must be true for program-like file types.
+func (a *App) OpenEncryptedAttachment(messageID, filename string, confirmed bool) error {
 	localPath, err := a.DownloadEncryptedAttachment(messageID, filename, "")
 	if err != nil {
 		return err
 	}
-	return a.openFile(localPath)
+	return a.openFile(localPath, confirmed)
 }
 
 // SaveAllEncryptedAttachments shows a folder picker and saves all attachments from an encrypted message.
@@ -639,7 +667,7 @@ func (a *App) SaveAllEncryptedAttachments(messageID string) (string, error) {
 			continue
 		}
 
-		savePath := filepath.Join(saveDir, att.Filename)
+		savePath := email.UniquePath(saveDir, email.SafeFilename(att.Filename))
 		_, err = downloader.SaveAttachment(att, content, savePath)
 		if err != nil {
 			log.Warn().Err(err).Str("filename", att.Filename).Msg("Failed to save encrypted attachment")
@@ -658,7 +686,7 @@ func (a *App) saveAllAttachmentsViaPortal(messageID string, attachments []*messa
 
 	filenames := make([]string, len(attachments))
 	for i, att := range attachments {
-		filenames[i] = att.Filename
+		filenames[i] = email.SafeFilename(att.Filename)
 	}
 
 	savePaths, err := platform.PortalSaveFiles("Save All Attachments", filenames, defaultDir)
@@ -719,7 +747,7 @@ func (a *App) saveAllEncryptedAttachmentsViaPortal(attachments []*message.Attach
 
 	filenames := make([]string, len(attachments))
 	for i, att := range attachments {
-		filenames[i] = att.Filename
+		filenames[i] = email.SafeFilename(att.Filename)
 	}
 
 	savePaths, err := platform.PortalSaveFiles("Save All Attachments", filenames, defaultDir)

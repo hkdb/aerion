@@ -118,10 +118,6 @@ export function Calendar_LogFrontend(arg1, arg2) {
   return window['go']['app']['App']['Calendar_LogFrontend'](arg1, arg2);
 }
 
-export function Calendar_OpenURL(arg1) {
-  return window['go']['app']['App']['Calendar_OpenURL'](arg1);
-}
-
 export function Calendar_QueryFreeBusy(arg1, arg2, arg3, arg4) {
   return window['go']['app']['App']['Calendar_QueryFreeBusy'](arg1, arg2, arg3, arg4);
 }
@@ -156,6 +152,10 @@ export function Calendar_SetOrganizerIdentity(arg1, arg2) {
 
 export function Calendar_SetSyncInterval(arg1, arg2) {
   return window['go']['app']['App']['Calendar_SetSyncInterval'](arg1, arg2);
+}
+
+export function Calendar_SetTimeFormat(arg1) {
+  return window['go']['app']['App']['Calendar_SetTimeFormat'](arg1);
 }
 
 export function Calendar_SyncAllSources() {
@@ -478,6 +478,10 @@ export function GetConversations(arg1, arg2, arg3, arg4, arg5, arg6) {
   return window['go']['app']['App']['GetConversations'](arg1, arg2, arg3, arg4, arg5, arg6);
 }
 
+export function GetCredentialStorageMode() {
+  return window['go']['app']['App']['GetCredentialStorageMode']();
+}
+
 export function GetCustomOAuthAccounts() {
   return window['go']['app']['App']['GetCustomOAuthAccounts']();
 }
@@ -622,6 +626,10 @@ export function GetPGPEncryptPolicy(arg1) {
   return window['go']['app']['App']['GetPGPEncryptPolicy'](arg1);
 }
 
+export function GetPGPHideSubject(arg1) {
+  return window['go']['app']['App']['GetPGPHideSubject'](arg1);
+}
+
 export function GetPGPKeyForEmail(arg1, arg2) {
   return window['go']['app']['App']['GetPGPKeyForEmail'](arg1, arg2);
 }
@@ -746,6 +754,10 @@ export function GetUnifiedInboxUnreadCount() {
   return window['go']['app']['App']['GetUnifiedInboxUnreadCount']();
 }
 
+export function GetUnverifiedRecipientPGPKeys(arg1) {
+  return window['go']['app']['App']['GetUnverifiedRecipientPGPKeys'](arg1);
+}
+
 export function HasPGPKey(arg1) {
   return window['go']['app']['App']['HasPGPKey'](arg1);
 }
@@ -784,6 +796,10 @@ export function ImportSMIMECertificateFromPathBER(arg1, arg2, arg3) {
 
 export function InitiateShutdown() {
   return window['go']['app']['App']['InitiateShutdown']();
+}
+
+export function IsDangerousAttachmentName(arg1) {
+  return window['go']['app']['App']['IsDangerousAttachmentName'](arg1);
 }
 
 export function IsExtensionEnabled(arg1) {
@@ -922,20 +938,20 @@ export function NotifyStartupComplete() {
   return window['go']['app']['App']['NotifyStartupComplete']();
 }
 
-export function OpenAttachment(arg1) {
-  return window['go']['app']['App']['OpenAttachment'](arg1);
+export function OpenAttachment(arg1, arg2) {
+  return window['go']['app']['App']['OpenAttachment'](arg1, arg2);
 }
 
 export function OpenComposerWindow(arg1, arg2, arg3, arg4, arg5) {
   return window['go']['app']['App']['OpenComposerWindow'](arg1, arg2, arg3, arg4, arg5);
 }
 
-export function OpenEncryptedAttachment(arg1, arg2) {
-  return window['go']['app']['App']['OpenEncryptedAttachment'](arg1, arg2);
+export function OpenEncryptedAttachment(arg1, arg2, arg3) {
+  return window['go']['app']['App']['OpenEncryptedAttachment'](arg1, arg2, arg3);
 }
 
-export function OpenFile(arg1) {
-  return window['go']['app']['App']['OpenFile'](arg1);
+export function OpenFile(arg1, arg2) {
+  return window['go']['app']['App']['OpenFile'](arg1, arg2);
 }
 
 export function OpenFolder(arg1) {
@@ -1190,6 +1206,10 @@ export function SetPGPEncryptPolicy(arg1, arg2) {
   return window['go']['app']['App']['SetPGPEncryptPolicy'](arg1, arg2);
 }
 
+export function SetPGPHideSubject(arg1, arg2) {
+  return window['go']['app']['App']['SetPGPHideSubject'](arg1, arg2);
+}
+
 export function SetPGPSignPolicy(arg1, arg2) {
   return window['go']['app']['App']['SetPGPSignPolicy'](arg1, arg2);
 }
@@ -1316,6 +1336,10 @@ export function TestSMTPConnection(arg1, arg2, arg3, arg4, arg5, arg6) {
 
 export function Trash(arg1) {
   return window['go']['app']['App']['Trash'](arg1);
+}
+
+export function TrustRecipientPGPKey(arg1) {
+  return window['go']['app']['App']['TrustRecipientPGPKey'](arg1);
 }
 
 export function Undo() {

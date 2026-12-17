@@ -11,7 +11,7 @@
   import { cn } from '$lib/utils'
   import { Button } from '$lib/components/ui/button'
   // @ts-ignore - wailsjs path
-  import { OpenURL } from '../../../wailsjs/go/app/App.js'
+  import { openExternalURL } from '$lib/components/kit/openExternal'
   import { _ } from '$lib/i18n'
   import { dialogGuardOpen, dialogGuardClose } from '$lib/stores/dialogGuard'
 
@@ -32,12 +32,13 @@
   })
 
   const CHANGELOG_URL = 'https://github.com/hkdb/aerion/blob/main/CHANGELOG.md'
+  // GitHub handles credited in the body; each renders as a link to the profile.
+  const SECURITY_REPORTERS = ['ByAldon', 'PineappleEmperor', 'satyakommula96']
 
-  // Open external links via the backend OpenURL: on Linux it tries the OpenURI
-  // portal first, so links work inside the Flatpak sandbox (where xdg-open —
-  // and thus Wails' BrowserOpenURL — can't reach the host browser).
+  // External links go through the kit's single hardened opener (backend
+  // allowlist, portal-first on Linux so links work inside the Flatpak).
   function openExternal(url: string) {
-    OpenURL(url).catch((err: unknown) => console.error('Failed to open URL:', err))
+    openExternalURL(url).catch((err: unknown) => console.error('Failed to open URL:', err))
   }
 </script>
 
@@ -59,15 +60,23 @@
       </div>
 
       <div class="space-y-4 max-h-[60vh] overflow-y-auto text-sm">
-        <p>🚀 Welcome to Aerion v0.3.6!</p>
+        <p>🚀 Welcome to Aerion v0.3.7!</p>
 
-        <p>v0.3.6 is mostly a maintenance release. Here are the highlights of the release:</p>
+        <p>v0.3.7 is a majority security release that also includes some small additions and fixes. Here are the highlights of the release:</p>
 
         <ul class="list-disc pl-6 space-y-1">
-          <li>⚗️ Scheduled Sync reworked</li>
-          <li>📖 Translations added for Portuguese (BR), Japanese, and Turkish</li>
-          <li>✅ Added Turkish spellcheck</li>
-          <li>✏️ Signature edit and render improvements</li>
+          <li>⚗️ Pane borders only highlight on keyboard navigations now</li>
+          <li>✅ Added Spanish, Polish, and Brazillian Portuguese spell-check dictionaries</li>
+          <li>📖 Hovering over a sender or recipient will now show the address in hint</li>
+          <li>
+            ✏️ 29 security fixes - reported by
+            {#each SECURITY_REPORTERS as handle, i (handle)}{i === 0 ? ' ' : i === SECURITY_REPORTERS.length - 1 ? ', and ' : ', '}<button
+                type="button"
+                class="text-primary hover:underline focus:outline-none focus-visible:outline-none focus:ring-0"
+                onclick={() => openExternal(`https://github.com/${handle}`)}
+              >@{handle}</button>{/each}
+          </li>
+          <li>⏳ Calendar: Unified configurable time format (12 hr vs 24 hr)</li>
           <li>🐛 Bug fixes and other improvements</li>
         </ul>
 

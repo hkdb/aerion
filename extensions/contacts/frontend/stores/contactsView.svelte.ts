@@ -35,6 +35,9 @@ let contacts = $state<v1.Contact[]>([])
 let detail = $state<v1.Contact | null>(null)
 let loading = $state<boolean>(false)
 let hasMore = $state<boolean>(false)
+// Raw record offset for the next page — reported by the backend, never
+// derived from contacts.length: the "All" view dedupes, so the two differ (#529).
+let nextOffset = $state<number>(0)
 let loadingMore = $state<boolean>(false)
 
 export const contactsView = {
@@ -79,18 +82,22 @@ export function setSearchQuery(q: string): void {
 }
 
 // Browse page size. Pages are appended via loadMoreContacts() — a fixed
-// 200-row single fetch silently truncated large addressbooks (#278).
+// 200-row single fetch silently truncated large addressbooks (#278). The
+// backend reports hasMore and the next raw offset; a short page is not a
+// signal of the end because the "All" view dedupes (#529).
 const BROWSE_PAGE_SIZE = 200
 
 export async function reloadContacts(): Promise<void> {
   loading = true
   try {
-    const page = await ListContactsForBrowse(searchQuery, selectedSourceId, BROWSE_PAGE_SIZE, 0) || []
-    contacts = page
-    hasMore = page.length === BROWSE_PAGE_SIZE
+    const page = await ListContactsForBrowse(searchQuery, selectedSourceId, BROWSE_PAGE_SIZE, 0)
+    contacts = page?.contacts ?? []
+    nextOffset = page?.nextOffset ?? 0
+    hasMore = page?.hasMore ?? false
   } catch (err) {
     console.error('Failed to list contacts for browse:', err)
     contacts = []
+    nextOffset = 0
     hasMore = false
   } finally {
     loading = false
@@ -98,14 +105,15 @@ export async function reloadContacts(): Promise<void> {
 }
 
 // Fetch the next page and append. No-op while a page is in flight or when
-// the last fetch came back short (nothing more to load).
+// the backend reported nothing more to load.
 export async function loadMoreContacts(): Promise<void> {
   if (loadingMore || !hasMore) return
   loadingMore = true
   try {
-    const page = await ListContactsForBrowse(searchQuery, selectedSourceId, BROWSE_PAGE_SIZE, contacts.length) || []
-    contacts = [...contacts, ...page]
-    hasMore = page.length === BROWSE_PAGE_SIZE
+    const page = await ListContactsForBrowse(searchQuery, selectedSourceId, BROWSE_PAGE_SIZE, nextOffset)
+    contacts = [...contacts, ...(page?.contacts ?? [])]
+    nextOffset = page?.nextOffset ?? nextOffset
+    hasMore = page?.hasMore ?? false
   } catch (err) {
     console.error('Failed to load more contacts:', err)
   } finally {

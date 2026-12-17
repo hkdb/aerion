@@ -263,16 +263,24 @@ mark {
   transform: translateX(0);
 }
 
+/* The hidden viewer is slid off-screen AND made invisible: visibility:hidden
+   takes it out of the Tab order and makes .focus() on its children a no-op, so
+   the overflow-hidden layout container can never be scrolled onto it (#510).
+   The delayed visibility transition keeps the slide-out animation; slide-in
+   becomes visible immediately. */
 .responsive-viewer-overlay {
   position: absolute;
   inset: 0;
   z-index: 30;
   transform: translateX(100%);
-  transition: transform 0.25s ease-out;
+  visibility: hidden;
+  transition: transform 0.25s ease-out, visibility 0s linear 0.25s;
 }
 
 .responsive-viewer-visible {
   transform: translateX(0);
+  visibility: visible;
+  transition: transform 0.25s ease-out, visibility 0s;
 }
 
 .responsive-scrim {

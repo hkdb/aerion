@@ -36,9 +36,9 @@ flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flat
 Install required runtimes and SDKs:
 
 ```bash
-flatpak install flathub org.gnome.Platform//50 org.gnome.Sdk//50
-flatpak install flathub org.freedesktop.Sdk.Extension.golang//25.08
-flatpak install flathub org.freedesktop.Sdk.Extension.node24//25.08
+flatpak install flathub org.gnome.Platform//51 org.gnome.Sdk//51
+flatpak install flathub org.freedesktop.Sdk.Extension.golang//26.08
+flatpak install flathub org.freedesktop.Sdk.Extension.node24//26.08
 ```
 
 ## Building Locally

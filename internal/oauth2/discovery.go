@@ -15,9 +15,11 @@ import (
 // Metadata document that Aerion needs to build a custom ("bring your own app") flow.
 // Field names use the document's snake_case keys (OIDC Discovery / RFC 8414).
 type OIDCDiscovery struct {
+	Issuer                string `json:"issuer"`
 	AuthorizationEndpoint string `json:"authorization_endpoint"`
 	TokenEndpoint         string `json:"token_endpoint"`
 	UserinfoEndpoint      string `json:"userinfo_endpoint"`
+	RevocationEndpoint    string `json:"revocation_endpoint"`
 }
 
 // discoveryPaths are tried in order: OIDC Discovery first, then RFC 8414's OAuth
@@ -42,9 +44,7 @@ func DiscoverOIDC(ctx context.Context, issuer string) (OIDCDiscovery, error) {
 	if err != nil || u.Host == "" {
 		return OIDCDiscovery{}, fmt.Errorf("invalid issuer URL")
 	}
-	host := u.Hostname()
-	isLoopback := host == "localhost" || host == "127.0.0.1" || host == "::1"
-	if u.Scheme != "https" && !(u.Scheme == "http" && isLoopback) {
+	if u.Scheme != "https" && !(u.Scheme == "http" && isLoopbackHost(u.Hostname())) {
 		return OIDCDiscovery{}, fmt.Errorf("issuer URL must use https")
 	}
 
@@ -60,9 +60,19 @@ func DiscoverOIDC(ctx context.Context, issuer string) (OIDCDiscovery, error) {
 			lastErr = fmt.Errorf("discovery document is missing an authorization or token endpoint")
 			continue
 		}
+		// A document advertising plaintext endpoints is refused (item 17)
+		if verr := doc.validateEndpoints(); verr != nil {
+			lastErr = fmt.Errorf("discovery document rejected: %w", verr)
+			continue
+		}
 		return doc, nil
 	}
 	return OIDCDiscovery{}, fmt.Errorf("OIDC discovery failed: %w", lastErr)
+}
+
+// validateEndpoints applies the endpoint scheme policy to a discovery document.
+func (d OIDCDiscovery) validateEndpoints() error {
+	return CustomProviderConfig(d.AuthorizationEndpoint, d.TokenEndpoint, d.UserinfoEndpoint, nil, "x", "", d.Issuer, d.RevocationEndpoint).ValidateEndpoints()
 }
 
 func fetchDiscovery(ctx context.Context, client *http.Client, endpoint string) (OIDCDiscovery, error) {

@@ -211,8 +211,19 @@ func (s *AttachmentStore) CreateBatch(attachments []*Attachment) error {
 	}
 	defer stmt.Close()
 
+	// Reconcile against rows the message already has (a body re-fetch:
+	// self-heal retry, failed body write, on-demand overlapping background).
+	// Matched rows are left alone so a downloaded file keeps its row, ID and
+	// local path; only genuinely new ones are inserted and only rows nothing
+	// matched are removed. Force resync still wipes per folder before it
+	// gets here, so that path is a plain insert (#482).
+	toInsert, stale, err := reconcileExisting(tx, attachments)
+	if err != nil {
+		return err
+	}
+
 	log := logging.WithComponent("attachment_store")
-	for _, a := range attachments {
+	for _, a := range toInsert {
 		// Only store content for inline attachments to save space
 		var content []byte
 		if a.IsInline && len(a.Content) > 0 {
@@ -220,8 +231,14 @@ func (s *AttachmentStore) CreateBatch(attachments []*Attachment) error {
 		}
 		_, err := stmt.Exec(a.ID, a.MessageID, a.Filename, a.ContentType, a.Size, nullString(a.ContentID), boolToInt(a.IsInline), nullString(a.LocalPath), content)
 		if err != nil {
-			log.Debug().Err(err).Str("filename", a.Filename).Msg("Failed to create attachment in batch")
+			log.Warn().Err(err).Str("filename", a.Filename).Msg("Failed to create attachment in batch")
 			// Continue with other attachments
+		}
+	}
+
+	for _, id := range stale {
+		if _, err := tx.Exec("DELETE FROM attachments WHERE id = ?", id); err != nil {
+			log.Warn().Err(err).Str("id", id).Msg("Failed to delete stale attachment row")
 		}
 	}
 
@@ -229,6 +246,83 @@ func (s *AttachmentStore) CreateBatch(attachments []*Attachment) error {
 		return fmt.Errorf("failed to commit transaction: %w", err)
 	}
 
+	return nil
+}
+
+// existingAttachment is the subset of a stored row needed to match it
+// against a freshly parsed attachment.
+type existingAttachment struct {
+	id        string
+	filename  string
+	contentID string
+	isInline  bool
+	used      bool
+}
+
+// reconcileExisting matches the incoming attachments, per message and in
+// order, against the rows already stored for that message. Each incoming
+// attachment takes the first unused existing row with the same filename,
+// content ID and inline flag (two same-named parts consume one row each)
+// and gets that row's ID copied back so callers see stable IDs. Returns the
+// attachments that need inserting and the IDs of existing rows nothing
+// matched.
+func reconcileExisting(tx *sql.Tx, attachments []*Attachment) (toInsert []*Attachment, stale []string, err error) {
+	byMessage := make(map[string][]*existingAttachment)
+	for _, a := range attachments {
+		if _, seen := byMessage[a.MessageID]; seen {
+			continue
+		}
+		rows, qerr := tx.Query(
+			"SELECT id, filename, content_id, is_inline FROM attachments WHERE message_id = ?",
+			a.MessageID,
+		)
+		if qerr != nil {
+			return nil, nil, fmt.Errorf("failed to load existing attachments: %w", qerr)
+		}
+		var existing []*existingAttachment
+		for rows.Next() {
+			var e existingAttachment
+			var contentID sql.NullString
+			var inline int
+			if serr := rows.Scan(&e.id, &e.filename, &contentID, &inline); serr != nil {
+				rows.Close()
+				return nil, nil, fmt.Errorf("failed to scan existing attachment: %w", serr)
+			}
+			e.contentID = contentID.String
+			e.isInline = inline != 0
+			existing = append(existing, &e)
+		}
+		rows.Close()
+		byMessage[a.MessageID] = existing
+	}
+
+	for _, a := range attachments {
+		match := firstUnusedMatch(byMessage[a.MessageID], a)
+		if match == nil {
+			toInsert = append(toInsert, a)
+			continue
+		}
+		match.used = true
+		a.ID = match.id
+	}
+
+	for _, existing := range byMessage {
+		for _, e := range existing {
+			if !e.used {
+				stale = append(stale, e.id)
+			}
+		}
+	}
+	return toInsert, stale, nil
+}
+
+func firstUnusedMatch(existing []*existingAttachment, a *Attachment) *existingAttachment {
+	for _, e := range existing {
+		if e.used || e.filename != a.Filename || e.contentID != a.ContentID || e.isInline != a.IsInline {
+			continue
+		}
+		return e
+	}
 	return nil
 }
 

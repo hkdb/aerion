@@ -186,8 +186,10 @@ func (v *Verifier) verifyMultipartSigned(raw []byte, params map[string]string) (
 		}, signedContent
 	}
 
-	// Signature verified — extract signer info
-	signerEmail := ExtractEmailFromKey(signer)
+	// Signature verified — extract signer info (deterministic; the viewer
+	// re-picks the From address from SignerEmails when it is on the key)
+	signerEmail := SignerEmail(signer, "")
+	signerEmails := KeyEmails(signer)
 	signerKeyID := fmt.Sprintf("%016X", signer.PrimaryKey.KeyId)
 
 	// Cache the sender's public key
@@ -198,21 +200,37 @@ func (v *Verifier) verifyMultipartSigned(raw []byte, params map[string]string) (
 		return &SignatureResult{
 			Status:       StatusExpiredKey,
 			SignerEmail:  signerEmail,
+			SignerEmails: signerEmails,
 			SignerKeyID:  signerKeyID,
 			ErrorMessage: "signing key has expired",
 		}, signedContent
 	}
 
 	return &SignatureResult{
-		Status:      StatusSigned,
-		SignerEmail: signerEmail,
-		SignerKeyID: signerKeyID,
+		Status:       StatusSigned,
+		SignerEmail:  signerEmail,
+		SignerEmails: signerEmails,
+		SignerKeyID:  signerKeyID,
 	}, signedContent
 }
 
 // buildKeyring creates an openpgp.EntityList from all known keys
 func (v *Verifier) buildKeyring() (openpgp.EntityList, error) {
 	var keyring openpgp.EntityList
+
+	// Own keys first, so mail the user signed (a Bcc or Sent copy) verifies
+	// instead of reporting its own key as unknown
+	ownKeys, err := v.store.ListOwnPublicKeys()
+	if err != nil {
+		return nil, fmt.Errorf("failed to list own keys: %w", err)
+	}
+	for _, armored := range ownKeys {
+		entities, parseErr := ParseArmoredKey(armored)
+		if parseErr != nil {
+			continue
+		}
+		keyring = append(keyring, entities...)
+	}
 
 	// Add all sender keys
 	senderKeys, err := v.store.ListAllSenderKeys()
@@ -338,46 +356,3 @@ func extractHeader(headers []byte, name string) string {
 	return extractHeaderValue(headers, name)
 }
 
-// writeFilteredHeaders writes headers from the original message, excluding
-// Content-Type and Content-Transfer-Encoding (which will be replaced)
-func writeFilteredHeaders(buf *bytes.Buffer, headers []byte) {
-	lines := strings.Split(string(headers), "\n")
-	skipHeaders := map[string]bool{
-		"content-type":              true,
-		"content-transfer-encoding": true,
-		"mime-version":              true,
-	}
-
-	skipContinuation := false
-	for _, line := range lines {
-		line = strings.TrimRight(line, "\r")
-		if len(line) == 0 {
-			continue
-		}
-
-		// Check if this is a continuation line
-		if line[0] == ' ' || line[0] == '\t' {
-			if skipContinuation {
-				continue
-			}
-			buf.WriteString(line + "\r\n")
-			continue
-		}
-
-		// Check if this header should be skipped
-		colonIdx := strings.Index(line, ":")
-		if colonIdx != -1 {
-			headerName := strings.ToLower(strings.TrimSpace(line[:colonIdx]))
-			if skipHeaders[headerName] {
-				skipContinuation = true
-				continue
-			}
-		}
-
-		skipContinuation = false
-		buf.WriteString(line + "\r\n")
-	}
-
-	// Always add MIME-Version for signed messages
-	buf.WriteString("MIME-Version: 1.0\r\n")
-}

@@ -133,7 +133,7 @@ func (ops *composeOps) refreshOAuthToken(accountID string, tokens *credentials.O
 		return nil, fmt.Errorf("custom OAuth provider config missing for account")
 	}
 
-	provider := oauth2.CustomProviderConfig(cfg.AuthURL, cfg.TokenURL, cfg.UserinfoEndpoint, cfg.Scopes, cfg.ClientID, cfg.ClientSecret)
+	provider := oauth2.CustomProviderConfig(cfg.AuthURL, cfg.TokenURL, cfg.UserinfoEndpoint, cfg.Scopes, cfg.ClientID, cfg.ClientSecret, cfg.Issuer, cfg.RevocationEndpoint)
 	return ops.oauth2Manager.RefreshTokenWithProvider(provider, tokens.RefreshToken)
 }
 
@@ -258,52 +258,16 @@ func (ops *composeOps) hasPGPKey(accountID string) bool {
 	return err == nil && key != nil && !key.IsExpired
 }
 
-// shouldSignMessage determines whether a message should be S/MIME signed.
-func (ops *composeOps) shouldSignMessage(accountID string, perMessageOverride bool) bool {
+// cryptoRequested reports whether a signing or encryption step was asked
+// for: by the per-message toggle, or by an "always" account policy. It
+// deliberately does not check whether a certificate or key exists — when a
+// step is requested it runs, and a missing or expired certificate fails the
+// send with a clear error instead of silently producing plaintext.
+func cryptoRequested(policy string, policyErr error, perMessageOverride bool) bool {
 	if perMessageOverride {
-		return ops.hasSMIMECertificate(accountID)
+		return true
 	}
-	policy, err := ops.smimeStore.GetSignPolicy(accountID)
-	if err != nil || policy != "always" {
-		return false
-	}
-	return ops.hasSMIMECertificate(accountID)
-}
-
-// shouldEncryptMessage determines whether a message should be S/MIME encrypted.
-func (ops *composeOps) shouldEncryptMessage(accountID string, perMessageOverride bool) bool {
-	if perMessageOverride {
-		return ops.hasSMIMECertificate(accountID)
-	}
-	policy, err := ops.smimeStore.GetEncryptPolicy(accountID)
-	if err != nil || policy != "always" {
-		return false
-	}
-	return ops.hasSMIMECertificate(accountID)
-}
-
-// shouldPGPSignMessage determines whether a message should be PGP signed.
-func (ops *composeOps) shouldPGPSignMessage(accountID string, perMessageOverride bool) bool {
-	if perMessageOverride {
-		return ops.hasPGPKey(accountID)
-	}
-	policy, err := ops.pgpStore.GetSignPolicy(accountID)
-	if err != nil || policy != "always" {
-		return false
-	}
-	return ops.hasPGPKey(accountID)
-}
-
-// shouldPGPEncryptMessage determines whether a message should be PGP encrypted.
-func (ops *composeOps) shouldPGPEncryptMessage(accountID string, perMessageOverride bool) bool {
-	if perMessageOverride {
-		return ops.hasPGPKey(accountID)
-	}
-	policy, err := ops.pgpStore.GetEncryptPolicy(accountID)
-	if err != nil || policy != "always" {
-		return false
-	}
-	return ops.hasPGPKey(accountID)
+	return policyErr == nil && policy == "always"
 }
 
 // sendMessage performs the full send flow: build RFC822, sign, encrypt, SMTP send,
@@ -347,7 +311,8 @@ func (ops *composeOps) sendMessage(ctx context.Context, accountID string, msg sm
 	fromEmail := msg.From.Address
 
 	// S/MIME signing (if configured for this account/message)
-	if ops.shouldSignMessage(accountID, msg.SignMessage) {
+	smimeSignPolicy, smimeSignErr := ops.smimeStore.GetSignPolicy(accountID)
+	if cryptoRequested(smimeSignPolicy, smimeSignErr, msg.SignMessage) {
 		signedMsg, signErr := ops.smimeSigner.SignMessage(accountID, fromEmail, rawMsg)
 		if signErr != nil {
 			return nil, fmt.Errorf("failed to sign message: %w", signErr)
@@ -357,7 +322,8 @@ func (ops *composeOps) sendMessage(ctx context.Context, accountID string, msg sm
 	}
 
 	// S/MIME encryption (if configured) — sign-then-encrypt per RFC 5751
-	if ops.shouldEncryptMessage(accountID, msg.EncryptMessage) {
+	smimeEncPolicy, smimeEncErr := ops.smimeStore.GetEncryptPolicy(accountID)
+	if cryptoRequested(smimeEncPolicy, smimeEncErr, msg.EncryptMessage) {
 		encryptedMsg, encErr := ops.smimeEncryptor.EncryptMessage(accountID, fromEmail, msg.AllRecipients(), rawMsg)
 		if encErr != nil {
 			return nil, fmt.Errorf("failed to encrypt message: %w", encErr)
@@ -366,9 +332,16 @@ func (ops *composeOps) sendMessage(ctx context.Context, accountID string, msg sm
 		log.Info().Str("accountID", accountID).Msg("Message encrypted with S/MIME")
 	}
 
+	// PGP encryption decision is needed before signing: the signer tags a
+	// signed-only payload with RFC 9788 hp="clear", which must not appear
+	// inside an encrypted envelope.
+	pgpEncPolicy, pgpEncErr := ops.pgpStore.GetEncryptPolicy(accountID)
+	pgpEncrypt := !msg.EncryptMessage && cryptoRequested(pgpEncPolicy, pgpEncErr, msg.PGPEncryptMessage)
+
 	// PGP signing (mutually exclusive with S/MIME — only if S/MIME sign was not applied)
-	if !msg.SignMessage && ops.shouldPGPSignMessage(accountID, msg.PGPSignMessage) {
-		signedMsg, signErr := ops.pgpSigner.SignMessage(accountID, fromEmail, rawMsg)
+	pgpSignPolicy, pgpSignErr := ops.pgpStore.GetSignPolicy(accountID)
+	if !msg.SignMessage && cryptoRequested(pgpSignPolicy, pgpSignErr, msg.PGPSignMessage) {
+		signedMsg, signErr := ops.pgpSigner.SignMessage(accountID, fromEmail, rawMsg, pgpEncrypt)
 		if signErr != nil {
 			return nil, fmt.Errorf("failed to PGP sign message: %w", signErr)
 		}
@@ -377,7 +350,7 @@ func (ops *composeOps) sendMessage(ctx context.Context, accountID string, msg sm
 	}
 
 	// PGP encryption (mutually exclusive with S/MIME — only if S/MIME encrypt was not applied)
-	if !msg.EncryptMessage && ops.shouldPGPEncryptMessage(accountID, msg.PGPEncryptMessage) {
+	if pgpEncrypt {
 		encryptedMsg, encErr := ops.pgpEncryptor.EncryptMessage(accountID, fromEmail, msg.AllRecipients(), rawMsg)
 		if encErr != nil {
 			return nil, fmt.Errorf("failed to PGP encrypt message: %w", encErr)
@@ -386,53 +359,9 @@ func (ops *composeOps) sendMessage(ctx context.Context, accountID string, msg sm
 		log.Info().Str("accountID", accountID).Msg("Message encrypted with PGP")
 	}
 
-	// Create SMTP client config
-	smtpConfig := smtp.DefaultConfig()
-	smtpConfig.Host = acc.SMTPHost
-	smtpConfig.Port = acc.SMTPPort
-	smtpConfig.Security = smtp.SecurityType(acc.SMTPSecurity)
-	smtpConfig.AuthMechanism = string(acc.EffectiveSMTPAuthMechanism())
-	smtpConfig.Username = acc.Username
-	// Shared mailboxes authenticate SMTP with the parent account's username
-	if acc.SharedMailboxParentID != "" {
-		parent, parentErr := ops.accountStore.Get(acc.SharedMailboxParentID)
-		if parentErr == nil && parent != nil {
-			smtpConfig.Username = parent.Username
-		}
-	}
-	// Separate SMTP credentials override (Generic provider; gated by
-	// non-empty SMTPUsername at the model layer). Doesn't apply to OAuth
-	// accounts — those keep the bearer-token path below.
-	smtpUsesSeparateCreds := acc.SMTPUsername != "" && acc.AuthType != account.AuthOAuth2
-	if smtpUsesSeparateCreds {
-		smtpConfig.Username = acc.SMTPUsername
-	}
-	smtpConfig.TLSConfig = certificate.BuildTLSConfig(acc.SMTPHost, ops.certStore)
-
-	// Handle authentication based on auth type
-	switch acc.AuthType {
-	case account.AuthOAuth2:
-		tokens, tokenErr := ops.getValidOAuthToken(ctx, accountID)
-		if tokenErr != nil {
-			return nil, fmt.Errorf("failed to get OAuth token: %w", tokenErr)
-		}
-		smtpConfig.AuthType = smtp.AuthTypeOAuth2
-		smtpConfig.AccessToken = tokens.AccessToken
-	default:
-		smtpConfig.AuthType = smtp.AuthTypePassword
-		if smtpUsesSeparateCreds {
-			password, passErr := ops.credStore.GetSMTPPassword(accountID)
-			if passErr != nil {
-				return nil, fmt.Errorf("failed to get SMTP password: %w", passErr)
-			}
-			smtpConfig.Password = password
-			break
-		}
-		password, passErr := ops.credStore.GetPassword(accountID)
-		if passErr != nil {
-			return nil, fmt.Errorf("failed to get password: %w", passErr)
-		}
-		smtpConfig.Password = password
+	smtpConfig, err := ops.getSMTPConfig(ctx, accountID, acc)
+	if err != nil {
+		return nil, err
 	}
 
 	client := smtp.NewClient(smtpConfig)
@@ -763,10 +692,13 @@ func (a *App) PrepareReply(messageID, mode string) (*smtp.ComposeMessage, error)
 		quotedHTML = "<p>" + strings.ReplaceAll(escapeHTML(msg.BodyText), "\n", "<br>") + "</p>"
 	}
 
-	// Block remote images in quoted content to prevent tracking pixels.
-	// Original URLs are preserved in data-original-src for restoration on send.
-	// The frontend can unblock them if the sender is in the image allowlist.
-	quotedHTML = email.BlockRemoteImages(quotedHTML)
+	// Re-sanitise and block remote images in quoted content. The stored body
+	// was sanitised at ingest, but possibly under an older policy; the
+	// composer has no CSP, so the current inline-style allowlist must apply
+	// before the quote reaches TipTap (security report item 15). Original
+	// <img> URLs are preserved in data-original-src for restoration on send;
+	// the frontend can unblock them if the sender is in the image allowlist.
+	quotedHTML = sharedSanitizer.SanitizeWithRemoteImageBlocking(quotedHTML)
 
 	// Plaintext quote source: prefer the original's text part, but fall back to
 	// deriving it from HTML so HTML-only originals still produce a real quote

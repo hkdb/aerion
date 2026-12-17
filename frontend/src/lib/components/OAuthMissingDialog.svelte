@@ -9,7 +9,7 @@
   import Switch from '$lib/components/ui/switch/Switch.svelte'
   import Icon from '@iconify/svelte'
   // @ts-ignore - wailsjs path
-  import { BrowserOpenURL } from '../../../wailsjs/runtime/runtime'
+  import { openExternalURL } from '$lib/components/kit/openExternal'
   import { _ } from '$lib/i18n'
   import { dialogGuardOpen, dialogGuardClose } from '$lib/stores/dialogGuard'
 
@@ -56,7 +56,7 @@
   }
 
   function openInstallDocs() {
-    BrowserOpenURL(INSTALL_URL)
+    openExternalURL(INSTALL_URL).catch((err: unknown) => console.error('Failed to open URL:', err))
   }
 </script>
 

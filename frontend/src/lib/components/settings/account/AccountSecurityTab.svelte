@@ -29,6 +29,8 @@
     SetPGPSignPolicy,
     GetPGPEncryptPolicy,
     SetPGPEncryptPolicy,
+    GetPGPHideSubject,
+    SetPGPHideSubject,
     ListPGPSenderKeys,
     DeletePGPSenderKey,
     PickPGPKeyFile,
@@ -76,6 +78,7 @@
   let pgpSenderKeys = $state<pgp.SenderKey[]>([])
   let pgpSignPolicy = $state('never')
   let pgpEncryptPolicy = $state('never')
+  let pgpHideSubject = $state(true)
   let pgpImporting = $state(false)
 
   // PGP import dialog state
@@ -112,7 +115,7 @@
   async function loadData() {
     loading = true
     try {
-      const [certs, sPolicy, ePolicy, senderCertList, pKeys, pgpSPolicy, pgpEPolicy, pSenderKeys, pKeyServers] = await Promise.all([
+      const [certs, sPolicy, ePolicy, senderCertList, pKeys, pgpSPolicy, pgpEPolicy, pSenderKeys, pKeyServers, pgpHide] = await Promise.all([
         ListSMIMECertificates(accountId),
         GetSMIMESignPolicy(accountId),
         GetSMIMEEncryptPolicy(accountId),
@@ -122,6 +125,7 @@
         GetPGPEncryptPolicy(accountId),
         ListPGPSenderKeys(),
         GetPGPKeyServers(),
+        GetPGPHideSubject(accountId),
       ])
       certificates = certs || []
       signPolicy = sPolicy || 'never'
@@ -130,6 +134,7 @@
       pgpKeys = pKeys || []
       pgpSignPolicy = pgpSPolicy || 'never'
       pgpEncryptPolicy = pgpEPolicy || 'never'
+      pgpHideSubject = pgpHide
       pgpSenderKeys = pSenderKeys || []
       keyServers = pKeyServers || []
     } catch (err) {
@@ -372,6 +377,18 @@
     }
   }
 
+  async function handlePGPHideSubjectChange(hide: boolean) {
+    const previous = pgpHideSubject
+    pgpHideSubject = hide
+    try {
+      await SetPGPHideSubject(accountId, hide)
+    } catch (err) {
+      console.error('Failed to update PGP subject protection:', err)
+      pgpHideSubject = previous
+      addToast({ type: 'error', message: $_('security.failedToUpdatePGPHideSubject') })
+    }
+  }
+
   async function handlePGPEncryptPolicyChange(policy: string) {
     try {
       await SetPGPEncryptPolicy(accountId, policy)
@@ -567,6 +584,9 @@
                     {/if}
                   </div>
                   <p class="text-xs text-muted-foreground truncate mt-0.5">{key.userId}</p>
+                  {#if (key.emails?.filter(e => e !== key.email.toLowerCase()).length ?? 0) > 0}
+                    <p class="text-xs text-muted-foreground truncate mt-0.5">{$_('security.alsoCovers', { values: { emails: key.emails.filter(e => e !== key.email.toLowerCase()).join(', ') } })}</p>
+                  {/if}
                   <p class="text-xs text-muted-foreground mt-0.5">
                     {key.algorithm}{key.keySize ? ` ${key.keySize}-bit` : ''} &middot; {key.fingerprint?.slice(-16)}
                   </p>
@@ -590,8 +610,23 @@
         {/if}
       </div>
 
-      <!-- PGP Signing Policy -->
       {#if pgpKeys.length > 0}
+        <!-- PGP Protected Headers -->
+        <div class="space-y-2">
+          <h4 class="text-xs font-medium text-muted-foreground uppercase tracking-wider">{$_('security.protectedHeaders')}</h4>
+          <label class="flex items-center gap-2 text-sm cursor-pointer">
+            <input
+              type="checkbox"
+              checked={pgpHideSubject}
+              onchange={(e) => handlePGPHideSubjectChange(e.currentTarget.checked)}
+              class="accent-primary"
+            />
+            {$_('security.pgpHideSubject')}
+          </label>
+          <p class="text-xs text-muted-foreground">{$_('security.pgpHideSubjectHelp')}</p>
+        </div>
+
+        <!-- PGP Signing Policy -->
         <div class="space-y-2">
           <h4 class="text-xs font-medium text-muted-foreground uppercase tracking-wider">{$_('security.signingPolicy')}</h4>
           <div class="flex items-center gap-4">
@@ -740,6 +775,11 @@
                 <span class="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground font-medium flex-shrink-0">
                   {key.source}
                 </span>
+                {#if !key.addressVerified}
+                  <span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 font-medium flex-shrink-0" title={key.userId}>
+                    {$_('security.addressUnverified')}
+                  </span>
+                {/if}
                 <span class="text-xs text-muted-foreground flex-shrink-0">
                   {formatDate(key.lastSeenAt)}
                 </span>

@@ -1,6 +1,7 @@
 <script lang="ts">
   import Icon from '@iconify/svelte'
-  import { GetAttachments, SaveAttachmentAs, SaveAllAttachments, OpenAttachment, SaveEncryptedAttachmentAs, OpenEncryptedAttachment, SaveAllEncryptedAttachments, OpenFile, OpenFolder } from '../../../../wailsjs/go/app/App'
+  import { GetAttachments, SaveAttachmentAs, SaveAllAttachments, OpenAttachment, SaveEncryptedAttachmentAs, OpenEncryptedAttachment, SaveAllEncryptedAttachments, OpenFile, OpenFolder, IsDangerousAttachmentName } from '../../../../wailsjs/go/app/App'
+  import { ConfirmDialog } from '$lib/components/ui/confirm-dialog'
   // @ts-ignore - wailsjs path
   import { message as messageModels } from '../../../../wailsjs/go/models'
   import { toasts } from '$lib/stores/toast'
@@ -30,6 +31,45 @@
 
   // Determine if we're in encrypted mode
   let isEncrypted = $derived(encryptedAttachments != null && encryptedAttachments.length > 0)
+
+  // Unicode direction-override characters can make "invoice\u202Efdp.exe"
+  // read as "invoiceexe.pdf"; never show a name with them in it.
+  const BIDI_CONTROLS = /[\u202A-\u202E\u2066-\u2069\u200E\u200F\u061C]/g
+  function displayName(name: string): string {
+    return name.replace(BIDI_CONTROLS, '')
+  }
+
+  // Program-like attachments (exe, bat, js, sh, app, ...) are never opened
+  // without an explicit confirmation. The backend refuses them too; this
+  // dialog is what makes the refusal a question instead of an error.
+  let showDangerousDialog = $state(false)
+  let dangerousName = $state('')
+  let pendingOpen: (() => Promise<void>) | null = null
+
+  async function openGuarded(filename: string, open: (confirmed: boolean) => Promise<void>) {
+    if (await IsDangerousAttachmentName(filename)) {
+      dangerousName = displayName(filename)
+      pendingOpen = () => open(true)
+      showDangerousDialog = true
+      return
+    }
+    await open(false)
+  }
+
+  function confirmDangerousOpen() {
+    showDangerousDialog = false
+    const run = pendingOpen
+    pendingOpen = null
+    run?.().catch((err: unknown) => {
+      console.error('Failed to open attachment:', err)
+      toasts.error($_('toast.failedToOpenAttachment', { values: { filename: dangerousName } }))
+    })
+  }
+
+  function cancelDangerousOpen() {
+    showDangerousDialog = false
+    pendingOpen = null
+  }
 
   // Load attachments when messageId changes (only for non-encrypted)
   $effect(() => {
@@ -62,10 +102,10 @@
     try {
       const path = await SaveAttachmentAs(att.id)
       if (path) {
-        toasts.success($_('toast.attachmentSaved', { values: { filename: att.filename } }), [
+        toasts.success($_('toast.attachmentSaved', { values: { filename: displayName(att.filename) } }), [
           {
             label: $_('attachment.openFile'),
-            onClick: () => OpenFile(path)
+            onClick: () => openGuarded(att.filename, (confirmed) => OpenFile(path, confirmed))
           },
           {
             label: $_('attachment.showInFolder'),
@@ -75,7 +115,7 @@
       }
     } catch (err) {
       console.error('Failed to save attachment:', err)
-      toasts.error($_('toast.failedToSaveAttachment', { values: { filename: att.filename } }))
+      toasts.error($_('toast.failedToSaveAttachment', { values: { filename: displayName(att.filename) } }))
     } finally {
       downloadingIds = new Set([...downloadingIds].filter(id => id !== att.id))
     }
@@ -84,10 +124,10 @@
   async function handleOpen(att: messageModels.Attachment) {
     downloadingIds = new Set([...downloadingIds, att.id])
     try {
-      await OpenAttachment(att.id)
+      await openGuarded(att.filename, (confirmed) => OpenAttachment(att.id, confirmed))
     } catch (err) {
       console.error('Failed to open attachment:', err)
-      toasts.error($_('toast.failedToOpenAttachment', { values: { filename: att.filename } }))
+      toasts.error($_('toast.failedToOpenAttachment', { values: { filename: displayName(att.filename) } }))
     } finally {
       downloadingIds = new Set([...downloadingIds].filter(id => id !== att.id))
     }
@@ -99,10 +139,10 @@
     try {
       const path = await SaveEncryptedAttachmentAs(messageId, att.filename)
       if (path) {
-        toasts.success($_('toast.attachmentSaved', { values: { filename: att.filename } }), [
+        toasts.success($_('toast.attachmentSaved', { values: { filename: displayName(att.filename) } }), [
           {
             label: $_('attachment.openFile'),
-            onClick: () => OpenFile(path)
+            onClick: () => openGuarded(att.filename, (confirmed) => OpenFile(path, confirmed))
           },
           {
             label: $_('attachment.showInFolder'),
@@ -112,7 +152,7 @@
       }
     } catch (err) {
       console.error('Failed to save encrypted attachment:', err)
-      toasts.error($_('toast.failedToSaveAttachment', { values: { filename: att.filename } }))
+      toasts.error($_('toast.failedToSaveAttachment', { values: { filename: displayName(att.filename) } }))
     } finally {
       downloadingIds = new Set([...downloadingIds].filter(id => id !== key))
     }
@@ -122,10 +162,10 @@
     const key = att.filename
     downloadingIds = new Set([...downloadingIds, key])
     try {
-      await OpenEncryptedAttachment(messageId, att.filename)
+      await openGuarded(att.filename, (confirmed) => OpenEncryptedAttachment(messageId, att.filename, confirmed))
     } catch (err) {
       console.error('Failed to open encrypted attachment:', err)
-      toasts.error($_('toast.failedToOpenAttachment', { values: { filename: att.filename } }))
+      toasts.error($_('toast.failedToOpenAttachment', { values: { filename: displayName(att.filename) } }))
     } finally {
       downloadingIds = new Set([...downloadingIds].filter(id => id !== key))
     }
@@ -200,8 +240,8 @@
           <Icon icon={getFileIcon(att.contentType)} class="w-5 h-5 text-primary" />
         </div>
         <div class="flex-1 min-w-0">
-          <div class="font-medium text-sm text-foreground truncate" title={att.filename}>
-            {att.filename}
+          <div class="font-medium text-sm text-foreground truncate" title={displayName(att.filename)}>
+            {displayName(att.filename)}
           </div>
           <div class="text-xs text-muted-foreground">
             {formatSize(att.size)}
@@ -257,8 +297,8 @@
           <Icon icon={getFileIcon(att.contentType)} class="w-5 h-5 text-primary" />
         </div>
         <div class="flex-1 min-w-0">
-          <div class="font-medium text-sm text-foreground truncate" title={att.filename}>
-            {att.filename}
+          <div class="font-medium text-sm text-foreground truncate" title={displayName(att.filename)}>
+            {displayName(att.filename)}
           </div>
           <div class="text-xs text-muted-foreground">
             {formatSize(att.size)}
@@ -309,3 +349,13 @@
     {/if}
   </div>
 {/if}
+
+<ConfirmDialog
+  bind:open={showDangerousDialog}
+  title={$_('attachment.dangerousTitle')}
+  description={$_('attachment.dangerousDescription', { values: { filename: dangerousName } })}
+  confirmLabel={$_('attachment.openAnyway')}
+  variant="destructive"
+  onConfirm={confirmDangerousOpen}
+  onCancel={cancelDangerousOpen}
+/>

@@ -199,7 +199,8 @@ func (s *AlarmScheduler) dispatch(alarmID string) {
 	if title == "" {
 		title = "(no title)"
 	}
-	body := formatAlarmBody(*ev, a, time.Unix(a.InstanceUnix, 0))
+	tf, _ := s.store.GetMeta("time_format")
+	body := formatAlarmBody(*ev, a, time.Unix(a.InstanceUnix, 0), tf != "24h")
 
 	if s.notif != nil {
 		_ = s.notif.Show(coreapi.NotifyRequest{
@@ -218,9 +219,13 @@ func (s *AlarmScheduler) dispatch(alarmID string) {
 
 // formatAlarmBody renders a single-line notification body in the host's
 // system locale. Backend-only formatting — svelte-i18n isn't reachable from
-// Go. Future scope: pipe a locale string from the user's UI preference.
-func formatAlarmBody(ev Event, _ *Alarm, instanceStart time.Time) string {
-	when := instanceStart.Local().Format("Mon Jan 2, 3:04 PM")
+// Go. hour12 follows the calendar's time format setting (#527).
+func formatAlarmBody(ev Event, _ *Alarm, instanceStart time.Time, hour12 bool) string {
+	layout := "Mon Jan 2, 15:04"
+	if hour12 {
+		layout = "Mon Jan 2, 3:04 PM"
+	}
+	when := instanceStart.Local().Format(layout)
 	if ev.IsAllDay {
 		when = instanceStart.Local().Format("Mon Jan 2") + " (all day)"
 	}

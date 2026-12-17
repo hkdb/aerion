@@ -10,7 +10,6 @@ import {message} from '../models';
 import {folder} from '../models';
 import {contact} from '../models';
 import {context} from '../models';
-import {smtp} from '../models';
 import {imap} from '../models';
 import {settings} from '../models';
 import {pgp} from '../models';
@@ -18,8 +17,9 @@ import {smime} from '../models';
 import {appstate} from '../models';
 import {sync} from '../models';
 import {draft} from '../models';
+import {smtp} from '../models';
 
-export function AcceptCertificate(arg1:string,arg2:certificate.CertificateInfo,arg3:boolean):Promise<void>;
+export function AcceptCertificate(arg1:Array<string>,arg2:certificate.CertificateInfo,arg3:boolean):Promise<void>;
 
 export function AddAccount(arg1:account.AccountConfig):Promise<account.Account>;
 
@@ -77,8 +77,6 @@ export function Calendar_ListSources():Promise<Array<backend.Source>>;
 
 export function Calendar_LogFrontend(arg1:string,arg2:string):Promise<void>;
 
-export function Calendar_OpenURL(arg1:string):Promise<void>;
-
 export function Calendar_QueryFreeBusy(arg1:Array<string>,arg2:Array<string>,arg3:number,arg4:number):Promise<Array<backend.FreeBusyResult>>;
 
 export function Calendar_RenameSource(arg1:string,arg2:string):Promise<void>;
@@ -96,6 +94,8 @@ export function Calendar_SetDisplayTimezone(arg1:string):Promise<void>;
 export function Calendar_SetOrganizerIdentity(arg1:string,arg2:string):Promise<void>;
 
 export function Calendar_SetSyncInterval(arg1:string,arg2:number):Promise<void>;
+
+export function Calendar_SetTimeFormat(arg1:string):Promise<void>;
 
 export function Calendar_SyncAllSources():Promise<void>;
 
@@ -143,7 +143,7 @@ export function Contacts_LinkAccountSource(arg1:string,arg2:string,arg3:number):
 
 export function Contacts_ListAddressbooks(arg1:string):Promise<Array<v1.Addressbook>>;
 
-export function Contacts_ListContactsForBrowse(arg1:string,arg2:string,arg3:number,arg4:number):Promise<Array<v1.Contact>>;
+export function Contacts_ListContactsForBrowse(arg1:string,arg2:string,arg3:number,arg4:number):Promise<backend.ContactPage>;
 
 export function Contacts_ListSources():Promise<Array<v1.ContactSource>>;
 
@@ -257,6 +257,8 @@ export function GetConversationCount(arg1:string,arg2:string,arg3:string):Promis
 
 export function GetConversations(arg1:string,arg2:string,arg3:number,arg4:number,arg5:string,arg6:string):Promise<Array<message.Conversation>>;
 
+export function GetCredentialStorageMode():Promise<string>;
+
 export function GetCustomOAuthAccounts():Promise<Array<app.LinkedAccountInfo>>;
 
 export function GetDarkComposerBody():Promise<boolean>;
@@ -267,7 +269,7 @@ export function GetDefaultAddress(arg1:string,arg2:string):Promise<string>;
 
 export function GetDefaultAddressEnabled(arg1:string,arg2:string):Promise<boolean>;
 
-export function GetDraft(arg1:string):Promise<smtp.ComposeMessage>;
+export function GetDraft(arg1:string):Promise<app.DraftLoadResult>;
 
 export function GetFTSIndexStatus(arg1:string):Promise<message.FTSIndexStatus>;
 
@@ -328,6 +330,8 @@ export function GetOAuthStatus(arg1:string):Promise<app.OAuthStatus>;
 export function GetOAuthWarningDisabled():Promise<boolean>;
 
 export function GetPGPEncryptPolicy(arg1:string):Promise<string>;
+
+export function GetPGPHideSubject(arg1:string):Promise<boolean>;
 
 export function GetPGPKeyForEmail(arg1:string,arg2:string):Promise<pgp.Key>;
 
@@ -391,6 +395,8 @@ export function GetUnifiedInboxCount(arg1:string):Promise<number>;
 
 export function GetUnifiedInboxUnreadCount():Promise<number>;
 
+export function GetUnverifiedRecipientPGPKeys(arg1:Array<string>):Promise<Record<string, string>>;
+
 export function HasPGPKey(arg1:string):Promise<boolean>;
 
 export function HasSMIMECertificate(arg1:string):Promise<boolean>;
@@ -410,6 +416,8 @@ export function ImportSMIMECertificateFromPath(arg1:string,arg2:string,arg3:stri
 export function ImportSMIMECertificateFromPathBER(arg1:string,arg2:string,arg3:string):Promise<smime.ImportResult>;
 
 export function InitiateShutdown():Promise<void>;
+
+export function IsDangerousAttachmentName(arg1:string):Promise<boolean>;
 
 export function IsExtensionEnabled(arg1:string):Promise<boolean>;
 
@@ -479,13 +487,13 @@ export function MoveToFolder(arg1:Array<string>,arg2:string):Promise<void>;
 
 export function NotifyStartupComplete():Promise<void>;
 
-export function OpenAttachment(arg1:string):Promise<void>;
+export function OpenAttachment(arg1:string,arg2:boolean):Promise<void>;
 
 export function OpenComposerWindow(arg1:string,arg2:string,arg3:string,arg4:string,arg5:string):Promise<void>;
 
-export function OpenEncryptedAttachment(arg1:string,arg2:string):Promise<void>;
+export function OpenEncryptedAttachment(arg1:string,arg2:string,arg3:boolean):Promise<void>;
 
-export function OpenFile(arg1:string):Promise<void>;
+export function OpenFile(arg1:string,arg2:boolean):Promise<void>;
 
 export function OpenFolder(arg1:string):Promise<void>;
 
@@ -613,6 +621,8 @@ export function SetOAuthWarningDisabled(arg1:boolean):Promise<void>;
 
 export function SetPGPEncryptPolicy(arg1:string,arg2:string):Promise<void>;
 
+export function SetPGPHideSubject(arg1:string,arg2:boolean):Promise<void>;
+
 export function SetPGPSignPolicy(arg1:string,arg2:string):Promise<void>;
 
 export function SetReadReceiptResponsePolicy(arg1:string):Promise<void>;
@@ -676,6 +686,8 @@ export function TestOAuthConnection(arg1:string):Promise<void>;
 export function TestSMTPConnection(arg1:string,arg2:number,arg3:string,arg4:string,arg5:string,arg6:string):Promise<void>;
 
 export function Trash(arg1:Array<string>):Promise<boolean>;
+
+export function TrustRecipientPGPKey(arg1:string):Promise<void>;
 
 export function Undo():Promise<string>;
 

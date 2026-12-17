@@ -13,6 +13,9 @@ const (
 	StatusUnknownKey SignatureStatus = "unknown_key" // Valid sig, no matching public key
 	StatusExpiredKey SignatureStatus = "expired_key" // Valid sig, expired key
 	StatusRevokedKey SignatureStatus = "revoked_key" // Valid sig, revoked key
+	// StatusSignerMismatch is set by the viewer path when the signature is
+	// valid but none of the signing key's addresses is the From address.
+	StatusSignerMismatch SignatureStatus = "signer_mismatch"
 )
 
 // Key represents a user's imported PGP keypair
@@ -20,6 +23,9 @@ type Key struct {
 	ID           string    `json:"id"`
 	AccountID    string    `json:"accountId"`
 	Email        string    `json:"email"`
+	// Emails lists every address in the key's user IDs (lower-cased, sorted);
+	// Email is the one shown for the account this row belongs to.
+	Emails       []string  `json:"emails"`
 	KeyID        string    `json:"keyId"`        // 16-hex short key ID
 	Fingerprint  string    `json:"fingerprint"`  // 40-hex full fingerprint
 	UserID       string    `json:"userId"`        // "Name <email>" from key
@@ -47,6 +53,9 @@ type SenderKey struct {
 	Source       string    `json:"source"` // "message", "wkd", "manual"
 	CollectedAt  time.Time `json:"collectedAt"`
 	LastSeenAt   time.Time `json:"lastSeenAt"`
+	// AddressVerified is false when the key was found by a lookup for Email
+	// but none of its user IDs carries that address; the user can trust it.
+	AddressVerified bool `json:"addressVerified"`
 }
 
 // SignatureResult holds the verification result for a message
@@ -55,6 +64,9 @@ type SignatureResult struct {
 	SignerEmail  string          `json:"signerEmail"`
 	SignerKeyID  string          `json:"signerKeyId"`
 	ErrorMessage string          `json:"errorMessage,omitempty"`
+	// SignerEmails lists every address on the signing key (sorted) so the
+	// viewer can match the From address against all of them.
+	SignerEmails []string `json:"signerEmails,omitempty"`
 }
 
 // KeyServer represents an HKP key server entry

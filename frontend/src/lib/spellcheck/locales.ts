@@ -10,11 +10,13 @@ const APP_TO_DICT: Record<string, string> = {
   fr: 'fr',
   it: 'it',
   nb: 'nb',
+  pl: 'pl',
+  pt: 'pt', // app locale is pt-BR; the shipped dictionary is the Brazilian variant
   tr: 'tr',
 }
 
 // Dictionaries bundled as static assets under /spellcheck/<key>.{aff,dic}.
-export const SPELLCHECK_DICTS = ['en', 'en-gb', 'cs', 'de', 'fr', 'it', 'nb', 'nl', 'tr'] as const
+export const SPELLCHECK_DICTS = ['en', 'en-gb', 'cs', 'de', 'es', 'fr', 'it', 'nb', 'nl', 'pl', 'pt', 'tr'] as const
 
 // Display-name overrides for dictionaries that don't map 1:1 to an app
 // locale (the settings list otherwise names dicts via supportedLocales).
@@ -22,7 +24,9 @@ export const SPELLCHECK_DICTS = ['en', 'en-gb', 'cs', 'de', 'fr', 'it', 'nb', 'n
 export const DICT_NAMES: Record<string, string> = {
   en: 'English (US)',
   'en-gb': 'English (UK)',
+  es: 'Español',
   nl: 'Nederlands',
+  pt: 'Português (Brasil)',
 }
 
 export function appLocaleToDict(locale: string | null | undefined): string | null {

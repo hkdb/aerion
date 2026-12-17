@@ -5,6 +5,7 @@
   // sized for the ~340px sidebar overlay.
 
   import { _, locale } from 'svelte-i18n'
+  import { clockOptions } from '$extensions/calendar/frontend/lib/timeFormat'
   import { calendarSources } from '$extensions/calendar/frontend/stores/calendarSources.svelte'
   import { calendarSettings } from '$extensions/calendar/frontend/stores/calendarSettings.svelte'
   import { toTzDate } from '$extensions/calendar/frontend/lib/tzMath'
@@ -26,7 +27,7 @@
   // @ts-ignore - wailsjs bindings
   import { Calendar_GetEvent } from '$wailsjs/go/app/App.js'
   // @ts-ignore - wailsjs bindings
-  import { Calendar_OpenURL } from '$wailsjs/go/app/App.js'
+  import { openExternalURL } from '$lib/components/kit/openExternal'
   // @ts-ignore - wailsjs bindings
   import type { backend } from '$wailsjs/go/models'
 
@@ -54,7 +55,7 @@
       if (!href) return
       e.preventDefault()
       e.stopPropagation()
-      Calendar_OpenURL(href).catch((err: unknown) => logger.warn(`openURL failed: ${err}`))
+      openExternalURL(href).catch((err: unknown) => logger.warn(`openURL failed: ${err}`))
     }
     el.addEventListener('click', onClick)
     return () => el.removeEventListener('click', onClick)
@@ -170,7 +171,7 @@
     timeZone: calendarSettings.effectiveTimezone,
   }))
   const timeFmt = $derived(new Intl.DateTimeFormat($locale || undefined, {
-    hour: '2-digit', minute: '2-digit',
+    ...clockOptions(calendarSettings.effectiveHour12),
     timeZone: calendarSettings.effectiveTimezone,
   }))
 
@@ -477,7 +478,7 @@
       <!-- About — one field, two render modes. HTML bodies (Exchange/Graph
            rich text) are sanitized host-side and rendered as HTML. Plaintext
            bodies render via Linkified (clickable URLs through the hardened
-           Calendar_OpenURL resolver) inside a whitespace-pre-wrap wrapper so
+           kit external-link opener) inside a whitespace-pre-wrap wrapper so
            newlines survive. Guard blocks are mutually exclusive. -->
       {#if event.descriptionHTML && event.descriptionHTML !== ''}
         <div>

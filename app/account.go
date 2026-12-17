@@ -282,6 +282,10 @@ func (a *App) RemoveAccount(id string) error {
 		}
 	}
 
+	// Snapshot grants and keyring-backed secrets whose DB rows cascade away
+	// with the account (item 20)
+	secrets := a.snapshotAccountSecrets(id)
+
 	// Stop IDLE for this account
 	if a.idleManager != nil {
 		a.idleManager.StopAccount(id)
@@ -296,10 +300,9 @@ func (a *App) RemoveAccount(id string) error {
 		return err
 	}
 
-	// Delete credentials from credential store
-	if err := a.credStore.DeleteAllCredentials(id); err != nil {
-		log.Warn().Err(err).Str("account_id", id).Msg("Failed to delete credentials")
-	}
+	// End the grants at the provider (item 16) and purge credentials and
+	// keyring entries from the snapshot
+	a.purgeAccountSecrets(id, secrets)
 
 	// Scale database connection pool after removing account
 	a.updateDBConnectionPool()

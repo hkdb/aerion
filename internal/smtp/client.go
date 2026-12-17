@@ -168,17 +168,21 @@ func (c *Client) Connect() error {
 		return fmt.Errorf("failed to create SMTP client: %w", err)
 	}
 
-	// Upgrade to TLS if using STARTTLS
+	// Upgrade to TLS if using STARTTLS. Fail closed when the server does not
+	// offer it: an active attacker strips STARTTLS from EHLO to capture the
+	// credentials and the message, so "not offered" must never degrade to
+	// plaintext. Users who really want an unencrypted relay set Security=None.
 	if c.config.Security == SecurityStartTLS {
-		if ok, _ := c.client.Extension("STARTTLS"); ok {
-			if err := c.client.StartTLS(tlsConfig); err != nil {
-				c.client.Close()
-				return fmt.Errorf("failed to upgrade to TLS: %w", err)
-			}
-			c.log.Debug().Msg("Upgraded connection to TLS via STARTTLS")
-		} else {
-			c.log.Warn().Msg("STARTTLS not supported by server")
+		ok, _ := c.client.Extension("STARTTLS")
+		if !ok {
+			c.client.Close()
+			return fmt.Errorf("server did not offer STARTTLS; refusing to continue in plaintext (set security to None to allow an unencrypted connection)")
 		}
+		if err := c.client.StartTLS(tlsConfig); err != nil {
+			c.client.Close()
+			return fmt.Errorf("failed to upgrade to TLS: %w", err)
+		}
+		c.log.Debug().Msg("Upgraded connection to TLS via STARTTLS")
 	}
 
 	c.log.Info().
@@ -204,6 +208,16 @@ func (c *Client) Login() error {
 		Str("username", c.config.Username).
 		Str("authType", string(authType)).
 		Msg("Authenticating")
+
+	// Never put credentials or a bearer token on an unencrypted connection
+	// unless the account was explicitly configured for one. Go's PlainAuth
+	// has this check built in; LOGIN and XOAUTH2 do not, so enforce it here
+	// for every mechanism.
+	if c.config.Security != SecurityNone {
+		if _, isTLS := c.client.TLSConnectionState(); !isTLS {
+			return fmt.Errorf("refusing to authenticate over an unencrypted connection")
+		}
+	}
 
 	// Check available auth mechanisms
 	if ok, mechanisms := c.client.Extension("AUTH"); !ok {
@@ -382,7 +396,9 @@ type loginAuth struct {
 	password string
 }
 
-// LoginAuth returns an Auth that implements the LOGIN authentication mechanism
+// LoginAuth returns an Auth that implements the LOGIN authentication mechanism.
+// Unlike net/smtp's PlainAuth it does not inspect server.TLS itself; Login
+// refuses unencrypted connections before any mechanism runs.
 func LoginAuth(username, password string) smtp.Auth {
 	return &loginAuth{username, password}
 }

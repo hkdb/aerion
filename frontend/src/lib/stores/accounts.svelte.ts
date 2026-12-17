@@ -15,6 +15,9 @@ import {
 import { account, app, folder } from '../../../wailsjs/go/models'
 // @ts-ignore - wailsjs runtime
 import { EventsOn } from '../../../wailsjs/runtime/runtime'
+import { get } from 'svelte/store'
+import { _ } from '$lib/i18n'
+import { addToast } from './toast'
 
 export interface AccountWithFolders {
   account: account.Account
@@ -51,6 +54,10 @@ class AccountStore {
   syncProgress = $state<Record<string, Record<string, SyncProgress>>>({})
   // Sync errors keyed by accountId (shows "Sync error. Try again..." message)
   syncErrors = $state<Record<string, { folderId: string; error: string }>>({})
+  // OAuth accounts whose token refresh failed, keyed by accountId → last error.
+  // Set by oauth:reauth-required, cleared when a re-authorization succeeds, so
+  // the sidebar and the account dialog can flag exactly that account (#526).
+  reauthRequired = $state<Record<string, string>>({})
   private eventsInitialized = false
   // Accounts with a user-initiated sync (sync-all / account sync) that has
   // not yet reached its own folder phase. Sync-all runs accounts one after
@@ -66,6 +73,20 @@ class AccountStore {
   private initEvents(): void {
     if (this.eventsInitialized) return
     this.eventsInitialized = true
+
+    // Token refresh failed for an OAuth account. The backend repeats this on
+    // every failing attempt, so toast only on the first one per account.
+    EventsOn('oauth:reauth-required', (data: { accountId: string; provider: string; error: string }) => {
+      const alreadyFlagged = !!this.reauthRequired[data.accountId]
+      this.reauthRequired = { ...this.reauthRequired, [data.accountId]: data.error || '' }
+      if (alreadyFlagged) return
+      const acc = this.accounts.find((a) => a.account.id === data.accountId)
+      addToast({
+        type: 'error',
+        message: get(_)('toast.oauthExpired', { values: { name: acc?.account.name || data.provider } }),
+        duration: 10000,
+      })
+    })
 
     // Listen for folder count changes (e.g., when messages are marked as read)
     EventsOn('folders:countsChanged', (folderCounts: Record<string, number>) => {
@@ -624,6 +645,14 @@ class AccountStore {
       delete this.syncErrors[accountId]
       this.syncErrors = { ...this.syncErrors }
     }
+  }
+
+  /** Clear the re-authorization flag after the account was re-authorized. */
+  clearReauthRequired(accountId: string): void {
+    if (!this.reauthRequired[accountId]) return
+    const next = { ...this.reauthRequired }
+    delete next[accountId]
+    this.reauthRequired = next
   }
 
   /**

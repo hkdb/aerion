@@ -91,14 +91,17 @@ func NewHTTPClient(timeout time.Duration) *http.Client {
 //
 // Chain (outer→inner): XMLFix → method-preserving redirect → auth/base. The
 // redirect transport sits outside auth so a replayed hop re-enters
-// Basic/Digest/Bearer injection.
+// Basic/Digest/Bearer injection. Because of that, redirects the stdlib client
+// follows are gated by redirectPolicy: same host or subdomain only, never an
+// https→http downgrade, so credentials cannot be sent to a third party.
 func NewWebDAVClient(base http.RoundTripper, timeout time.Duration) *http.Client {
 	if base == nil {
 		base = defaultBaseTransport()
 	}
 	return &http.Client{
-		Timeout:   timeout,
-		Transport: NewXMLFixTransport(&redirectTransport{base: base}),
+		Timeout:       timeout,
+		Transport:     NewXMLFixTransport(&redirectTransport{base: base}),
+		CheckRedirect: redirectPolicy,
 	}
 }
 

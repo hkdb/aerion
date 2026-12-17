@@ -7,6 +7,7 @@ import (
 
 	"github.com/hkdb/aerion/internal/crypto"
 	"github.com/hkdb/aerion/internal/logging"
+	"github.com/hkdb/aerion/internal/platform"
 	"github.com/rs/zerolog"
 	gokeyring "github.com/zalando/go-keyring"
 )
@@ -17,35 +18,83 @@ const serviceName = "aerion"
 type Store struct {
 	db             *sql.DB
 	encryptor      *crypto.Encryptor
+	keyMaterial    *crypto.Loaded
 	keyringEnabled bool
 	log            zerolog.Logger
 }
+
+// Storage modes reported by StorageMode.
+const (
+	StorageKeyring = "keyring" // OS keyring holds the secrets
+	StoragePortal  = "portal"  // encrypted DB, key from the Flatpak Secret portal
+	StorageFile    = "file"    // encrypted DB, random key in the data directory
+)
 
 // NewStore creates a new credential store
 // It tries to use the OS keyring, falling back to encrypted database storage
 func NewStore(db *sql.DB, dataDir string) (*Store, error) {
 	log := logging.WithComponent("credentials")
 
-	// Create encryptor for fallback storage
-	encryptor, err := crypto.NewEncryptor(dataDir)
+	// Key material for the fallback store. In Flatpak the key is derived from
+	// the Secret portal's per-app secret; elsewhere it is a random key file.
+	loaded, err := crypto.Load(dataDir, platform.PortalSecret)
 	if err != nil {
-		return nil, fmt.Errorf("failed to create encryptor: %w", err)
+		return nil, fmt.Errorf("failed to load credential key: %w", err)
+	}
+	// While legacy ciphertext may still be in the database, keep reading and
+	// writing with the legacy key; MigrateFallbackKey switches over.
+	encryptor := loaded.Enc
+	if loaded.Legacy != nil {
+		encryptor = loaded.Legacy
 	}
 
 	// Test if keyring is available
 	keyringEnabled := testKeyring()
-	if keyringEnabled {
+	switch {
+	case keyringEnabled:
 		log.Info().Msg("OS keyring available, using as primary credential storage")
-	} else {
-		log.Warn().Msg("OS keyring not available, using encrypted database storage")
+	case loaded.Mode == crypto.ModePortal:
+		log.Info().Msg("OS keyring not available; encrypted database storage keyed by the Secret portal")
+	default:
+		log.Warn().Msg("OS keyring not available, using encrypted database storage with a local key file")
 	}
 
 	return &Store{
 		db:             db,
 		encryptor:      encryptor,
+		keyMaterial:    loaded,
 		keyringEnabled: keyringEnabled,
 		log:            log,
 	}, nil
+}
+
+// StorageMode reports where secrets are protected: StorageKeyring,
+// StoragePortal or StorageFile (legacy key counts as file until migrated).
+func (s *Store) StorageMode() string {
+	if s.keyringEnabled {
+		return StorageKeyring
+	}
+	if s.keyMaterial != nil && s.keyMaterial.Mode == crypto.ModePortal {
+		return StoragePortal
+	}
+	return StorageFile
+}
+
+// NeedsKeyMigration reports whether legacy (hostname-derived) ciphertext may
+// still be in the database and MigrateFallbackKey should run.
+func (s *Store) NeedsKeyMigration() bool {
+	return s.keyMaterial != nil && s.keyMaterial.Legacy != nil
+}
+
+// aadFor builds the associated data that binds a ciphertext to its row:
+// table, column and primary key values. Moving a ciphertext to another row
+// (or column) then fails authentication.
+func aadFor(table, column string, keys ...string) string {
+	aad := table + ":" + column
+	for _, k := range keys {
+		aad += ":" + k
+	}
+	return aad
 }
 
 // testKeyring checks if the OS keyring is available and functional
@@ -84,7 +133,7 @@ func (s *Store) SetPassword(accountID, password string) error {
 	}
 
 	// Fallback to encrypted database storage
-	encrypted, err := s.encryptor.Encrypt(password)
+	encrypted, err := s.encryptor.Encrypt(password, aadFor("accounts", "encrypted_password", accountID))
 	if err != nil {
 		return fmt.Errorf("failed to encrypt password: %w", err)
 	}
@@ -133,7 +182,7 @@ func (s *Store) GetPassword(accountID string) (string, error) {
 	}
 
 	// Decrypt
-	password, err := s.encryptor.Decrypt(encrypted.String)
+	password, err := s.encryptor.Decrypt(encrypted.String, aadFor("accounts", "encrypted_password", accountID))
 	if err != nil {
 		return "", fmt.Errorf("failed to decrypt password: %w", err)
 	}
@@ -195,7 +244,7 @@ func (s *Store) SetSMTPPassword(accountID, password string) error {
 		s.log.Warn().Err(err).Msg("Failed to store SMTP password in OS keyring, using fallback")
 	}
 
-	encrypted, err := s.encryptor.Encrypt(password)
+	encrypted, err := s.encryptor.Encrypt(password, aadFor("accounts", "encrypted_smtp_password", accountID))
 	if err != nil {
 		return fmt.Errorf("failed to encrypt SMTP password: %w", err)
 	}
@@ -238,7 +287,7 @@ func (s *Store) GetSMTPPassword(accountID string) (string, error) {
 	if !encrypted.Valid || encrypted.String == "" {
 		return "", ErrCredentialNotFound
 	}
-	password, err := s.encryptor.Decrypt(encrypted.String)
+	password, err := s.encryptor.Decrypt(encrypted.String, aadFor("accounts", "encrypted_smtp_password", accountID))
 	if err != nil {
 		return "", fmt.Errorf("failed to decrypt SMTP password: %w", err)
 	}
@@ -285,7 +334,7 @@ func (s *Store) SetSMIMEPrivateKey(certID string, privateKeyPEM []byte) error {
 	}
 
 	// Fallback to encrypted database storage
-	encrypted, err := s.encryptor.Encrypt(string(privateKeyPEM))
+	encrypted, err := s.encryptor.Encrypt(string(privateKeyPEM), aadFor("smime_certificates", "encrypted_private_key", certID))
 	if err != nil {
 		return fmt.Errorf("failed to encrypt S/MIME private key: %w", err)
 	}
@@ -335,7 +384,7 @@ func (s *Store) GetSMIMEPrivateKey(certID string) ([]byte, error) {
 		return nil, ErrCredentialNotFound
 	}
 
-	key, err := s.encryptor.Decrypt(encrypted.String)
+	key, err := s.encryptor.Decrypt(encrypted.String, aadFor("smime_certificates", "encrypted_private_key", certID))
 	if err != nil {
 		return nil, fmt.Errorf("failed to decrypt S/MIME private key: %w", err)
 	}
@@ -380,7 +429,7 @@ func (s *Store) SetPGPPrivateKey(keyID string, armoredKey []byte) error {
 	}
 
 	// Fallback to encrypted database storage
-	encrypted, err := s.encryptor.Encrypt(string(armoredKey))
+	encrypted, err := s.encryptor.Encrypt(string(armoredKey), aadFor("pgp_keys", "encrypted_private_key", keyID))
 	if err != nil {
 		return fmt.Errorf("failed to encrypt PGP private key: %w", err)
 	}
@@ -430,7 +479,7 @@ func (s *Store) GetPGPPrivateKey(keyID string) ([]byte, error) {
 		return nil, ErrCredentialNotFound
 	}
 
-	key, err := s.encryptor.Decrypt(encrypted.String)
+	key, err := s.encryptor.Decrypt(encrypted.String, aadFor("pgp_keys", "encrypted_private_key", keyID))
 	if err != nil {
 		return nil, fmt.Errorf("failed to decrypt PGP private key: %w", err)
 	}
@@ -506,7 +555,7 @@ func (s *Store) SetExtensionSecret(extension, key, value string) error {
 
 	var encryptedValue string
 	if !storedInKeyring {
-		ct, err := s.encryptor.Encrypt(value)
+		ct, err := s.encryptor.Encrypt(value, aadFor("extension_secrets", "encrypted_value", extension, key))
 		if err != nil {
 			return fmt.Errorf("encrypt extension secret: %w", err)
 		}
@@ -554,7 +603,7 @@ func (s *Store) GetExtensionSecret(extension, key string) (string, error) {
 
 	// Non-empty ciphertext column → value lives in the table.
 	if encryptedValue != "" {
-		plaintext, derr := s.encryptor.Decrypt(encryptedValue)
+		plaintext, derr := s.encryptor.Decrypt(encryptedValue, aadFor("extension_secrets", "encrypted_value", extension, key))
 		if derr != nil {
 			return "", fmt.Errorf("decrypt extension secret: %w", derr)
 		}
@@ -664,7 +713,7 @@ func (s *Store) SetCardDAVPassword(sourceID, password string) error {
 	}
 
 	// Fallback to encrypted database storage
-	encrypted, err := s.encryptor.Encrypt(password)
+	encrypted, err := s.encryptor.Encrypt(password, aadFor("contact_sources", "encrypted_password", sourceID))
 	if err != nil {
 		return fmt.Errorf("failed to encrypt password: %w", err)
 	}
@@ -713,7 +762,7 @@ func (s *Store) GetCardDAVPassword(sourceID string) (string, error) {
 	}
 
 	// Decrypt
-	password, err := s.encryptor.Decrypt(encrypted.String)
+	password, err := s.encryptor.Decrypt(encrypted.String, aadFor("contact_sources", "encrypted_password", sourceID))
 	if err != nil {
 		return "", fmt.Errorf("failed to decrypt password: %w", err)
 	}

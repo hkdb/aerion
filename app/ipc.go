@@ -251,8 +251,9 @@ func (a *App) OpenComposerWindow(accountID, mode, messageID, draftID, mailtoURL 
 		return nil // Can't create stdin pipe - skip
 	}
 
-	// Start the process
-	if err := cmd.Start(); err != nil {
+	// Start the process; reaped in the background when the composer window
+	// closes, so it does not stay defunct for the life of the main process (#531)
+	if err := startDetached(cmd); err != nil {
 		return nil // Can't start process - skip
 	}
 

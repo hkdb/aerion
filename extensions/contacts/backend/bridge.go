@@ -190,14 +190,14 @@ func (b *ContactsBridge) emitConflict(err error) bool {
 //
 // Gated on the extension being enabled — disabled returns nil so the
 // frontend can call this unconditionally without checking state.
-func (b *ContactsBridge) Contacts_ListContactsForBrowse(query, sourceID string, limit, offset int) ([]coreapi.Contact, error) {
+func (b *ContactsBridge) Contacts_ListContactsForBrowse(query, sourceID string, limit, offset int) (*ContactPage, error) {
 	if !b.gateEnabled() {
 		return nil, nil
 	}
 	if err := b.ensureInit(); err != nil {
 		return nil, err
 	}
-	return b.api.ListContacts(coreapi.ContactFilter{
+	return b.api.ListContactsPage(coreapi.ContactFilter{
 		Query:    query,
 		SourceID: sourceID,
 		Limit:    limit,

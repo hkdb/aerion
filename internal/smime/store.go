@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/pem"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -162,6 +163,25 @@ func (s *Store) GetCertificateByEmail(accountID, email string) (*Certificate, st
 	cert.IsExpired = time.Now().After(cert.NotAfter)
 	cert.IsSelfSigned = cert.Subject == cert.Issuer
 	return cert, certChainPEM, nil
+}
+
+// IdentityCertificate returns the certificate the given sending identity
+// must use for signing and encryption. There is deliberately no fallback to
+// the account default: a message is signed by the address it is sent from
+// or not at all. Missing or expired certificates are errors so a requested
+// signature or encryption fails the send instead of being skipped.
+func (s *Store) IdentityCertificate(accountID, email string) (*Certificate, string, error) {
+	cert, chainPEM, err := s.GetCertificateByEmail(accountID, email)
+	if err != nil {
+		return nil, "", fmt.Errorf("failed to look up certificate for %s: %w", email, err)
+	}
+	if cert == nil {
+		return nil, "", fmt.Errorf("no S/MIME certificate for %s", email)
+	}
+	if cert.IsExpired {
+		return nil, "", fmt.Errorf("S/MIME certificate for %s expired on %s", email, cert.NotAfter.Format("2006-01-02"))
+	}
+	return cert, chainPEM, nil
 }
 
 // GetDefaultCertificate returns the default signing certificate for an account
@@ -335,8 +355,12 @@ func (s *Store) SetEncryptPolicy(accountID, policy string) error {
 	return err
 }
 
-// GetSenderCertPEMs returns PEM-encoded certificates for multiple email addresses (batch lookup for encryption).
-// Returns a map of email -> certPEM for emails that have a valid (non-expired) certificate.
+// GetSenderCertPEMs returns PEM-encoded certificates for multiple email
+// addresses (batch lookup for encryption). Returns a map of requested email
+// -> certPEM for addresses that have a valid (non-expired) certificate:
+// first a cached recipient certificate, matched case-insensitively, then one
+// of the user's own certificates carrying the address (any account), so a Cc
+// or Bcc to yourself encrypts to your own certificate instead of failing.
 func (s *Store) GetSenderCertPEMs(emails []string) (map[string]string, error) {
 	result := make(map[string]string)
 	if len(emails) == 0 {
@@ -345,22 +369,48 @@ func (s *Store) GetSenderCertPEMs(emails []string) (map[string]string, error) {
 
 	now := time.Now()
 	for _, email := range emails {
+		want := strings.ToLower(strings.TrimSpace(email))
 		var certPEM string
 		var notAfter time.Time
 		err := s.db.QueryRow(`
 			SELECT cert_pem, not_after FROM smime_sender_certs
-			WHERE email = ? ORDER BY last_seen_at DESC LIMIT 1`, email,
+			WHERE LOWER(email) = ? ORDER BY last_seen_at DESC LIMIT 1`, want,
 		).Scan(&certPEM, &notAfter)
-		if err != nil {
+		if err == nil && !now.After(notAfter) {
+			result[email] = certPEM
 			continue
 		}
-		if now.After(notAfter) {
-			continue // Skip expired certs
+		// No valid cached certificate: fall back to an own certificate
+		if own := s.ownCertPEM(want, now); own != "" {
+			result[email] = own
 		}
-		result[email] = certPEM
 	}
 
 	return result, nil
+}
+
+// ownCertPEM returns the certificate chain of the user's own, non-expired
+// certificate for the lower-cased address; "" when none exists.
+func (s *Store) ownCertPEM(want string, now time.Time) string {
+	rows, err := s.db.Query(`
+		SELECT cert_chain_pem, not_after FROM smime_certificates
+		WHERE LOWER(email) = ? ORDER BY is_default DESC, not_after DESC`, want)
+	if err != nil {
+		return ""
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var chainPEM string
+		var notAfter time.Time
+		if err := rows.Scan(&chainPEM, &notAfter); err != nil {
+			return ""
+		}
+		if now.After(notAfter) {
+			continue // An expired own certificate is not usable for encryption
+		}
+		return chainPEM
+	}
+	return ""
 }
 
 // ImportSenderCertFromFile imports a recipient certificate from PEM/DER file content

@@ -628,7 +628,7 @@
 
   async function handleCertAcceptOnce() {
     if (!pendingCertificate) return
-    await AcceptCertificate(imapHost, pendingCertificate, false)
+    await AcceptCertificate([imapHost, smtpHost], pendingCertificate, false)
     showCertDialog = false
     pendingCertificate = null
     handleTestConnection()
@@ -636,7 +636,7 @@
 
   async function handleCertAcceptPermanently() {
     if (!pendingCertificate) return
-    await AcceptCertificate(imapHost, pendingCertificate, true)
+    await AcceptCertificate([imapHost, smtpHost], pendingCertificate, true)
     showCertDialog = false
     pendingCertificate = null
     handleTestConnection()

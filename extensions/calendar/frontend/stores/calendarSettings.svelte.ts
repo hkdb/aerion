@@ -17,16 +17,21 @@
 // the getter returns '' but does NOT mutate state — cleanup happens when
 // the user next writes a default, avoiding cascade writes during render.
 
+import { get } from 'svelte/store'
+import { locale } from 'svelte-i18n'
 import { logger } from '$extensions/calendar/frontend/lib/logger'
 import { calendarSources } from '$extensions/calendar/frontend/stores/calendarSources.svelte'
+import { resolveHour12, type TimeFormatPref } from '$extensions/calendar/frontend/lib/timeFormat'
 // @ts-ignore - wailsjs bindings
-import { Calendar_SetDisplayTimezone } from '$wailsjs/go/app/App.js'
+import { Calendar_SetDisplayTimezone, Calendar_SetTimeFormat } from '$wailsjs/go/app/App.js'
 
 const STORAGE_KEY_TZ        = 'aerion:calendar:displayTimezone'
+const STORAGE_KEY_TIME_FMT  = 'aerion:calendar:timeFormat'
 const STORAGE_KEY_GLOBAL    = 'aerion:calendar:globalDefaultCalendarId'
 const STORAGE_KEY_PROVIDER  = 'aerion:calendar:providerDefaults'
 
 let displayTimezone = $state<string>('')
+let timeFormat = $state<TimeFormatPref>('auto')
 let globalDefault = $state<string>('')
 let providerDefaults = $state<Record<string, string>>({})
 
@@ -35,6 +40,13 @@ let providerDefaults = $state<Record<string, string>>({})
 // pane), and localStorage access is synchronous.
 try {
   displayTimezone = window.localStorage.getItem(STORAGE_KEY_TZ) ?? ''
+} catch (err) {
+  logger.warn(`calendarSettings: localStorage read failed: ${err}`)
+}
+
+try {
+  const raw = window.localStorage.getItem(STORAGE_KEY_TIME_FMT)
+  if (raw === '12h' || raw === '24h') timeFormat = raw
 } catch (err) {
   logger.warn(`calendarSettings: localStorage read failed: ${err}`)
 }
@@ -78,6 +90,25 @@ function pushTimezoneToBackend(): void {
 // Sync the persisted (possibly overridden) tz to the backend on load, so a
 // display-tz override set in a previous session is re-applied before sync runs.
 pushTimezoneToBackend()
+
+function currentHour12(): boolean {
+  return resolveHour12(timeFormat, get(locale))
+}
+
+// The backend formats reminder notifications itself, so it needs the
+// resolved 12h/24h choice. Pushed on load, on change, and when the UI
+// language changes while the setting is 'auto' (#527).
+function pushTimeFormatToBackend(): void {
+  try {
+    void Calendar_SetTimeFormat(currentHour12() ? '12h' : '24h')
+  } catch (err) {
+    logger.warn(`calendarSettings: push time format to backend failed: ${err}`)
+  }
+}
+pushTimeFormatToBackend()
+locale.subscribe(() => {
+  if (timeFormat === 'auto') pushTimeFormatToBackend()
+})
 
 /** True iff calendarId resolves to a calendar whose source is writable AND
  *  the calendar itself is writable. The composer's default pick must be a
@@ -141,6 +172,27 @@ export const calendarSettings = {
     }
     // Keep the backend's parse/sync zone in lockstep with the UI's zone.
     pushTimezoneToBackend()
+  },
+
+  /** User's clock preference: 'auto' follows the UI language. */
+  get timeFormat() { return timeFormat },
+
+  /** Resolved 12h/24h flag every clock formatter and the time fields use. */
+  get effectiveHour12() { return currentHour12() },
+
+  setTimeFormat(pref: TimeFormatPref) {
+    timeFormat = pref
+    try {
+      if (pref === 'auto') {
+        window.localStorage.removeItem(STORAGE_KEY_TIME_FMT)
+      }
+      if (pref !== 'auto') {
+        window.localStorage.setItem(STORAGE_KEY_TIME_FMT, pref)
+      }
+    } catch (err) {
+      logger.warn(`calendarSettings: timeFormat write failed: ${err}`)
+    }
+    pushTimeFormatToBackend()
   },
 
   /** The calendar pre-selected when the composer opens. Returns '' if the

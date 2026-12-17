@@ -82,12 +82,36 @@ func NewAPI(store *Store, secrets coreapi.Secrets, auth coreapi.Auth, queue *Pen
 // (IANA name, e.g. "America/Los_Angeles") and applies it process-wide, so the
 // sync/parse path interprets tz-less all-day/floating event times in that zone
 // — matching how the frontend buckets days. Empty clears the override (system tz).
-func (a *API) SetDisplayTimezone(tz string) error {
+//
+// When the zone actually changes, stored all-day/floating rows are re-anchored
+// from their ICS blobs (see ReanchorTZLessEvents); reports whether that
+// happened so the caller can tell the UI to refetch.
+func (a *API) SetDisplayTimezone(tz string) (changed bool, err error) {
+	prev, err := a.store.GetMeta("display_timezone")
+	if err != nil {
+		return false, err
+	}
 	if err := a.store.SetMeta("display_timezone", tz); err != nil {
-		return err
+		return false, err
 	}
 	SetConfiguredTimezone(tz)
-	return nil
+	if prev == tz {
+		return false, nil
+	}
+	if _, err := a.store.ReanchorTZLessEvents(); err != nil {
+		return false, fmt.Errorf("reanchor events after timezone change: %w", err)
+	}
+	return true, nil
+}
+
+// SetTimeFormat persists the resolved clock preference ("12h" or "24h") the
+// frontend settled on, so reminder notifications — formatted in Go — use the
+// same convention as the views (#527). Anything else clears it (12h default).
+func (a *API) SetTimeFormat(format string) error {
+	if format != "12h" && format != "24h" {
+		format = ""
+	}
+	return a.store.SetMeta("time_format", format)
 }
 
 // AddCalDAVSource probes the user-entered server, persists the source +

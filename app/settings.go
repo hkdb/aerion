@@ -2,10 +2,7 @@ package app
 
 import (
 	"fmt"
-	"strings"
 
-	"github.com/hkdb/aerion/internal/account"
-	"github.com/hkdb/aerion/internal/certificate"
 	"github.com/hkdb/aerion/internal/logging"
 	"github.com/hkdb/aerion/internal/settings"
 	"github.com/hkdb/aerion/internal/smtp"
@@ -484,33 +481,9 @@ func (a *App) SendReadReceipt(accountID, messageID string) error {
 		return fmt.Errorf("failed to build MDN: %w", err)
 	}
 
-	// Create SMTP config
-	smtpConfig := smtp.ClientConfig{
-		Host:          acc.SMTPHost,
-		Port:          acc.SMTPPort,
-		Username:      acc.Username,
-		Security:      smtp.SecurityType(acc.SMTPSecurity),
-		AuthMechanism: string(acc.EffectiveSMTPAuthMechanism()),
-		TLSConfig:     certificate.BuildTLSConfig(acc.SMTPHost, a.certStore),
-	}
-
-	// Handle authentication based on auth type
-	if acc.AuthType == account.AuthOAuth2 {
-		// Get valid OAuth token (refreshing if needed)
-		tokens, err := a.getValidOAuthToken(accountID)
-		if err != nil {
-			return fmt.Errorf("failed to get OAuth token: %w", err)
-		}
-		smtpConfig.AuthType = smtp.AuthTypeOAuth2
-		smtpConfig.AccessToken = tokens.AccessToken
-	} else {
-		// Default to password authentication
-		password, err := a.credStore.GetPassword(accountID)
-		if err != nil {
-			return fmt.Errorf("failed to get password: %w", err)
-		}
-		smtpConfig.AuthType = smtp.AuthTypePassword
-		smtpConfig.Password = password
+	smtpConfig, err := a.composeOps.getSMTPConfig(a.ctx, accountID, acc)
+	if err != nil {
+		return err
 	}
 
 	// Create SMTP client and connect
@@ -524,8 +497,11 @@ func (a *App) SendReadReceipt(accountID, messageID string) error {
 		return fmt.Errorf("failed to authenticate to SMTP: %w", err)
 	}
 
-	// Extract recipient email
-	recipientEmail := extractEmailFromHeader(msg.ReadReceiptTo)
+	// Same parse as BuildMDN's To header, so RCPT and To can never disagree
+	recipientEmail, err := smtp.ParseReceiptRecipient(msg.ReadReceiptTo)
+	if err != nil {
+		return err
+	}
 
 	// Send the MDN
 	if err := client.SendMail(fromEmail, []string{recipientEmail}, mdnBytes); err != nil {
@@ -560,20 +536,4 @@ func (a *App) IgnoreReadReceipt(accountID, messageID string) error {
 		Msg("Read receipt ignored")
 
 	return nil
-}
-
-// extractEmailFromHeader extracts the email address from a header value
-// e.g., "John Doe <john@example.com>" -> "john@example.com"
-func extractEmailFromHeader(header string) string {
-	header = strings.TrimSpace(header)
-
-	// Check if it's in "Name <email>" format
-	if start := strings.Index(header, "<"); start != -1 {
-		if end := strings.Index(header, ">"); end > start {
-			return header[start+1 : end]
-		}
-	}
-
-	// Otherwise, assume it's just an email address
-	return header
 }

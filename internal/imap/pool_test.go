@@ -136,3 +136,49 @@ func TestCreateGate_BoundsPerAccount(t *testing.T) {
 		t.Fatal("waiting creator did not proceed after a gate slot was released")
 	}
 }
+
+// #509: CloseAccount (sleep, shutdown, account removal) force-closes
+// connections that a running sync still has checked out. The pool used to nil
+// the client pointer, so the sync's next conn.Client().RawClient() dereferenced
+// a nil *Client and crashed the app. The client must stay non-nil and merely
+// be marked closed/unhealthy; the holder then fails cleanly on its next
+// command and Release/Discard are harmless no-ops.
+func TestCloseAccount_KeepsClientForInFlightHolder(t *testing.T) {
+	p := NewPool(DefaultPoolConfig(), nil)
+	conn := &PooledConnection{
+		client:    NewClient(ClientConfig{}), // never connected: ForceClose is a no-op
+		accountID: "acct",
+		createdAt: time.Now(),
+		lastUsed:  time.Now(),
+		inUse:     true,
+	}
+	p.connections["acct"] = []*PooledConnection{conn}
+
+	p.CloseAccount("acct")
+
+	if conn.Client() == nil {
+		t.Fatal("CloseAccount nilled the client of a checked-out connection")
+	}
+	if !conn.closed {
+		t.Fatal("connection not marked closed")
+	}
+	if conn.isHealthyLocked() {
+		t.Fatal("closed connection reported healthy")
+	}
+	if conn.Client().RawClient() != nil {
+		t.Fatal("RawClient on a never-connected client should be nil")
+	}
+	if _, ok := p.connections["acct"]; ok {
+		t.Fatal("account still tracked after CloseAccount")
+	}
+
+	// The in-flight holder finishes and releases; nothing may panic or re-add.
+	p.Release(conn)
+	p.Discard(conn)
+	if _, ok := p.connections["acct"]; ok {
+		t.Fatal("closed connection re-added to the pool by Release")
+	}
+	if !conn.closed || conn.Client() == nil {
+		t.Fatal("Release/Discard changed the closed connection's state")
+	}
+}

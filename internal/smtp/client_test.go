@@ -40,6 +40,13 @@ func TestMechanismAdvertised(t *testing.T) {
 // every attempt when rejectAuth is set). It records each AUTH command line it
 // receives on authCmd.
 func fakeSMTPServer(t *testing.T, authAdvert string, rejectAuth bool, authCmd chan<- string) net.Listener {
+	return fakeSMTPServerTLS(t, authAdvert, rejectAuth, false, authCmd)
+}
+
+// fakeSMTPServerTLS is fakeSMTPServer with control over whether EHLO
+// advertises STARTTLS. When it does, the STARTTLS command is answered with a
+// 454 so the client's decision can be observed without a real handshake.
+func fakeSMTPServerTLS(t *testing.T, authAdvert string, rejectAuth, advertiseStartTLS bool, authCmd chan<- string) net.Listener {
 	t.Helper()
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -61,7 +68,13 @@ func fakeSMTPServer(t *testing.T, authAdvert string, rejectAuth bool, authCmd ch
 			cmd := strings.ToUpper(strings.TrimSpace(line))
 			switch {
 			case strings.HasPrefix(cmd, "EHLO"):
+				if advertiseStartTLS {
+					fmt.Fprintf(conn, "250-fake\r\n250-STARTTLS\r\n250-AUTH %s\r\n250 8BITMIME\r\n", authAdvert)
+					continue
+				}
 				fmt.Fprintf(conn, "250-fake\r\n250-AUTH %s\r\n250 8BITMIME\r\n", authAdvert)
+			case strings.HasPrefix(cmd, "STARTTLS"):
+				fmt.Fprintf(conn, "454 4.7.0 TLS not available\r\n")
 			case strings.HasPrefix(cmd, "AUTH LOGIN"):
 				authCmd <- strings.TrimSpace(line)
 				if rejectAuth {
@@ -211,5 +224,86 @@ func TestForcedMechanismFailsWithoutFallback(t *testing.T) {
 				// no fallback attempt — expected
 			}
 		})
+	}
+}
+
+func plaintextTestConfig(port int) ClientConfig {
+	config := DefaultConfig()
+	config.Host = "127.0.0.1"
+	config.Port = port
+	config.Security = SecurityNone
+	config.Username = "user"
+	config.Password = "pass"
+	config.ConnectTimeout = 5 * time.Second
+	config.ReadTimeout = 5 * time.Second
+	config.WriteTimeout = 5 * time.Second
+	return config
+}
+
+// TestStartTLSNotOffered_FailsClosed: with STARTTLS configured, a server (or a
+// MITM stripping the EHLO line) that does not offer it must end the session
+// before any credentials are sent — never fall back to plaintext.
+func TestStartTLSNotOffered_FailsClosed(t *testing.T) {
+	authCmd := make(chan string, 1)
+	ln := fakeSMTPServer(t, "PLAIN LOGIN", false, authCmd)
+	defer ln.Close()
+
+	config := plaintextTestConfig(ln.Addr().(*net.TCPAddr).Port)
+	config.Security = SecurityStartTLS
+
+	client := NewClient(config)
+	err := client.Connect()
+	if err == nil {
+		client.Close()
+		t.Fatal("Connect succeeded without STARTTLS, want fail-closed error")
+	}
+	if !strings.Contains(err.Error(), "did not offer STARTTLS") {
+		t.Errorf("error = %q, want it to mention STARTTLS", err)
+	}
+	select {
+	case got := <-authCmd:
+		t.Fatalf("credentials were sent in plaintext: %q", got)
+	case <-time.After(200 * time.Millisecond):
+	}
+}
+
+// TestLoginRefusesPlaintextUnlessNone: Login must not run any mechanism over
+// an unencrypted connection unless the account is explicitly Security=None.
+// The connection is established as None (so Connect does not object) and the
+// configured security is then flipped to exercise the Login guard alone.
+func TestLoginRefusesPlaintextUnlessNone(t *testing.T) {
+	authCmd := make(chan string, 1)
+	ln := fakeSMTPServer(t, "PLAIN LOGIN", false, authCmd)
+	defer ln.Close()
+
+	client := NewClient(plaintextTestConfig(ln.Addr().(*net.TCPAddr).Port))
+	if err := client.Connect(); err != nil {
+		t.Fatalf("connect: %v", err)
+	}
+	defer client.Close()
+
+	client.config.Security = SecurityStartTLS
+	err := client.Login()
+	if err == nil {
+		t.Fatal("Login succeeded over plaintext with STARTTLS configured")
+	}
+	if !strings.Contains(err.Error(), "unencrypted") {
+		t.Errorf("error = %q, want it to mention unencrypted", err)
+	}
+	select {
+	case got := <-authCmd:
+		t.Fatalf("AUTH reached the wire: %q", got)
+	case <-time.After(200 * time.Millisecond):
+	}
+
+	// Explicit None: the user's informed choice, authentication proceeds.
+	client.config.Security = SecurityNone
+	if err := client.Login(); err != nil {
+		t.Fatalf("Login with Security=None: %v", err)
+	}
+	select {
+	case <-authCmd:
+	case <-time.After(5 * time.Second):
+		t.Fatal("no AUTH command received for Security=None")
 	}
 }

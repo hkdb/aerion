@@ -286,8 +286,15 @@ type App struct {
 	oauth2Manager *oauth2.Manager
 
 	// Temporary OAuth token storage (for pending account creation)
-	pendingOAuthTokens *oauth2.TokenResponse
-	pendingOAuthEmail  string
+	pendingOAuthTokens   *oauth2.TokenResponse
+	pendingOAuthEmail    string
+	pendingOAuthStableID string // identity from the validated ID token (item 16)
+
+	// Full OIDC discovery documents keyed by token endpoint, so the custom
+	// provider flow can recover the issuer and revocation endpoint the
+	// frontend does not pass back (it only carries the three endpoints).
+	discoveredOIDC   map[string]oauth2.OIDCDiscovery
+	discoveredOIDCMu goSync.Mutex
 
 	// Pending custom ("bring your own app") OAuth provider config, set by
 	// StartCustomOAuthFlow and consumed by CompleteCustomOAuthAccountSetup so the
@@ -458,6 +465,15 @@ func (a *App) Preflight() error {
 		return fmt.Errorf("init credential store: %w", err)
 	}
 	a.credStore = credStore
+
+	// One-time move off the pre-0.3.7 hostname-derived fallback key. Runs in
+	// the main process only; a failure keeps the legacy key in use (logged),
+	// so nothing is lost and the next start retries.
+	if credStore.NeedsKeyMigration() {
+		if err := credStore.MigrateFallbackKey(); err != nil {
+			log.Error().Err(err).Msg("Credential key migration failed; continuing with the legacy key")
+		}
+	}
 
 	// Wire user-supplied OAuth client credentials override into the oauth2
 	// resolver chain. When the user has saved their own client_id + secret
@@ -658,10 +674,13 @@ func (a *App) Startup(ctx context.Context) {
 	// enabled method call. See extensions/<name>/backend/bridge.go.
 	// Route all WebDAV (CardDAV/CalDAV) traffic through one cert-aware transport
 	// so it honors the same trust-on-first-use certificate store as IMAP/SMTP.
-	// Host-agnostic (verifies per-connection server name) since the transport is
-	// shared across every DAV source host. Installed once, before any sync runs.
+	// The transport is shared across every DAV source host, so verification
+	// happens per connection in a TLS dialer that takes the host from the dial
+	// address: IP-literal servers are name-checked and trustable too, which a
+	// shared tls.Config (SNI-based, empty for IPs) could not do. Installed once,
+	// before any sync runs.
 	davTransport := http.DefaultTransport.(*http.Transport).Clone()
-	davTransport.TLSClientConfig = certificate.BuildTLSConfigDynamic(a.certStore)
+	davTransport.DialTLSContext = certificate.DialTLSContext(a.certStore)
 	davutil.SetDefaultBaseTransport(davTransport)
 
 	a.authBroker = extauth.NewBroker(a.credStore, a.oauth2Manager, davTransport)
@@ -1210,9 +1229,9 @@ func (a *App) OpenURL(url string) error {
 		return fmt.Errorf("unsupported operating system: %s", runtime.GOOS)
 	}
 
-	// Start the command without waiting for it to complete
-	// Browser opening should be async - we don't need to wait
-	if err := cmd.Start(); err != nil {
+	// Start without blocking on the browser; the child is reaped in the
+	// background so it never lingers as a zombie (#531)
+	if err := startDetached(cmd); err != nil {
 		log.Error().Err(err).Str("url", url).Msg("Failed to open URL in browser")
 		return fmt.Errorf("failed to open URL: %w", err)
 	}

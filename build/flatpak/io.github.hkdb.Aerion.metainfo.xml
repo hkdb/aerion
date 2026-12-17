@@ -375,6 +375,64 @@
   </provides>
 
   <releases>
+    <release version="0.3.7" date="2026-12-17">
+      <description>
+        <ul>
+          <li>Hovering a sender or recipient in the message header now shows their email address</li>
+          <li>Added Spanish, Polish and Brazilian Portuguese spell-check dictionaries - #535, #504, #523</li>
+          <li>Pane borders now flash only on keyboard navigation, not when a pane is clicked</li>
+          <li>Fixed attachment filenames being able to escape the chosen folder on "Save all" - @PineappleEmperor &amp; @satyakommula96 - 1</li>
+          <li>Fixed attachments going missing or duplicating after a sync - #482</li>
+          <li>Fixed quoted-printable attachments being corrupted on save, open and inline display - #485</li>
+          <li>Fixed background sync re-fetching empty calendar messages in a loop until the app froze - #524</li>
+          <li>S/MIME signatures are now validated against system trust roots, and only trusted signer certificates are cached - @PineappleEmperor &amp; @satyakommula96 - 2</li>
+          <li>Accepted server certificates are now trusted only for the account's mail servers, not globally - @PineappleEmperor &amp; @satyakommula96 - 3</li>
+          <li>Fixed SMTP STARTTLS fallback logic - @PineappleEmperor &amp; @satyakommula96 - 4</li>
+          <li>Fixed sending silently skipping signing or encryption when the sender's certificate or key is unusable - @PineappleEmperor - 5</li>
+          <li>Updated S/MIME, PGP and image decoding libraries to patched releases - @PineappleEmperor - 6</li>
+          <li>Fixed drafts being saved and uploaded in plaintext when encryption failed - @PineappleEmperor - 7</li>
+          <li>Fallback credential encryption now uses a random key (or the Flatpak Secret portal) instead of one derived from device metadata, and the storage mode is shown in Settings - @ByAldon &amp; @PineappleEmperor - 8</li>
+          <li>All external links now open through one hardened path - @PineappleEmperor - 9</li>
+          <li>Added more guard rails on attachments - @PineappleEmperor - 10</li>
+          <li>Hardened read receipts against header injection - @PineappleEmperor - 11</li>
+          <li>PGP keys found for a different address are now flagged in the composer, and signers are checked against the sender - @PineappleEmperor &amp; @satyakommula96 - 12</li>
+          <li>Allow single PGP key for multiple accounts - #517</li>
+          <li>PGP messages now protect their headers: the subject is encrypted and hidden in transit (switchable per account), and protected subjects from other clients are shown instead of "..." - #174</li>
+          <li>Added RFC 9788 hp="clear" on PGP signed mail</li>
+          <li>Fixed "no PGP key" / "no S/MIME certificate" for your own address when it is a recipient, e.g. a default Bcc to yourself</li>
+          <li>Fixed mail you signed yourself showing "Unknown key" instead of verifying against your own key</li>
+          <li>DAV credentials no longer follow redirects to other hosts or to plain http, and the add-source dialogs warn about http:// servers - @PineappleEmperor - 13</li>
+          <li>DAV connections to servers given by IP address now verify the certificate against that address instead of skipping the name check - @PineappleEmperor - 14</li>
+          <li>Inline CSS in messages is now limited to a safe property list so remote content cannot slip past image blocking in the composer or calendar - @PineappleEmperor &amp; @satyakommula96 - 15</li>
+          <li>OAuth sign-ins now validate the ID token, re-authorization and extra consent are refused when granted by a different account, and Google and custom OIDC grants are revoked when an account is removed - @PineappleEmperor - 16</li>
+          <li>Custom OAuth endpoints must now use https (http only for localhost), checked on setup, discovery and every token refresh - @PineappleEmperor - 17</li>
+          <li>OAuth callback server now ignores requests whose state does not match and escapes provider error text - @PineappleEmperor - 18</li>
+          <li>Read receipts now authenticate with the account's SMTP credentials instead of the IMAP ones - @PineappleEmperor - 19</li>
+          <li>Removing an account now also revokes extension OAuth grants and deletes its PGP/S/MIME private keys and per-extension tokens from the keyring - @PineappleEmperor - 20</li>
+          <li>Locally stored encrypted S/MIME drafts now use AES-256-GCM and S/MIME encryption calls are serialised - @PineappleEmperor - 21</li>
+          <li>Print preview now runs in a sandboxed frame with a content security policy; blocked remote images stay blocked when printing - @PineappleEmperor &amp; @satyakommula96 - 22</li>
+          <li>Notification text is now escaped so a message subject cannot inject formatting or links into desktop notifications - @PineappleEmperor - 23</li>
+          <li>Unix sockets moved to $XDG_RUNTIME_DIR and the socket directory is now verified to be owned by the current user - @PineappleEmperor - 24</li>
+          <li>Fixed opening attachments of encrypted messages spinning forever - @PineappleEmperor - 25</li>
+          <li>PGP keys using the RFC 9980 post-quantum algorithms are recognised, and a key file that fails to import now shows the real parse error - @PineappleEmperor - 26</li>
+          <li>Previous fixes already resolves @PineappleEmperor - 27</li>
+          <li>Corrected the TLS claims in SECURITY.md and the privacy policy, and recorded the security-round changes accordingly - @PineappleEmperor - 28</li>
+          <li>Calendar event descriptions can no longer borrow the app's stylesheet to draw over the window - @satyakommula96</li>
+          <li>All-day calendar events now stay on the right day after the display timezone changes, for example after travelling</li>
+          <li>Added a 12-hour / 24-hour time format setting to the calendar; it applies to every view, the event editor and reminder notifications - #527</li>
+          <li>Fixed defunct xdg-open and composer processes left behind after opening files, links or detached composers - #531</li>
+          <li>Fixed the original draft being left on the server after editing a saved draft from the Drafts folder and sending it - #525</li>
+          <li>Fixed the Contacts "All" view stopping early and skipping contacts when a page contained duplicates - #529</li>
+          <li>Fixed pressing Tab after the back arrow reopening the message in the narrow layout - #510</li>
+          <li>Fixed a crash when the system went to sleep while a background sync was running - #509</li>
+          <li>Fixed the "re-authorized" card in account settings sticking to every account, and accounts whose sign-in expired are now flagged individually - #526</li>
+          <li>Fixed re-authorization hanging on "Authorizing..." when the browser had to be started, and added Cancel and Copy Link while it runs</li>
+          <li>Fixed switching the From address on a reply or forward erasing the text already typed</li>
+          <li>Fixed the sidebar unread count sticking at 1 after reading or deleting the last unread message</li>
+          <li>Bumped flatpak build to Gnome 51 runtime</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.3.6" date="2026-11-03">
       <description>
         <ul>
@@ -1061,12 +1119,14 @@
     <content_attribute id="money-gambling">none</content_attribute>
   </content_rating>
 
-  <supports>
+  <recommends>
     <control>pointing</control>
     <control>keyboard</control>
-  </supports>
+    <control>touch</control>
+    <internet>always</internet>
+  </recommends>
 
   <requires>
-    <internet>always</internet>
+    <display_length compare="ge">360</display_length>
   </requires>
 </component>

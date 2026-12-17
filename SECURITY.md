@@ -26,7 +26,7 @@ Please include the following information in your report:
 
 - **Acknowledgment**: We will acknowledge receipt of your vulnerability report within 72 hours.
 - **Communication**: We will keep you informed of the progress toward a fix and full announcement.
-- **Credit**: We will credit you in our release notes and security advisories (unless you prefer to remain anonymous).
+- **Credit**: We will credit you in the release notes (unless you prefer to remain anonymous).
 
 ### Disclosure Policy
 
@@ -66,7 +66,8 @@ Aerion includes the following security measures:
 - **HTML Sanitization**: All HTML email content is sanitized before display to prevent XSS attacks
 - **OAuth 2.0**: Secure authentication for Gmail and other OAuth-supporting providers
 - **Local Storage**: Emails are stored locally, not on third-party servers
-- **TLS/SSL**: All IMAP/SMTP connections use TLS encryption
+- **TLS/STARTTLS**: IMAP and SMTP connections use TLS or STARTTLS by default. A server that does not offer STARTTLS is refused rather than downgraded, and credentials are never sent over an unencrypted connection unless the account's security setting is explicitly set to None.
+- **Credential storage**: Passwords, OAuth tokens and private keys are kept in the OS keyring when one is available. Without a keyring (and in the Flatpak, which uses the XDG Secret portal instead), they are stored AES-256-GCM encrypted in the local database under a random key kept in Aerion's data directory, or derived from the portal's per-app secret. In that mode anyone who can read your data directory as your user can read the credentials; Settings → Accounts shows which mode is active.
 
 ## Known Limitations
 

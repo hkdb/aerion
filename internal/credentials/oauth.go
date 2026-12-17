@@ -255,7 +255,7 @@ func (s *Store) setOAuthAccessToken(accountID, token string) error {
 	}
 
 	// Fallback to encrypted database
-	encrypted, err := s.encryptor.Encrypt(token)
+	encrypted, err := s.encryptor.Encrypt(token, aadFor("accounts", "encrypted_access_token", accountID))
 	if err != nil {
 		return fmt.Errorf("failed to encrypt access token: %w", err)
 	}
@@ -294,7 +294,7 @@ func (s *Store) getOAuthAccessToken(accountID string) (string, error) {
 		return "", fmt.Errorf("failed to query access token: %w", err)
 	}
 
-	return s.encryptor.Decrypt(encrypted.String)
+	return s.encryptor.Decrypt(encrypted.String, aadFor("accounts", "encrypted_access_token", accountID))
 }
 
 // setOAuthRefreshToken stores the refresh token in keyring or encrypted DB
@@ -315,7 +315,7 @@ func (s *Store) setOAuthRefreshToken(accountID, token string) error {
 	}
 
 	// Fallback to encrypted database
-	encrypted, err := s.encryptor.Encrypt(token)
+	encrypted, err := s.encryptor.Encrypt(token, aadFor("accounts", "encrypted_refresh_token", accountID))
 	if err != nil {
 		return fmt.Errorf("failed to encrypt refresh token: %w", err)
 	}
@@ -354,7 +354,7 @@ func (s *Store) getOAuthRefreshToken(accountID string) (string, error) {
 		return "", fmt.Errorf("failed to query refresh token: %w", err)
 	}
 
-	return s.encryptor.Decrypt(encrypted.String)
+	return s.encryptor.Decrypt(encrypted.String, aadFor("accounts", "encrypted_refresh_token", accountID))
 }
 
 // =============================================================================
@@ -550,7 +550,7 @@ func (s *Store) setContactSourceAccessToken(sourceID, token string) error {
 	}
 
 	// Fallback to encrypted database
-	encrypted, err := s.encryptor.Encrypt(token)
+	encrypted, err := s.encryptor.Encrypt(token, aadFor("contact_sources", "encrypted_access_token", sourceID))
 	if err != nil {
 		return fmt.Errorf("failed to encrypt access token: %w", err)
 	}
@@ -589,7 +589,7 @@ func (s *Store) getContactSourceAccessToken(sourceID string) (string, error) {
 		return "", fmt.Errorf("failed to query contact source access token: %w", err)
 	}
 
-	return s.encryptor.Decrypt(encrypted.String)
+	return s.encryptor.Decrypt(encrypted.String, aadFor("contact_sources", "encrypted_access_token", sourceID))
 }
 
 // setContactSourceRefreshToken stores the refresh token in keyring or encrypted DB
@@ -610,7 +610,7 @@ func (s *Store) setContactSourceRefreshToken(sourceID, token string) error {
 	}
 
 	// Fallback to encrypted database
-	encrypted, err := s.encryptor.Encrypt(token)
+	encrypted, err := s.encryptor.Encrypt(token, aadFor("contact_sources", "encrypted_refresh_token", sourceID))
 	if err != nil {
 		return fmt.Errorf("failed to encrypt refresh token: %w", err)
 	}
@@ -649,5 +649,5 @@ func (s *Store) getContactSourceRefreshToken(sourceID string) (string, error) {
 		return "", fmt.Errorf("failed to query contact source refresh token: %w", err)
 	}
 
-	return s.encryptor.Decrypt(encrypted.String)
+	return s.encryptor.Decrypt(encrypted.String, aadFor("contact_sources", "encrypted_refresh_token", sourceID))
 }

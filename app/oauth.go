@@ -1,6 +1,7 @@
 package app
 
 import (
+	"errors"
 	"fmt"
 	"time"
 
@@ -9,7 +10,6 @@ import (
 	"github.com/hkdb/aerion/internal/imap"
 	"github.com/hkdb/aerion/internal/logging"
 	"github.com/hkdb/aerion/internal/oauth2"
-	"github.com/hkdb/aerion/internal/platform"
 	wailsRuntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
@@ -63,16 +63,8 @@ func (a *App) StartOAuthFlow(provider string) error {
 		"authURL":  authURL,
 	})
 
-	// Open browser with auth URL. Try the OpenURI portal first — works in
-	// Flatpak sandbox (where xdg-open can't reach host browsers) and triggers
-	// the host's URL-handler notification on Wayland DEs. Fall back to Wails'
-	// BrowserOpenURL on any portal error.
-	if perr := platform.PortalOpenURI(authURL); perr != nil {
-		log.Debug().Err(perr).Msg("Portal OpenURI failed, falling back to BrowserOpenURL")
-		wailsRuntime.BrowserOpenURL(a.ctx, authURL)
-	}
-
-	// Wait for callback in background
+	// Wait for callback in background — started BEFORE the browser launch so
+	// a slow or blocking launch never delays reading the callback.
 	go func() {
 		defer recoverPanic("app.oauth", "OAuth callback")
 		tokens, email, err := a.oauth2Manager.WaitForCallback(a.ctx)
@@ -88,6 +80,7 @@ func (a *App) StartOAuthFlow(provider string) error {
 		// Store tokens temporarily for account creation
 		a.pendingOAuthTokens = tokens
 		a.pendingOAuthEmail = email
+		a.pendingOAuthStableID = oauth2.ExtractStableSubjectFromIDToken(tokens.IDToken)
 
 		log.Info().
 			Str("provider", provider).
@@ -102,7 +95,22 @@ func (a *App) StartOAuthFlow(provider string) error {
 		})
 	}()
 
+	a.openAuthURL(authURL)
 	return nil
+}
+
+// openAuthURL hands the authorization URL to the system browser through the
+// same hardened, non-blocking opener every external link uses (OpenURL:
+// portal first, then xdg-open/open started without waiting). Wails'
+// BrowserOpenURL runs xdg-open synchronously, which on some desktops blocks
+// until a freshly started browser exits — leaving the flow parked on
+// "Authorizing…" until the user closes the browser. Failure is logged; the
+// frontend offers Copy Link for that case.
+func (a *App) openAuthURL(authURL string) {
+	if err := a.OpenURL(authURL); err != nil {
+		log := logging.WithComponent("app.oauth")
+		log.Warn().Err(err).Msg("Failed to open the browser for OAuth; user can copy the link")
+	}
 }
 
 // CompleteOAuthAccountSetup completes account setup after successful OAuth flow.
@@ -241,6 +249,7 @@ func (a *App) CompleteOAuthAccountSetup(provider, email, accountName, displayNam
 	// Clear pending tokens
 	a.pendingOAuthTokens = nil
 	a.pendingOAuthEmail = ""
+	a.pendingOAuthStableID = ""
 
 	log.Info().
 		Str("accountID", acc.ID).
@@ -263,22 +272,33 @@ func (a *App) CompleteOAuthAccountSetup(provider, email, accountName, displayNam
 // reuses its existing OAuth UI. On success, CompleteCustomOAuthAccountSetup persists the
 // provider config (stashed here) for later refresh/reauth.
 func (a *App) StartCustomOAuthFlow(authURL, tokenURL, userinfoURL string, scopes []string, clientID, clientSecret string) error {
-	log := logging.WithComponent("app.oauth")
-
 	if authURL == "" || tokenURL == "" || clientID == "" {
 		return fmt.Errorf("custom OAuth requires authorization URL, token URL, and client ID")
 	}
 
-	provider := &oauth2.ProviderConfig{
-		Name:             customOAuthProviderName,
-		DisplayName:      "Custom",
-		AuthURL:          authURL,
-		TokenURL:         tokenURL,
-		UserinfoEndpoint: userinfoURL,
-		Scopes:           scopes,
-		ClientID:         clientID,
-		ClientSecret:     clientSecret,
+	// Recover issuer + revocation endpoint from the discovery document the
+	// frontend fetched for these endpoints (item 16). Manually entered
+	// endpoints have none: the issuer check is skipped and nothing is revoked.
+	var issuer, revocation string
+	a.discoveredOIDCMu.Lock()
+	if doc, ok := a.discoveredOIDC[tokenURL]; ok {
+		issuer, revocation = doc.Issuer, doc.RevocationEndpoint
 	}
+	a.discoveredOIDCMu.Unlock()
+
+	provider := oauth2.CustomProviderConfig(authURL, tokenURL, userinfoURL, scopes, clientID, clientSecret, issuer, revocation)
+	// Refuse plaintext endpoints here so the user sees the reason from the
+	// binding, before any flow state changes (item 17)
+	if err := provider.ValidateEndpoints(); err != nil {
+		return err
+	}
+	return a.startCustomOAuthFlow(&provider)
+}
+
+// startCustomOAuthFlow runs the browser flow for a fully built custom
+// provider; shared by the binding above and ReauthorizeAccount.
+func (a *App) startCustomOAuthFlow(provider *oauth2.ProviderConfig) error {
+	log := logging.WithComponent("app.oauth")
 	a.pendingCustomProvider = provider
 
 	log.Info().Str("provider", customOAuthProviderName).Msg("Starting custom OAuth flow")
@@ -298,16 +318,10 @@ func (a *App) StartCustomOAuthFlow(authURL, tokenURL, userinfoURL string, scopes
 		"authURL":  authRedirectURL,
 	})
 
-	// Open browser with auth URL. Portal first (Flatpak/Wayland), Wails fallback —
-	// mirrors StartOAuthFlow.
-	if perr := platform.PortalOpenURI(authRedirectURL); perr != nil {
-		log.Debug().Err(perr).Msg("Portal OpenURI failed, falling back to BrowserOpenURL")
-		wailsRuntime.BrowserOpenURL(a.ctx, authRedirectURL)
-	}
-
-	// Wait for callback in background. For custom providers the userinfo lookup is
-	// unsupported, so email comes back empty (non-fatal) — the frontend uses the
-	// email/username the user entered for the IMAP account.
+	// Wait for callback in background (started before the browser launch; see
+	// openAuthURL). For custom providers the userinfo lookup is unsupported, so
+	// email comes back empty (non-fatal) — the frontend uses the email/username
+	// the user entered for the IMAP account.
 	go func() {
 		defer recoverPanic("app.oauth", "Custom OAuth callback")
 		tokens, email, err := a.oauth2Manager.WaitForCallback(a.ctx)
@@ -322,6 +336,7 @@ func (a *App) StartCustomOAuthFlow(authURL, tokenURL, userinfoURL string, scopes
 
 		a.pendingOAuthTokens = tokens
 		a.pendingOAuthEmail = email
+		a.pendingOAuthStableID = oauth2.ExtractStableSubjectFromIDToken(tokens.IDToken)
 
 		log.Info().
 			Str("provider", customOAuthProviderName).
@@ -335,6 +350,7 @@ func (a *App) StartCustomOAuthFlow(authURL, tokenURL, userinfoURL string, scopes
 		})
 	}()
 
+	a.openAuthURL(authRedirectURL)
 	return nil
 }
 
@@ -355,6 +371,12 @@ func (a *App) DiscoverOAuthProvider(issuerURL string) (*OIDCDiscoveryResult, err
 	if err != nil {
 		return nil, err
 	}
+	a.discoveredOIDCMu.Lock()
+	if a.discoveredOIDC == nil {
+		a.discoveredOIDC = make(map[string]oauth2.OIDCDiscovery)
+	}
+	a.discoveredOIDC[doc.TokenEndpoint] = doc
+	a.discoveredOIDCMu.Unlock()
 	return &OIDCDiscoveryResult{
 		AuthorizationEndpoint: doc.AuthorizationEndpoint,
 		TokenEndpoint:         doc.TokenEndpoint,
@@ -406,12 +428,14 @@ func (a *App) CompleteCustomOAuthAccountSetup(config account.AccountConfig) (*ac
 	// Persist the provider definition — without it, GetProvider("custom") fails and the
 	// account could never refresh its token.
 	customCfg := credentials.CustomOAuthProvider{
-		AuthURL:          provider.AuthURL,
-		TokenURL:         provider.TokenURL,
-		UserinfoEndpoint: provider.UserinfoEndpoint,
-		Scopes:           provider.Scopes,
-		ClientID:         provider.ClientID,
-		ClientSecret:     provider.ClientSecret,
+		AuthURL:            provider.AuthURL,
+		TokenURL:           provider.TokenURL,
+		UserinfoEndpoint:   provider.UserinfoEndpoint,
+		Scopes:             provider.Scopes,
+		ClientID:           provider.ClientID,
+		ClientSecret:       provider.ClientSecret,
+		Issuer:             provider.Issuer,
+		RevocationEndpoint: provider.RevocationEndpoint,
 	}
 	if err := a.credStore.SetCustomOAuthProvider(acc.ID, customCfg); err != nil {
 		log.Error().Err(err).Str("accountID", acc.ID).Msg("Failed to save custom OAuth provider, rolling back account creation")
@@ -427,6 +451,7 @@ func (a *App) CompleteCustomOAuthAccountSetup(config account.AccountConfig) (*ac
 
 	a.pendingOAuthTokens = nil
 	a.pendingOAuthEmail = ""
+	a.pendingOAuthStableID = ""
 	a.pendingCustomProvider = nil
 
 	a.updateDBConnectionPool()
@@ -473,6 +498,22 @@ func (a *App) SavePendingOAuthTokens(accountID string) error {
 		scopes = providerConfig.Scopes
 	}
 
+	// The new grant must belong to this account (security report item 16):
+	// otherwise a sign-in with the wrong account would silently replace the
+	// mailbox's tokens, its stored identity and every linked shared mailbox.
+	storedStableID, _ := a.accountStore.GetOAuthStableID(accountID)
+	accountEmail := ""
+	if acc, aerr := a.accountStore.Get(accountID); aerr == nil && acc != nil {
+		accountEmail = acc.Email
+	}
+	if err := reauthIdentityCheck(provider, storedStableID, a.pendingOAuthStableID, accountEmail, a.pendingOAuthEmail); err != nil {
+		log.Warn().Err(err).Str("accountID", accountID).Str("provider", provider).Msg("Re-authorization refused")
+		a.pendingOAuthTokens = nil
+		a.pendingOAuthEmail = ""
+		a.pendingOAuthStableID = ""
+		return err
+	}
+
 	// Calculate expiry time
 	expiresAt := time.Now().Add(time.Duration(a.pendingOAuthTokens.ExpiresIn) * time.Second)
 
@@ -488,8 +529,9 @@ func (a *App) SavePendingOAuthTokens(accountID string) error {
 		return fmt.Errorf("failed to store OAuth tokens: %w", err)
 	}
 
-	// Re-capture the stable account identity (oid+tid) so accounts added before
-	// this existed self-heal on re-authorize (#337/#328).
+	// Re-capture the stable account identity so accounts added before it
+	// existed self-heal on re-authorize (#337/#328) and are checked strictly
+	// from now on.
 	a.persistOAuthStableID(accountID, a.pendingOAuthTokens)
 
 	// Propagate new tokens to any shared mailboxes linked to this account
@@ -509,6 +551,7 @@ func (a *App) SavePendingOAuthTokens(accountID string) error {
 	// Clear pending tokens
 	a.pendingOAuthTokens = nil
 	a.pendingOAuthEmail = ""
+	a.pendingOAuthStableID = ""
 
 	return nil
 }
@@ -523,6 +566,7 @@ func (a *App) CancelOAuthFlow() {
 	// Clear any pending tokens
 	a.pendingOAuthTokens = nil
 	a.pendingOAuthEmail = ""
+	a.pendingOAuthStableID = ""
 
 	wailsRuntime.EventsEmit(a.ctx, "oauth:cancelled", nil)
 }
@@ -640,7 +684,8 @@ func (a *App) ReauthorizeAccount(accountID string) error {
 		if cerr != nil || !ok {
 			return fmt.Errorf("could not load custom OAuth provider for account")
 		}
-		return a.StartCustomOAuthFlow(cfg.AuthURL, cfg.TokenURL, cfg.UserinfoEndpoint, cfg.Scopes, cfg.ClientID, cfg.ClientSecret)
+		provider := oauth2.CustomProviderConfig(cfg.AuthURL, cfg.TokenURL, cfg.UserinfoEndpoint, cfg.Scopes, cfg.ClientID, cfg.ClientSecret, cfg.Issuer, cfg.RevocationEndpoint)
+		return a.startCustomOAuthFlow(&provider)
 	}
 
 	// Start OAuth flow - frontend will handle storing new tokens
@@ -694,4 +739,35 @@ func (a *App) TestOAuthConnection(accountID string) error {
 
 	log.Info().Str("accountID", accountID).Msg("OAuth connection test successful")
 	return nil
+}
+
+// revokeContactSourceGrant ends the grant of a standalone (not
+// account-linked) Google/Microsoft contact source.
+func (a *App) revokeContactSourceGrant(sourceID, provider string) {
+	tokens, err := a.credStore.GetContactSourceOAuthTokens(sourceID)
+	if err != nil || tokens == nil {
+		return
+	}
+	cfg, perr := oauth2.GetProvider(provider + "-contacts")
+	if perr != nil {
+		return
+	}
+	a.revokeTokens(cfg, tokens, "contact source "+sourceID)
+}
+
+func (a *App) revokeTokens(cfg oauth2.ProviderConfig, tokens *credentials.OAuthTokens, what string) {
+	log := logging.WithComponent("app.oauth")
+	token := tokens.RefreshToken
+	if token == "" {
+		token = tokens.AccessToken
+	}
+	err := oauth2.RevokeToken(a.ctx, cfg, token)
+	switch {
+	case err == nil:
+		log.Info().Str("provider", cfg.Name).Msg("Revoked OAuth grant for " + what)
+	case errors.Is(err, oauth2.ErrNoRevocationEndpoint):
+		log.Debug().Str("provider", cfg.Name).Msg("Provider has no revocation endpoint; grant for " + what + " must be revoked in the provider's account settings")
+	default:
+		log.Warn().Err(err).Str("provider", cfg.Name).Msg("Failed to revoke OAuth grant for " + what)
+	}
 }

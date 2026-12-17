@@ -13,10 +13,10 @@
   type: archive
   url: https://proxy.golang.org/github.com/!microsoft/go-winio/@v/v0.6.2.zip
 - dest: vendor/github.com/ProtonMail/go-crypto
-  sha256: 70bbdc0f9e926738193aed968f7901efab41493752277c4c94c9b751aa55c42a
+  sha256: 6ce5df4da97350b69637df5918fa1431816180ca1ab3a9850b3f69c14575a7e8
   strip-components: 3
   type: archive
-  url: https://proxy.golang.org/github.com/!proton!mail/go-crypto/@v/v1.4.1.zip
+  url: https://proxy.golang.org/github.com/!proton!mail/go-crypto/@v/v1.5.2.zip
 - dest: vendor/github.com/emersion/go-ical
   sha256: 1d7af01ae7588bfffb38b5ec6a0e116df47283347dd996323fa84dea9219e99d
   strip-components: 3
@@ -78,55 +78,55 @@
   type: archive
   url: https://proxy.golang.org/github.com/teamwork/tnef/@v/v0.0.0-20200108124832-7deabccfdb32.zip
 - dest: vendor/github.com/wailsapp/wails/v2
-  sha256: 6c000d9ddba86b99903fa450edc6bfc56995c427ebd37037aaa1c0cb3a6c8fd2
+  sha256: b4605bedc1f4d1c0f5991357cc92dd5bc7c80a196067614686b755afa1785913
   strip-components: 4
   type: archive
-  url: https://proxy.golang.org/github.com/wailsapp/wails/v2/@v/v2.16.0.zip
+  url: https://proxy.golang.org/github.com/wailsapp/wails/v2/@v/v2.17.1.zip
 - dest: vendor/github.com/zalando/go-keyring
   sha256: 8dea1c2777e7275317e5011f54cddb252c017a7e152558c4fcac84fa5101cf4e
   strip-components: 3
   type: archive
   url: https://proxy.golang.org/github.com/zalando/go-keyring/@v/v0.2.6.zip
 - dest: vendor/go.mozilla.org/pkcs7
-  sha256: 11b30a1d5df3f7eff5d5a096294c7957110742f00964959dcb14486171d246ff
+  sha256: 8a071af6aeaec60d6fdccd1dd34feba40fedf14451ad037ada9485daac1545eb
   strip-components: 2
   type: archive
-  url: https://proxy.golang.org/go.mozilla.org/pkcs7/@v/v0.9.0.zip
+  url: https://proxy.golang.org/go.mozilla.org/pkcs7/@v/v0.10.0.zip
 - dest: vendor/golang.org/x/crypto
-  sha256: 90ef99675e16b3e5105a80d93007faaf5de989c21fa5a47339b5062e72320c9e
+  sha256: 856c916b92f1fc5b53983c04f6249f632f56c47ebc003bbcdfc503500dfb58b8
   strip-components: 3
   type: archive
-  url: https://proxy.golang.org/golang.org/x/crypto/@v/v0.53.0.zip
+  url: https://proxy.golang.org/golang.org/x/crypto/@v/v0.57.0.zip
 - dest: vendor/golang.org/x/image
-  sha256: dfa6f0db97442ba5f22a385e8f226334f79373cd59d2e3b91f8cdaa1d122d2be
+  sha256: e6988c7fd5f3ec02ae27d07e6ae6542e0d9ed7a6844b4e6a952518eafc618d8e
   strip-components: 3
   type: archive
-  url: https://proxy.golang.org/golang.org/x/image/@v/v0.41.0.zip
+  url: https://proxy.golang.org/golang.org/x/image/@v/v0.45.0.zip
 - dest: vendor/golang.org/x/net
-  sha256: bbc975b3ec9cd86892cfc515badc125657e135c00162d0da5de33f6d07930464
+  sha256: 052e0453db47a96ae9567503e7c95ea925ab52682cb1cec31250541f7160107e
   strip-components: 3
   type: archive
-  url: https://proxy.golang.org/golang.org/x/net/@v/v0.56.0.zip
+  url: https://proxy.golang.org/golang.org/x/net/@v/v0.60.0.zip
 - dest: vendor/golang.org/x/sys
-  sha256: 36dc83b6bc5884d260cdbd9d09e597b1eed64d15dfdc374ca6e31aef99d533d7
+  sha256: 3a47e06431ba1e24d5b2aca3a7ce31fd13faff34df3e5d8e63f105ff9d0c1786
   strip-components: 3
   type: archive
-  url: https://proxy.golang.org/golang.org/x/sys/@v/v0.46.0.zip
+  url: https://proxy.golang.org/golang.org/x/sys/@v/v0.48.0.zip
 - dest: vendor/golang.org/x/text
-  sha256: cbfa33111dfa6cbafef63103b82c544d35df425824ac94ea19629a12bdbf0523
+  sha256: a7b64e003056b6470303f408202098d8f3714a115f23091b8cac85edeb265476
   strip-components: 3
   type: archive
-  url: https://proxy.golang.org/golang.org/x/text/@v/v0.39.0.zip
+  url: https://proxy.golang.org/golang.org/x/text/@v/v0.42.0.zip
 - dest: vendor/modernc.org/sqlite
   sha256: eca92adf703ca9be15a14df79f9a739331b8fc9fa8eaa8d016a78d963e5863c6
   strip-components: 2
   type: archive
   url: https://proxy.golang.org/modernc.org/sqlite/@v/v1.42.2.zip
 - dest: vendor/software.sslmate.com/src/go-pkcs12
-  sha256: 9665bc3461beb6f36f2d1b8ce3e1d597c165c9d829d4217621b1c6a8a12bc647
+  sha256: dbcf951b55999cc322fa6eedda3aa28d2dbc7d7d55cee1411283f4ede004d223
   strip-components: 3
   type: archive
-  url: https://proxy.golang.org/software.sslmate.com/src/go-pkcs12/@v/v0.7.0.zip
+  url: https://proxy.golang.org/software.sslmate.com/src/go-pkcs12/@v/v0.7.4.zip
 - dest: vendor/al.essio.dev/pkg/shellescape
   sha256: 9bd1a52897da18bc38686340bda65cbbb628588214e9b3a5bd464adb3e6e2295
   strip-components: 3
@@ -157,6 +157,11 @@
   strip-components: 3
   type: archive
   url: https://proxy.golang.org/github.com/dustin/go-humanize/@v/v1.0.1.zip
+- dest: vendor/github.com/gabriel-vasile/mimetype
+  sha256: 8b5a6b5e60c462072f9214676dc9a773f8c38844fa16eebeb37a2901abf26d3e
+  strip-components: 3
+  type: archive
+  url: https://proxy.golang.org/github.com/gabriel-vasile/mimetype/@v/v1.4.16.zip
 - dest: vendor/github.com/go-ole/go-ole
   sha256: bbf5b3bfa227a5daa06eb16ecdecccc0b20e08749bf103afb523fd72764e727a
   strip-components: 3
@@ -178,15 +183,15 @@
   type: archive
   url: https://proxy.golang.org/github.com/jchv/go-winloader/@v/v0.0.0-20210711035445-715c2860da7e.zip
 - dest: vendor/github.com/labstack/echo/v4
-  sha256: a94c0cccf40ca2a468c0ad0b1fbcdd3a23c92a01c2abd683b5d618a9f3922b50
+  sha256: 4c7d718291cd0153737b17d6ae0d06e2af1db746b4ea91a5326891a1b07358b2
   strip-components: 4
   type: archive
-  url: https://proxy.golang.org/github.com/labstack/echo/v4/@v/v4.13.3.zip
+  url: https://proxy.golang.org/github.com/labstack/echo/v4/@v/v4.16.1.zip
 - dest: vendor/github.com/labstack/gommon
-  sha256: ff3f66e0674b4e9a87a93cb8461f7ce4476c6667fb48e1c9313d39110b8e1fe8
+  sha256: 499054481c1a9e3e90b18a252868c518eb0a8b2803a3d280f44347a879a1566b
   strip-components: 3
   type: archive
-  url: https://proxy.golang.org/github.com/labstack/gommon/@v/v0.4.2.zip
+  url: https://proxy.golang.org/github.com/labstack/gommon/@v/v0.5.0.zip
 - dest: vendor/github.com/leaanthony/go-ansi-parser
   sha256: 4239fdf34ee1768900cf0d906ee024c2439578cd620b1cf7f18620398d8a4bf0
   strip-components: 3
@@ -208,15 +213,15 @@
   type: archive
   url: https://proxy.golang.org/github.com/leaanthony/u/@v/v1.1.1.zip
 - dest: vendor/github.com/mattn/go-colorable
-  sha256: 08be322dcc584a9fcfde5caf0cf878b4e11cd98f252e32bc704e92c5a4ba9d15
+  sha256: 221144f51cc5eeda0a72bd7b5832181b94240c1d760bde0b3428895e63e63339
   strip-components: 3
   type: archive
-  url: https://proxy.golang.org/github.com/mattn/go-colorable/@v/v0.1.13.zip
+  url: https://proxy.golang.org/github.com/mattn/go-colorable/@v/v0.1.15.zip
 - dest: vendor/github.com/mattn/go-isatty
-  sha256: f2d5f89ca451577e17464b9bb596dc0d0ecececb5eaa63622c41b57cd0b7b8cc
+  sha256: aee31e550fcdffd1fc4b8e7e7fa8bb59aa4311f9c0b51893f8c6837f8c3f7f37
   strip-components: 3
   type: archive
-  url: https://proxy.golang.org/github.com/mattn/go-isatty/@v/v0.0.20.zip
+  url: https://proxy.golang.org/github.com/mattn/go-isatty/@v/v0.0.22.zip
 - dest: vendor/github.com/ncruces/go-strftime
   sha256: 3c46ee9c9db8fde8ce93c768a8701fa01f630bab0cfff338481cde768fe561ac
   strip-components: 3
@@ -282,11 +287,6 @@
   strip-components: 3
   type: archive
   url: https://proxy.golang.org/github.com/wailsapp/go-webview2/@v/v1.0.22.zip
-- dest: vendor/github.com/wailsapp/mimetype
-  sha256: 8576e6dd4be29c4e6182907b3c81dc2e706893de0a00d79e158b954e0226efae
-  strip-components: 3
-  type: archive
-  url: https://proxy.golang.org/github.com/wailsapp/mimetype/@v/v1.4.1.zip
 - dest: vendor/golang.org/x/exp
   sha256: fdaae8f1b98727b49d10228492b2dee1b8c68d12f640a4f17f0fb175581bf547
   strip-components: 3

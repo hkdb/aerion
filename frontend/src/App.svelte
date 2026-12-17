@@ -236,10 +236,10 @@
   async function handleBgCertAcceptOnce() {
     if (!pendingCertificate || !pendingCertAccountId) return
     try {
-      // Look up the account's IMAP host for the accept call
       const acc = accountStore.accounts.find(a => a.account.id === pendingCertAccountId)
-      const host = acc?.account.imapHost || ''
-      await AcceptCertificate(host, pendingCertificate, false)
+      // Bind the trust to this account's own servers only
+      const hosts = [acc?.account.imapHost || '', acc?.account.smtpHost || '']
+      await AcceptCertificate(hosts, pendingCertificate, false)
     } catch (err) {
       console.error('Failed to accept certificate:', err)
     }
@@ -252,8 +252,8 @@
     if (!pendingCertificate || !pendingCertAccountId) return
     try {
       const acc = accountStore.accounts.find(a => a.account.id === pendingCertAccountId)
-      const host = acc?.account.imapHost || ''
-      await AcceptCertificate(host, pendingCertificate, true)
+      const hosts = [acc?.account.imapHost || '', acc?.account.smtpHost || '']
+      await AcceptCertificate(hosts, pendingCertificate, true)
     } catch (err) {
       console.error('Failed to accept certificate:', err)
     }
@@ -669,11 +669,12 @@
 
     try {
       // Load the draft content from backend
-      const draftMessage = await GetDraft(draftId)
+      const loaded = await GetDraft(draftId)
 
       composerAccountId = accountId
-      composerInitialMessage = draftMessage || null
-      composerDraftId = draftId
+      composerInitialMessage = loaded?.message || null
+      // Carry the resolved draft row id, never the Drafts-folder message id (#525)
+      composerDraftId = loaded?.draftId || draftId
       showComposer = true
     } catch (err) {
       console.error('Failed to load draft:', err)
@@ -1155,6 +1156,7 @@
           const mode = getLayoutMode()
           if (view === 'viewer') {
             hideViewer()
+            setFocusedPane('messageList')
             return
           }
           if (mode === 'narrow' && view === 'default') {
@@ -1275,6 +1277,7 @@
       }
       if (isResponsive() && getResponsiveView() === 'viewer') {
         hideViewer()
+        setFocusedPane('messageList')
         return
       }
       if (isResponsive() && getResponsiveView() === 'sidebar') {
@@ -1480,8 +1483,11 @@
     return viewerRef?.getLastMessageId() ?? null
   }
 
-  // Handle click on pane to set focus
+  // Handle click on pane to set focus. A click that reaches the viewer pane
+  // while it is a hidden overlay (the back arrow's click bubbling up after
+  // hideViewer() ran) must not hand keyboard focus to the off-screen viewer (#510).
   function handlePaneClick(pane: FocusablePane) {
+    if (pane === 'viewer' && viewerIsOverlay && !viewerIsVisible) return
     setFocusedPane(pane)
   }
 
@@ -1706,7 +1712,7 @@
         isFocused={getFocusedPane() === 'viewer'}
         isFlashing={isPaneFlashing('viewer')}
         showBackButton={isResponsive()}
-        onBack={() => { focusMode = 'off'; focusedMessageIdInFocus = null; hideViewer() }}
+        onBack={() => { focusMode = 'off'; focusedMessageIdInFocus = null; hideViewer(); setFocusedPane('messageList') }}
         inFocusMode={focusMode !== 'off'}
         focusModeKind={focusMode === 'off' ? null : focusMode}
         focusedMessageIdInFocus={focusedMessageIdInFocus}

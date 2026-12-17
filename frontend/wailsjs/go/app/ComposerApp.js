@@ -90,6 +90,10 @@ export function GetThemeMode() {
   return window['go']['app']['ComposerApp']['GetThemeMode']();
 }
 
+export function GetUnverifiedRecipientPGPKeys(arg1) {
+  return window['go']['app']['ComposerApp']['GetUnverifiedRecipientPGPKeys'](arg1);
+}
+
 export function HasPGPKey(arg1) {
   return window['go']['app']['ComposerApp']['HasPGPKey'](arg1);
 }
@@ -172,4 +176,8 @@ export function Shutdown(arg1) {
 
 export function Startup(arg1) {
   return window['go']['app']['ComposerApp']['Startup'](arg1);
+}
+
+export function TrustRecipientPGPKey(arg1) {
+  return window['go']['app']['ComposerApp']['TrustRecipientPGPKey'](arg1);
 }

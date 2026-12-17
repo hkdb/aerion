@@ -127,6 +127,31 @@ func (s *Store) GetOAuthTokensForClientConfig(accountID, clientConfigID string) 
 	return tokens, nil
 }
 
+// ListOAuthClientConfigIDs returns every client_config_id with tokens for
+// the account (mail slot and extension slots). Used to purge per-slot
+// keyring entries on account removal — the rows cascade away with the
+// account, so callers snapshot this first (security report item 20).
+func (s *Store) ListOAuthClientConfigIDs(accountID string) ([]string, error) {
+	rows, err := s.db.Query(
+		"SELECT client_config_id FROM oauth_tokens WHERE account_id = ? ORDER BY client_config_id",
+		accountID,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list OAuth client configs: %w", err)
+	}
+	defer rows.Close()
+
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
 // DeleteOAuthTokensForClientConfig removes the (account_id, client_config_id)
 // token row and its keyring entries. Does not touch other rows for the same
 // account (e.g., deleting Calendar tokens leaves Mail tokens intact).
@@ -300,7 +325,7 @@ func (s *Store) getOAuthRefreshTokenForClientConfig(accountID, clientConfigID st
 // always runs first and must precede any token-write helper for a non-mail
 // slot.
 func (s *Store) setEncryptedTokenColumnForClientConfig(accountID, clientConfigID, column, token string) error {
-	encrypted, err := s.encryptor.Encrypt(token)
+	encrypted, err := s.encryptor.Encrypt(token, aadFor("oauth_tokens", column, accountID, clientConfigID))
 	if err != nil {
 		return fmt.Errorf("encrypt %s for %s/%s: %w", column, accountID, clientConfigID, err)
 	}
@@ -339,7 +364,7 @@ func (s *Store) getEncryptedTokenColumnForClientConfig(accountID, clientConfigID
 	if !encrypted.Valid || encrypted.String == "" {
 		return "", ErrCredentialNotFound
 	}
-	plaintext, err := s.encryptor.Decrypt(encrypted.String)
+	plaintext, err := s.encryptor.Decrypt(encrypted.String, aadFor("oauth_tokens", column, accountID, clientConfigID))
 	if err != nil {
 		return "", fmt.Errorf("decrypt %s: %w", column, err)
 	}

@@ -1357,4 +1357,108 @@ var migrations = []Migration{
 			ALTER TABLE accounts ADD COLUMN imap_require_id INTEGER NOT NULL DEFAULT 0;
 		`,
 	},
+	{
+		Version: 45,
+		SQL: `
+			-- Certificate trust is now bound to the host that presented the
+			-- certificate: (host, fingerprint) instead of a global fingerprint
+			-- (supersedes the "global" note on migration 18). An accepted
+			-- self-signed or private-CA certificate no longer satisfies every
+			-- other account and server. UNIQUE(fingerprint) must become
+			-- UNIQUE(host, fingerprint), which SQLite can only do via a swap.
+			CREATE TABLE trusted_certificates_new (
+				id TEXT PRIMARY KEY,
+				fingerprint TEXT NOT NULL,
+				host TEXT NOT NULL DEFAULT '',
+				subject TEXT NOT NULL,
+				issuer TEXT NOT NULL,
+				not_before DATETIME,
+				not_after DATETIME,
+				accepted_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+				UNIQUE(host, fingerprint)
+			);
+			INSERT OR IGNORE INTO trusted_certificates_new (id, fingerprint, host, subject, issuer, not_before, not_after, accepted_at)
+				SELECT id, fingerprint, host, subject, issuer, not_before, not_after, accepted_at
+				FROM trusted_certificates;
+			DROP TABLE trusted_certificates;
+			ALTER TABLE trusted_certificates_new RENAME TO trusted_certificates;
+			CREATE INDEX IF NOT EXISTS idx_trusted_certificates_host ON trusted_certificates(host);
+
+			-- Existing rows were recorded under the account's IMAP host while
+			-- trust was global, so they also covered that account's SMTP server.
+			-- Grant the same certificate to the SMTP host so split-host setups
+			-- keep sending after the upgrade.
+			INSERT OR IGNORE INTO trusted_certificates (id, fingerprint, host, subject, issuer, not_before, not_after, accepted_at)
+				SELECT lower(hex(randomblob(16))), t.fingerprint, a.smtp_host, t.subject, t.issuer, t.not_before, t.not_after, t.accepted_at
+				FROM trusted_certificates t
+				JOIN accounts a ON a.imap_host = t.host
+				WHERE a.smtp_host != '' AND a.smtp_host != a.imap_host;
+		`,
+	},
+	{
+		Version: 46,
+		SQL: `
+			-- Whether the address a cached public key is filed under appears in
+			-- the key's own user IDs. Key-server lookups can return a key for a
+			-- different address (substring search); such keys are kept but
+			-- flagged so the composer can warn, and the user can trust them.
+			-- Existing rows were keyed by an address on the key or chosen by
+			-- the user, so they are verified.
+			ALTER TABLE pgp_sender_keys ADD COLUMN address_verified INTEGER NOT NULL DEFAULT 1;
+		`,
+	},
+	{
+		Version: 47,
+		SQL: `
+			-- One PGP key may be used by several accounts (#517). The global
+			-- UNIQUE(fingerprint) made a re-import into a second account move
+			-- the row away from the first; it becomes UNIQUE(account_id,
+			-- fingerprint), which SQLite can only do via a swap. A key also
+			-- carries every address in its user IDs (emails, lower-cased,
+			-- sorted, comma-joined) so one key can serve an account's alias
+			-- identities; existing rows start with their single known address
+			-- and are refreshed on the next import of that key. Nothing
+			-- references pgp_keys by foreign key (accounts.pgp_default_key_id
+			-- is plain TEXT), so the swap is safe.
+			CREATE TABLE pgp_keys_new (
+				id TEXT PRIMARY KEY,
+				account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+				email TEXT NOT NULL,
+				emails TEXT NOT NULL DEFAULT '',
+				key_id TEXT NOT NULL,
+				fingerprint TEXT NOT NULL,
+				user_id TEXT NOT NULL,
+				algorithm TEXT NOT NULL,
+				key_size INTEGER,
+				created_at_key DATETIME,
+				expires_at_key DATETIME,
+				public_key_armored TEXT NOT NULL,
+				encrypted_private_key TEXT,
+				is_default INTEGER NOT NULL DEFAULT 0,
+				created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+				UNIQUE(account_id, fingerprint)
+			);
+			INSERT INTO pgp_keys_new (id, account_id, email, emails, key_id, fingerprint, user_id,
+				algorithm, key_size, created_at_key, expires_at_key, public_key_armored,
+				encrypted_private_key, is_default, created_at)
+				SELECT id, account_id, email, LOWER(email), key_id, fingerprint, user_id,
+					algorithm, key_size, created_at_key, expires_at_key, public_key_armored,
+					encrypted_private_key, is_default, created_at
+				FROM pgp_keys;
+			DROP TABLE pgp_keys;
+			ALTER TABLE pgp_keys_new RENAME TO pgp_keys;
+			CREATE INDEX IF NOT EXISTS idx_pgp_keys_account ON pgp_keys(account_id);
+			CREATE INDEX IF NOT EXISTS idx_pgp_keys_email ON pgp_keys(email);
+			CREATE INDEX IF NOT EXISTS idx_pgp_keys_fingerprint ON pgp_keys(fingerprint);
+		`,
+	},
+	{
+		Version: 48,
+		SQL: `
+			-- Whether PGP-encrypted mail hides its outer Subject behind "..."
+			-- (protected headers, #174). On by default like Thunderbird; the
+			-- header copies inside the payload are not switchable.
+			ALTER TABLE accounts ADD COLUMN pgp_hide_subject INTEGER NOT NULL DEFAULT 1;
+		`,
+	},
 }

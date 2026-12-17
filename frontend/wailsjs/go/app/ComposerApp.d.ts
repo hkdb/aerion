@@ -54,6 +54,8 @@ export function GetSystemTheme():Promise<string>;
 
 export function GetThemeMode():Promise<string>;
 
+export function GetUnverifiedRecipientPGPKeys(arg1:Array<string>):Promise<Record<string, string>>;
+
 export function HasPGPKey(arg1:string):Promise<boolean>;
 
 export function HasSMIMECertificate(arg1:string):Promise<boolean>;
@@ -95,3 +97,5 @@ export function SendMessage(arg1:string,arg2:smtp.ComposeMessage):Promise<void>;
 export function Shutdown(arg1:context.Context):Promise<void>;
 
 export function Startup(arg1:context.Context):Promise<void>;
+
+export function TrustRecipientPGPKey(arg1:string):Promise<void>;

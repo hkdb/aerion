@@ -77,7 +77,7 @@ func (s *Store) SetUserClientCreds(configID, clientID, clientSecret string) erro
 	if err := s.ensureUserClientsTable(); err != nil {
 		return fmt.Errorf("ensure user_oauth_clients table: %w", err)
 	}
-	encrypted, err := s.encryptor.Encrypt(string(payload))
+	encrypted, err := s.encryptor.Encrypt(string(payload), aadFor("user_oauth_clients", "encrypted", configID))
 	if err != nil {
 		return fmt.Errorf("encrypt user oauth creds: %w", err)
 	}
@@ -130,7 +130,7 @@ func (s *Store) GetUserClientCreds(configID string) (clientID, clientSecret stri
 	if !encrypted.Valid || encrypted.String == "" {
 		return "", "", false, nil
 	}
-	plaintext, err := s.encryptor.Decrypt(encrypted.String)
+	plaintext, err := s.encryptor.Decrypt(encrypted.String, aadFor("user_oauth_clients", "encrypted", configID))
 	if err != nil {
 		return "", "", false, fmt.Errorf("decrypt user oauth creds: %w", err)
 	}

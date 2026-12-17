@@ -88,7 +88,7 @@ func (t *bearerRefreshTransport) resolveProvider() (oauth2.ProviderConfig, error
 		if !ok {
 			return oauth2.ProviderConfig{}, fmt.Errorf("auth broker: no custom provider configured for account %s", t.accountID)
 		}
-		return oauth2.CustomProviderConfig(cfg.AuthURL, cfg.TokenURL, cfg.UserinfoEndpoint, cfg.Scopes, cfg.ClientID, cfg.ClientSecret), nil
+		return oauth2.CustomProviderConfig(cfg.AuthURL, cfg.TokenURL, cfg.UserinfoEndpoint, cfg.Scopes, cfg.ClientID, cfg.ClientSecret, cfg.Issuer, cfg.RevocationEndpoint), nil
 	}
 
 	provider, err := oauth2.GetProviderForClientConfig(t.clientConfigID)

@@ -36,6 +36,11 @@ type CustomOAuthProvider struct {
 	Scopes           []string `json:"scopes"`
 	ClientID         string   `json:"client_id"`
 	ClientSecret     string   `json:"client_secret"`
+	// Issuer and RevocationEndpoint come from OIDC discovery when the account
+	// was set up through it; records written before they existed read back
+	// empty, which disables the issuer check and revocation for that account.
+	Issuer             string `json:"issuer,omitempty"`
+	RevocationEndpoint string `json:"revocation_endpoint,omitempty"`
 }
 
 // ensureCustomProvidersTable creates the fallback DB table if needed. Idempotent.
@@ -78,7 +83,7 @@ func (s *Store) SetCustomOAuthProvider(accountID string, cfg CustomOAuthProvider
 	if err := s.ensureCustomProvidersTable(); err != nil {
 		return fmt.Errorf("ensure oauth_custom_providers table: %w", err)
 	}
-	encrypted, err := s.encryptor.Encrypt(string(payload))
+	encrypted, err := s.encryptor.Encrypt(string(payload), aadFor("oauth_custom_providers", "encrypted", accountID))
 	if err != nil {
 		return fmt.Errorf("encrypt custom oauth provider: %w", err)
 	}
@@ -131,7 +136,7 @@ func (s *Store) GetCustomOAuthProvider(accountID string) (CustomOAuthProvider, b
 	if !encrypted.Valid || encrypted.String == "" {
 		return zero, false, nil
 	}
-	plaintext, err := s.encryptor.Decrypt(encrypted.String)
+	plaintext, err := s.encryptor.Decrypt(encrypted.String, aadFor("oauth_custom_providers", "encrypted", accountID))
 	if err != nil {
 		return zero, false, fmt.Errorf("decrypt custom oauth provider: %w", err)
 	}

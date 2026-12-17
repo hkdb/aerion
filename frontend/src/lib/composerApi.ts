@@ -77,6 +77,12 @@ export interface ComposerApi {
   /** Check which recipients have PGP public keys available */
   checkRecipientPGPKeys: (emails: string[]) => Promise<Record<string, boolean>>
 
+  /** Recipients whose PGP key was found for a different address: email → key user ID */
+  getUnverifiedRecipientPGPKeys: (emails: string[]) => Promise<Record<string, string>>
+
+  /** Mark a recipient's PGP key as belonging to that address */
+  trustRecipientPGPKey: (email: string) => Promise<void>
+
   /** Open a file picker for recipient PGP public key files */
   pickRecipientPGPKeyFile: () => Promise<string>
 
@@ -224,6 +230,16 @@ export function createMainWindowApi(): ComposerApi {
     checkRecipientPGPKeys: async (emails: string[]) => {
       const { CheckRecipientPGPKeys } = await import('../../wailsjs/go/app/App.js')
       return CheckRecipientPGPKeys(emails)
+    },
+
+    getUnverifiedRecipientPGPKeys: async (emails: string[]) => {
+      const { GetUnverifiedRecipientPGPKeys } = await import('../../wailsjs/go/app/App.js')
+      return GetUnverifiedRecipientPGPKeys(emails)
+    },
+
+    trustRecipientPGPKey: async (email: string) => {
+      const { TrustRecipientPGPKey } = await import('../../wailsjs/go/app/App.js')
+      return TrustRecipientPGPKey(email)
     },
 
     pickRecipientPGPKeyFile: async () => {
@@ -378,6 +394,16 @@ export function createComposerWindowApi(_accountId: string): ComposerApi {
     checkRecipientPGPKeys: async (emails: string[]) => {
       const { CheckRecipientPGPKeys } = await import('../../wailsjs/go/app/ComposerApp.js')
       return CheckRecipientPGPKeys(emails)
+    },
+
+    getUnverifiedRecipientPGPKeys: async (emails: string[]) => {
+      const { GetUnverifiedRecipientPGPKeys } = await import('../../wailsjs/go/app/ComposerApp.js')
+      return GetUnverifiedRecipientPGPKeys(emails)
+    },
+
+    trustRecipientPGPKey: async (email: string) => {
+      const { TrustRecipientPGPKey } = await import('../../wailsjs/go/app/ComposerApp.js')
+      return TrustRecipientPGPKey(email)
     },
 
     pickRecipientPGPKeyFile: async () => {

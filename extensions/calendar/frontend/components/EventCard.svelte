@@ -5,6 +5,8 @@
   // parent via the onclick prop — no internal state.
 
   import { calendarSettings } from '$extensions/calendar/frontend/stores/calendarSettings.svelte'
+  import { locale } from 'svelte-i18n'
+  import { clockOptions } from '$extensions/calendar/frontend/lib/timeFormat'
   import { eventChipFill } from '$extensions/calendar/frontend/lib/eventColor'
   import { getIsDarkActive } from '$lib/stores/theme.svelte'
   // @ts-ignore - wailsjs bindings
@@ -35,8 +37,8 @@
   const timeLabel = $derived.by(() => {
     if (isAllDay) return ''
     const d = new Date(instance.instanceStartUnix * 1000)
-    return new Intl.DateTimeFormat(undefined, {
-      hour: '2-digit', minute: '2-digit', hour12: false,
+    return new Intl.DateTimeFormat($locale || undefined, {
+      ...clockOptions(calendarSettings.effectiveHour12),
       timeZone: calendarSettings.effectiveTimezone,
     }).format(d)
   })

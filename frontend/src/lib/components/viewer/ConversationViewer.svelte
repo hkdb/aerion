@@ -10,7 +10,7 @@
   // @ts-ignore - wailsjs path
   import { message as messageModels } from '../../../../wailsjs/go/models'
   import AttachmentList from './AttachmentList.svelte'
-  import EmailBody from './EmailBody.svelte'
+  import EmailBody, { type PrintableBody } from './EmailBody.svelte'
   import { toasts } from '$lib/stores/toast'
   import { setFocusedPane, isInputElement, isComposerOpen } from '$lib/stores/keyboard.svelte'
   import { ConfirmDialog } from '$lib/components/ui/confirm-dialog'
@@ -93,6 +93,7 @@
     pgpSignerEmail: string
     pgpSignerKeyId: string
     pgpEncrypted: boolean
+    protectedSubject?: string
     inlineAttachments?: Record<string, string>
     attachments?: DecryptedAttachment[]
   }
@@ -100,7 +101,7 @@
   // State
   let conversation = $state<messageModels.Conversation | null>(null)
   // Per-message EmailBody refs, used to pull each rendered body for printing.
-  let emailBodyRefs: Record<string, { getPrintableHtml(): Promise<string> }> = {}
+  let emailBodyRefs: Record<string, { getPrintableHtml(): Promise<PrintableBody> }> = {}
   let loading = $state(false)
   let error = $state<string | null>(null)
 
@@ -110,6 +111,14 @@
 
   // PGP on-view processing results per message
   let pgpResults = $state<Record<string, PGPViewResult>>({})
+  // Subject recovered from a protected PGP payload wins over the outer one ("...")
+  let displaySubject = $derived.by(() => {
+    for (const msg of conversation?.messages ?? []) {
+      const protectedSubject = pgpResults[msg.id]?.protectedSubject
+      if (protectedSubject) return protectedSubject
+    }
+    return conversation?.subject ?? ''
+  })
   let pgpLoading = $state<Set<string>>(new Set())
 
   // Track which messages are expanded (unread messages auto-expand)
@@ -975,6 +984,16 @@
     }
   }
 
+  // Native tooltip for header addresses: the address itself on the first
+  // line, then the copy hint — the name alone hides the address for
+  // address-book contacts.
+  function addressTitle(email: string | undefined): string {
+    const hint = $_('viewer.copyEmail')
+    // Blank line between the two: native tooltips take no styling, so the
+    // gap is the only spacing available.
+    return email ? `${email}\n\n${hint}` : hint
+  }
+
   function escapeHtmlText(s: string): string {
     return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
   }
@@ -996,8 +1015,13 @@
     return `<section class="msg">${header}<div class="body">${bodyHtml}</div></section>`
   }
 
-  function printDocument(subject: string, blocks: string[]) {
+  // allowRemote: every printed message has remote images unblocked. One
+  // document has one CSP, so a single still-blocked message keeps remote
+  // images out of the whole printout (item 22).
+  function printDocument(subject: string, blocks: string[], allowRemote: boolean) {
+    const imgSrc = allowRemote ? '* data:' : 'data:'
     const doc = `<!DOCTYPE html><html><head><meta charset="utf-8">
+      <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src ${imgSrc}">
       <style>
         body { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: #000; background: #fff; margin: 0; padding: 0; font-size: 12px; line-height: 1.45; }
         h1 { font-size: 15px; margin: 0 0 14px; }
@@ -1014,6 +1038,10 @@
 
     const frame = document.createElement('iframe')
     frame.setAttribute('aria-hidden', 'true')
+    // No allow-scripts: nothing inside the frame can run. allow-same-origin
+    // keeps contentWindow reachable for print(); allow-modals lets print()
+    // open the dialog from a sandboxed frame.
+    frame.setAttribute('sandbox', 'allow-same-origin allow-modals')
     frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;'
     frame.srcdoc = doc
     frame.onload = () => {
@@ -1039,16 +1067,19 @@
       return
     }
     const blocks: string[] = []
+    let allowRemote = true
     for (const m of msgs) {
       let body: string
       try {
-        body = await emailBodyRefs[m.id].getPrintableHtml()
+        const printable = await emailBodyRefs[m.id].getPrintableHtml()
+        body = printable.html
+        allowRemote = allowRemote && printable.remoteImagesAllowed
       } catch {
         body = ''
       }
       blocks.push(buildPrintBlock(m, body))
     }
-    printDocument(conversation?.subject ?? '', blocks)
+    printDocument(conversation?.subject ?? '', blocks, allowRemote)
   }
 
   // Read receipt handling
@@ -1437,7 +1468,7 @@
       <div class="p-6">
         <!-- Subject -->
         <h1 class="text-xl font-semibold text-foreground mb-4">
-          {conversation.subject || $_('viewer.noSubject')}
+          {displaySubject || $_('viewer.noSubject')}
         </h1>
 
         <!-- Message Count Badge -->
@@ -1506,7 +1537,7 @@
                         role="button"
                         tabindex="0"
                         class="text-sm text-muted-foreground hover:text-primary hover:underline cursor-pointer"
-                        title={$_('viewer.copyEmail')}
+                        title={addressTitle(msg.fromEmail)}
                         onclick={(e) => { e.stopPropagation(); copyToClipboard(formatEmailForCopy(msg.fromName, msg.fromEmail), $_('viewer.from')) }}
                         onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); copyToClipboard(formatEmailForCopy(msg.fromName, msg.fromEmail), $_('viewer.from')) }}}
                       >&lt;{msg.fromEmail}&gt;</span>
@@ -1524,7 +1555,7 @@
                           role="button"
                           tabindex="0"
                           class="hover:text-primary hover:underline cursor-pointer text-muted-foreground"
-                          title={$_('viewer.copyEmail')}
+                          title={addressTitle(msg.replyTo)}
                           onclick={(e) => { e.stopPropagation(); copyToClipboard(msg.replyTo!, $_('viewer.replyTo')) }}
                           onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); copyToClipboard(msg.replyTo!, $_('viewer.replyTo')) }}}
                         >{msg.replyTo}</span>
@@ -1540,7 +1571,7 @@
                             role="button"
                             tabindex="0"
                             class="hover:text-primary hover:underline cursor-pointer text-muted-foreground"
-                            title={$_('viewer.copyEmail')}
+                            title={addressTitle(recipient.email)}
                             onclick={(e) => { e.stopPropagation(); copyToClipboard(formatEmailForCopy(recipient.name, recipient.email), $_('viewer.to')) }}
                             onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); copyToClipboard(formatEmailForCopy(recipient.name, recipient.email), $_('viewer.to')) }}}
                           >{recipient.name || recipient.email}{i < recipients.length - 1 ? ',' : ''}</span>
@@ -1558,7 +1589,7 @@
                               role="button"
                               tabindex="0"
                               class="hover:text-primary hover:underline cursor-pointer text-muted-foreground"
-                              title={$_('viewer.copyEmail')}
+                              title={addressTitle(recipient.email)}
                               onclick={(e) => { e.stopPropagation(); copyToClipboard(formatEmailForCopy(recipient.name, recipient.email), $_('viewer.cc')) }}
                               onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); copyToClipboard(formatEmailForCopy(recipient.name, recipient.email), $_('viewer.cc')) }}}
                             >{recipient.name || recipient.email}{i < ccRecipients.length - 1 ? ',' : ''}</span>
@@ -1577,7 +1608,7 @@
                               role="button"
                               tabindex="0"
                               class="hover:text-primary hover:underline cursor-pointer text-muted-foreground"
-                              title={$_('viewer.copyEmail')}
+                              title={addressTitle(recipient.email)}
                               onclick={(e) => { e.stopPropagation(); copyToClipboard(formatEmailForCopy(recipient.name, recipient.email), $_('viewer.bcc')) }}
                               onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); copyToClipboard(formatEmailForCopy(recipient.name, recipient.email), $_('viewer.bcc')) }}}
                             >{recipient.name || recipient.email}{i < bccRecipients.length - 1 ? ',' : ''}</span>
@@ -1707,6 +1738,11 @@
                           <Icon icon="mdi:shield-alert" class="w-4 h-4 flex-shrink-0" />
                           <span>{$_('viewer.smimeSelfSigned', { values: { email: (msg.hasSMIME ? smimeResults[msg.id]?.smimeSignerEmail : msg.smimeSignerEmail) || (msg.hasSMIME ? smimeResults[msg.id]?.smimeSignerSubject : msg.smimeSignerSubject) || $_('viewer.unknown').toLowerCase() } })}</span>
                         </div>
+                      {:else if (msg.hasSMIME ? smimeResults[msg.id]?.smimeStatus : msg.smimeStatus) === 'signer_mismatch'}
+                        <div class="flex items-center gap-2 px-3 py-2 mb-4 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-md text-sm text-amber-700 dark:text-amber-300">
+                          <Icon icon="mdi:shield-alert" class="w-4 h-4 flex-shrink-0" />
+                          <span>{$_('viewer.smimeSignerMismatch', { values: { email: (msg.hasSMIME ? smimeResults[msg.id]?.smimeSignerEmail : msg.smimeSignerEmail) || (msg.hasSMIME ? smimeResults[msg.id]?.smimeSignerSubject : msg.smimeSignerSubject) || $_('viewer.unknown').toLowerCase() } })}</span>
+                        </div>
                       {:else if (msg.hasSMIME ? smimeResults[msg.id]?.smimeStatus : msg.smimeStatus) === 'expired_cert'}
                         <div class="flex items-center gap-2 px-3 py-2 mb-4 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800 rounded-md text-sm text-red-700 dark:text-red-300">
                           <Icon icon="mdi:shield-off" class="w-4 h-4 flex-shrink-0" />
@@ -1745,6 +1781,11 @@
                         <div class="flex items-center gap-2 px-3 py-2 mb-4 bg-green-50 dark:bg-green-950/30 border border-green-200 dark:border-green-800 rounded-md text-sm text-green-700 dark:text-green-300">
                           <Icon icon="mdi:key-check" class="w-4 h-4 flex-shrink-0" />
                           <span>{$_('viewer.pgpSignedBy', { values: { email: pgpResults[msg.id]?.pgpSignerEmail || $_('viewer.unknown').toLowerCase() } })}</span>
+                        </div>
+                      {:else if pgpResults[msg.id]?.pgpStatus === 'signer_mismatch'}
+                        <div class="flex items-center gap-2 px-3 py-2 mb-4 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-md text-sm text-amber-700 dark:text-amber-300">
+                          <Icon icon="mdi:key-alert" class="w-4 h-4 flex-shrink-0" />
+                          <span>{$_('viewer.pgpSignerMismatch', { values: { email: pgpResults[msg.id]?.pgpSignerEmail || $_('viewer.unknown').toLowerCase() } })}</span>
                         </div>
                       {:else if pgpResults[msg.id]?.pgpStatus === 'unknown_key'}
                         <div class="flex items-center gap-2 px-3 py-2 mb-4 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-md text-sm text-amber-700 dark:text-amber-300">

@@ -8,7 +8,7 @@
 # OAuth credentials are loaded from .env or .env.local files
 # See .env.example for required variables
 
-.PHONY: all build build-linux dev dev-race generate clean test lint help \
+.PHONY: all build build-linux dev dev-race generate clean test lint vulnerabilities help \
         install uninstall install-linux uninstall-linux \
         install-darwin uninstall-darwin build-windows-installer flatpak flatpak-dev
 
@@ -120,6 +120,13 @@ generate:
 test:
 	@echo "Running tests..."
 	go test ./...
+
+# Scan the module for known vulnerabilities reachable from Aerion's code.
+# Run at the start of each dev branch and again before tagging a release.
+# Needs network access and a built frontend (go:embed), like make test.
+vulnerabilities:
+	@echo "Running govulncheck..."
+	go run golang.org/x/vuln/cmd/govulncheck@latest ./...
 
 # Run all linters (Go + frontend)
 lint: lint-go lint-frontend
@@ -270,6 +277,7 @@ help:
 	@echo "  make flatpak-dev  - Build Flatpak from local source (for testing)"
 	@echo "  make dev          - Run in development mode with hot reload"
 	@echo "  make generate     - Generate Wails TypeScript bindings"
+	@echo "  make vulnerabilities - Scan Go dependencies with govulncheck"
 	@echo ""
 	@echo "Installation (auto-detects platform):"
 	@echo "  make install      - Install Aerion (Linux/macOS)"

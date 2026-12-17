@@ -134,6 +134,17 @@ func (b *CalendarBridge) ensureInit() error {
 		if tz, mErr := store.GetMeta("display_timezone"); mErr == nil && tz != "" {
 			SetConfiguredTimezone(tz)
 		}
+		// One-shot heal for installs that synced before anchors followed zone
+		// changes: re-anchor every stored all-day/floating row once, before the
+		// syncer starts writing.
+		if done, _ := store.GetMeta("tzless_reanchor_v1"); done == "" {
+			if n, rerr := store.ReanchorTZLessEvents(); rerr == nil {
+				_ = store.SetMeta("tzless_reanchor_v1", "1")
+				if n > 0 {
+					b.deps.Core.Log().Info(fmt.Sprintf("calendar: re-anchored %d all-day/floating events to the configured timezone", n))
+				}
+			}
+		}
 
 		secrets := b.deps.Core.Storage().Secrets(extensionID)
 		auth := b.deps.Core.Auth()
@@ -145,6 +156,18 @@ func (b *CalendarBridge) ensureInit() error {
 		b.alarms.Start(context.Background())
 	})
 	return b.initErr
+}
+
+// Calendar_SetTimeFormat stores the resolved 12h/24h clock preference the
+// frontend uses, so reminder notifications match the views (#527).
+func (b *CalendarBridge) Calendar_SetTimeFormat(format string) error {
+	if !b.gateEnabled() {
+		return errors.New("calendar: extension disabled")
+	}
+	if err := b.ensureInit(); err != nil {
+		return err
+	}
+	return b.api.SetTimeFormat(format)
 }
 
 // --- Wails-bound surface (Calendar_*) ----------------------------------------
@@ -211,7 +234,16 @@ func (b *CalendarBridge) Calendar_SetDisplayTimezone(tz string) error {
 	if err := b.ensureInit(); err != nil {
 		return err
 	}
-	return b.api.SetDisplayTimezone(tz)
+	changed, err := b.api.SetDisplayTimezone(tz)
+	if err != nil {
+		return err
+	}
+	if changed {
+		// Anchors moved: the same signal a sync emits makes the frontend
+		// refetch its window and the alarm scheduler re-arm.
+		_ = b.deps.Core.Events().Publish("calendar:sync-complete", map[string]any{"sourceId": ""})
+	}
+	return nil
 }
 
 // Calendar_ReprobeCalDAVOrganizerIdentities re-runs the principal
@@ -504,7 +536,7 @@ func (b *CalendarBridge) Calendar_GetEvent(eventID string) (*Event, error) {
 	// is plaintext (CalDAV/Teams .ics, Graph text bodies) — leave it in
 	// ev.Description for the frontend to render via Linkified +
 	// whitespace-pre-wrap, so newlines survive and bare URLs stay clickable
-	// through the hardened Calendar_OpenURL resolver.
+	// through the kit's hardened external-link opener.
 	//
 	// Detect on the column (the reliable full body), NOT a re-parse of
 	// ev.ICSBlob: go-ical truncates long folded values (an 1858-char Exchange
@@ -590,25 +622,6 @@ func (b *CalendarBridge) Calendar_DismissAlarm(alarmID string) error {
 		return err
 	}
 	return b.api.store.MarkAlarmDismissed(alarmID)
-}
-
-// Calendar_OpenURL opens the given URL in the user's system browser via
-// coreapi.UI.OpenURL → the host's hardened resolver (protocol allowlist,
-// Linux portal-first, xdg-open fallback). Used by EventDetail to make
-// URLs in summary/location/description clickable.
-//
-// Gated by gateEnabled() per R16. ensureInit() is intentionally NOT called
-// — OpenURL touches no lazy-initialized state (no store, no syncer, no
-// alarm scheduler), so calling ensureInit would burn the sync.Once for
-// nothing. Only the host's stateless URL resolver is invoked.
-func (b *CalendarBridge) Calendar_OpenURL(url string) error {
-	if !b.gateEnabled() {
-		return errors.New("calendar: extension disabled")
-	}
-	if b.deps.Core == nil {
-		return errors.New("calendar: core not available")
-	}
-	return b.deps.Core.UI().OpenURL(url)
 }
 
 // Calendar_LogFrontend emits a log message from the calendar extension's

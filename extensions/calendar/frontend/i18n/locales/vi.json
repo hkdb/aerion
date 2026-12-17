@@ -82,6 +82,7 @@
       "urlLabel": "Link máy chủ",
       "urlPlaceholder": "https://cloud.example.com/remote.php/dav",
       "urlHelp": "Nhập link gốc hoặc link đầy đủ của máy chủ lịch. Aerion sẽ thử các đường dẫn phổ biến.",
+      "plainHttpWarning": "Máy chủ này dùng http không mã hóa. Mật khẩu của bạn sẽ được gửi đi không mã hóa.",
       "usernameLabel": "Tên đăng nhập",
       "passwordLabel": "Mật khẩu",
       "authMethod": "Xác thực",
@@ -243,7 +244,12 @@
       "renameTitle": "Đổi tên nguồn",
       "renameToastSuccess": "Đã đổi tên thành \"{name}\"",
       "timezoneSection": "Múi giờ hiển thị",
-      "timezoneHelp": "Chọn múi giờ Aerion dùng để hiển thị thời gian sự kiện. Tự động phát hiện sẽ dùng múi giờ hệ thống của bạn."
+      "timezoneHelp": "Chọn múi giờ Aerion dùng để hiển thị thời gian sự kiện. Tự động phát hiện sẽ dùng múi giờ hệ thống của bạn.",
+      "timeFormatSection": "Định dạng giờ",
+      "timeFormatHelp": "Cách hiển thị và nhập giờ trong mọi chế độ xem lịch, trình chỉnh sửa sự kiện và nhắc nhở.",
+      "timeFormatAuto": "Tự động (theo ngôn ngữ)",
+      "timeFormat12h": "12 giờ (1:30 CH)",
+      "timeFormat24h": "24 giờ (13:30)"
     },
     "localCalendar": {
       "title": "Thêm lịch cục bộ",
@@ -292,6 +298,8 @@
       "free": "Rảnh"
     },
     "composer": {
+      "timePlaceholder12h": "h:mm SA",
+      "timePlaceholder24h": "HH:MM",
       "titleCreate": "Sự kiện mới",
       "titleEdit": "Chỉnh sửa sự kiện",
       "summaryLabel": "Tiêu đề",

@@ -431,6 +431,38 @@ export namespace app {
 	        this.contentId = source["contentId"];
 	    }
 	}
+	export class DraftLoadResult {
+	    draftId: string;
+	    message?: smtp.ComposeMessage;
+	
+	    static createFrom(source: any = {}) {
+	        return new DraftLoadResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.draftId = source["draftId"];
+	        this.message = this.convertValues(source["message"], smtp.ComposeMessage);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class DraftResult {
 	    draft?: draft.Draft;
 	
@@ -679,6 +711,7 @@ export namespace app {
 	    pgpSignerEmail: string;
 	    pgpSignerKeyId: string;
 	    pgpEncrypted: boolean;
+	    protectedSubject?: string;
 	    inlineAttachments?: Record<string, string>;
 	    attachments?: DecryptedAttachment[];
 	
@@ -694,6 +727,7 @@ export namespace app {
 	        this.pgpSignerEmail = source["pgpSignerEmail"];
 	        this.pgpSignerKeyId = source["pgpSignerKeyId"];
 	        this.pgpEncrypted = source["pgpEncrypted"];
+	        this.protectedSubject = source["protectedSubject"];
 	        this.inlineAttachments = source["inlineAttachments"];
 	        this.attachments = this.convertValues(source["attachments"], DecryptedAttachment);
 	    }
@@ -887,6 +921,40 @@ export namespace backend {
 	        this.lastSyncedAt = source["lastSyncedAt"];
 	        this.createdAt = source["createdAt"];
 	    }
+	}
+	export class ContactPage {
+	    contacts: v1.Contact[];
+	    nextOffset: number;
+	    hasMore: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new ContactPage(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.contacts = this.convertValues(source["contacts"], v1.Contact);
+	        this.nextOffset = source["nextOffset"];
+	        this.hasMore = source["hasMore"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 	export class Organizer {
 	    email: string;
@@ -2243,6 +2311,7 @@ export namespace pgp {
 	    id: string;
 	    accountId: string;
 	    email: string;
+	    emails: string[];
 	    keyId: string;
 	    fingerprint: string;
 	    userId: string;
@@ -2267,6 +2336,7 @@ export namespace pgp {
 	        this.id = source["id"];
 	        this.accountId = source["accountId"];
 	        this.email = source["email"];
+	        this.emails = source["emails"];
 	        this.keyId = source["keyId"];
 	        this.fingerprint = source["fingerprint"];
 	        this.userId = source["userId"];
@@ -2366,6 +2436,7 @@ export namespace pgp {
 	    collectedAt: any;
 	    // Go type: time
 	    lastSeenAt: any;
+	    addressVerified: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new SenderKey(source);
@@ -2385,6 +2456,7 @@ export namespace pgp {
 	        this.source = source["source"];
 	        this.collectedAt = this.convertValues(source["collectedAt"], null);
 	        this.lastSeenAt = this.convertValues(source["lastSeenAt"], null);
+	        this.addressVerified = source["addressVerified"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

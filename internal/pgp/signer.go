@@ -28,18 +28,15 @@ func NewSigner(store *Store, credStore *credentials.Store, log zerolog.Logger) *
 }
 
 // SignMessage wraps a raw RFC 822 message in a PGP/MIME multipart/signed structure.
-// fromEmail selects the key matching the sender identity; falls back to the account default.
-func (s *Signer) SignMessage(accountID, fromEmail string, rawMsg []byte) ([]byte, error) {
-	// Try identity-specific key first, fall back to account default
-	key, _, err := s.store.GetKeyByEmail(accountID, fromEmail)
+// fromEmail selects the sending identity's key (no default fallback).
+// willEncrypt must be true when the caller encrypts the result afterwards:
+// the signed part then sits inside an encrypted envelope and must not claim
+// RFC 9788 hp="clear" (headers protected but not encrypted).
+func (s *Signer) SignMessage(accountID, fromEmail string, rawMsg []byte, willEncrypt bool) ([]byte, error) {
+	// The sending identity's own key, valid now — no default fallback
+	key, _, err := s.store.IdentityKey(accountID, fromEmail)
 	if err != nil {
-		return nil, fmt.Errorf("failed to look up PGP key for %s: %w", fromEmail, err)
-	}
-	if key == nil {
-		key, _, err = s.store.GetDefaultKey(accountID)
-	}
-	if err != nil {
-		return nil, fmt.Errorf("no default PGP key for account: %w", err)
+		return nil, err
 	}
 
 	// Get the private key
@@ -83,16 +80,10 @@ func (s *Signer) SignMessage(accountID, fromEmail string, rawMsg []byte) ([]byte
 	// Extract Content-Transfer-Encoding if present
 	originalCTE := extractHeader(originalHeaders, "Content-Transfer-Encoding")
 
-	// Build the inner body part (original content with its Content-Type)
-	var innerPart bytes.Buffer
-	innerPart.WriteString("Content-Type: " + originalContentType + "\r\n")
-	if originalCTE != "" {
-		innerPart.WriteString("Content-Transfer-Encoding: " + originalCTE + "\r\n")
-	}
-	innerPart.WriteString("\r\n")
-	innerPart.Write(originalBody)
-
-	innerPartBytes := innerPart.Bytes()
+	// Build the inner body part: the original content with its Content-Type,
+	// preceded by copies of the user-facing headers so Subject, From, To…
+	// are covered by the signature (protected-headers v1, #174)
+	innerPartBytes := buildProtectedPart(originalHeaders, originalContentType, originalCTE, originalBody, !willEncrypt)
 
 	// Create the detached PGP signature
 	var sigBuf bytes.Buffer
@@ -116,7 +107,7 @@ func (s *Signer) SignMessage(accountID, fromEmail string, rawMsg []byte) ([]byte
 	var result bytes.Buffer
 
 	// Write non-content headers from the original message
-	writeFilteredHeaders(&result, originalHeaders)
+	writeOuterHeaders(&result, originalHeaders, false)
 
 	// Write the multipart/signed Content-Type header (RFC 3156)
 	result.WriteString("Content-Type: multipart/signed;\r\n")

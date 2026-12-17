@@ -65,6 +65,61 @@ export function shouldAppendSignature(identity: Identity, mode: ComposeMode): bo
 }
 
 /**
+ * Find where quoted material begins in editor content: the citation line
+ * ("On DATE, SENDER wrote:"), the forwarded-message header, or the first
+ * <blockquote>. Returns the start index of the enclosing <p> (or the
+ * blockquote), or -1 when the content has no quote. The EARLIEST match wins so
+ * nothing the user typed can be mistaken for quoted material. Shared by
+ * signature insertion and removal so both agree on what the quote is.
+ */
+export function findQuoteStart(content: string): number {
+  let start = -1
+  const consider = (index: number) => {
+    if (index > -1 && (start === -1 || index < start)) start = index
+  }
+
+  // Citation line: "wrote:" followed by optional <br> and the closing </p>.
+  // Works regardless of compose mode or whether TipTap kept the blockquote.
+  const wroteMatch = content.match(/wrote:\s*(<br[^>]*>)?\s*<\/p>/i)
+  if (wroteMatch?.index !== undefined) {
+    consider(content.lastIndexOf('<p', wroteMatch.index))
+  }
+
+  const fwdIndex = content.indexOf('---------- Forwarded message ----------')
+  if (fwdIndex > -1) {
+    consider(content.lastIndexOf('<p', fwdIndex))
+  }
+
+  consider(content.indexOf('<blockquote'))
+  return start
+}
+
+/** True when the HTML carries no authored text: only empty paragraphs, <br>s and whitespace. */
+function isBlankHtml(html: string): boolean {
+  return html.replace(/<p>(?:\s|<br\s*\/?>)*<\/p>|<br\s*\/?>|\s+/gi, '') === ''
+}
+
+/** Drop trailing empty paragraphs so the gap before the signature is deterministic. */
+function trimTrailingEmptyParagraphs(html: string): string {
+  return html.replace(/(?:<p>(?:\s|<br\s*\/?>)*<\/p>\s*)+$/i, '')
+}
+
+/**
+ * Place the signature between the authored text and the quote. Keeps whatever
+ * the user typed above the quote (an identity switch after typing used to drop
+ * it); a fresh reply with nothing typed keeps today's exact layout.
+ */
+function withSignatureAboveQuote(content: string, signatureHtml: string, quoteStart: number): string {
+  const typed = content.slice(0, quoteStart)
+  const quoted = content.slice(quoteStart)
+  if (isBlankHtml(typed)) {
+    // typing area + blank line below content + signature + 2 blank lines before citation
+    return '<p></p><p></p>' + signatureHtml + '<p></p><p></p>' + quoted
+  }
+  return trimTrailingEmptyParagraphs(typed) + '<p></p>' + signatureHtml + '<p></p><p></p>' + quoted
+}
+
+/**
  * Insert signature into editor content based on compose mode and placement settings
  */
 export function insertSignatureIntoContent(
@@ -74,37 +129,9 @@ export function insertSignatureIntoContent(
   placement: string = 'above'
 ): string {
   if (placement === 'above') {
-    // Look for a citation line ("On DATE, SENDER wrote:") to insert signature above it.
-    // Search for "wrote:" followed by optional <br> and closing </p> tag.
-    // This works regardless of compose mode or whether TipTap preserves blockquotes.
-    const wroteMatch = content.match(/wrote:\s*(<br[^>]*>)?\s*<\/p>/i)
-    if (wroteMatch && wroteMatch.index !== undefined) {
-      const before = content.substring(0, wroteMatch.index)
-      const pStart = before.lastIndexOf('<p')
-      if (pStart > -1) {
-        const quotedContent = content.substring(pStart)
-        // typing area + blank line below content + signature + 2 blank lines before citation
-        return '<p></p><p></p>' + signatureHtml + '<p></p><p></p>' + quotedContent
-      }
-    }
-
-    // Check for forwarded message header
-    const fwdMatch = content.match(/---------- Forwarded message ----------/)
-    if (fwdMatch && fwdMatch.index !== undefined) {
-      const fwdBefore = content.substring(0, fwdMatch.index)
-      const fwdPStart = fwdBefore.lastIndexOf('<p')
-      if (fwdPStart > -1) {
-        const forwardedContent = content.substring(fwdPStart)
-        return '<p></p><p></p>' + signatureHtml + '<p></p><p></p>' + forwardedContent
-      }
-    }
-
-    // Fallback: try blockquote
-    const blockquoteIndex = content.indexOf('<blockquote')
-    if (blockquoteIndex > -1) {
-      const blockquote = content.substring(blockquoteIndex)
-      // typing area + blank line below content + signature + 2 blank lines before citation
-      return '<p></p><p></p>' + signatureHtml + '<p></p><p></p>' + blockquote
+    const quoteStart = findQuoteStart(content)
+    if (quoteStart > -1) {
+      return withSignatureAboveQuote(content, signatureHtml, quoteStart)
     }
   }
 
@@ -132,25 +159,10 @@ export function removeSignatureFromContent(content: string): string {
     return content.substring(0, markerIndex).replace(/(<br\s*\/?>)+\s*$/, '')
   }
 
-  const afterMarker = content.substring(markerIndex)
-
-  // Look for quoted content after the signature marker:
-  // 1. Citation line ("wrote:" pattern)
-  const wroteMatch = afterMarker.match(/<p[^>]*>(?:(?!<\/p>).)*wrote:\s*(<br[^>]*>)?\s*<\/p>/i)
-  // 2. Blockquote
-  const blockquoteMatch = afterMarker.match(/<blockquote/)
-
-  // Find the earliest quoted content boundary
-  let quotedStart = -1
-  if (wroteMatch?.index !== undefined) {
-    quotedStart = markerIndex + wroteMatch.index
-  }
-  if (blockquoteMatch?.index !== undefined) {
-    const bqStart = markerIndex + blockquoteMatch.index
-    if (quotedStart === -1 || bqStart < quotedStart) {
-      quotedStart = bqStart
-    }
-  }
+  // Quoted content after the signature (citation, forwarded header or
+  // blockquote) must survive; everything from the signature to it goes.
+  const quoteOffset = findQuoteStart(content.substring(markerIndex))
+  const quotedStart = quoteOffset === -1 ? -1 : markerIndex + quoteOffset
 
   if (quotedStart === -1) {
     // No quoted content found - remove from signature start to end

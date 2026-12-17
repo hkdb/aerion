@@ -88,3 +88,40 @@ func TestUpdateOAuthTokensForClientConfig_RefreshRotation(t *testing.T) {
 		t.Errorf("refresh = %q, want R1 preserved (empty refresh must not overwrite a good token)", got.RefreshToken)
 	}
 }
+
+// TestListOAuthClientConfigIDs: every slot with tokens is listed, and a
+// deleted slot drops out (security report item 20).
+func TestListOAuthClientConfigIDs(t *testing.T) {
+	store, db := newTestStore(t)
+	insertTestAccount(t, db, "acc-list")
+
+	toks := &OAuthTokens{Provider: "google", AccessToken: "a", RefreshToken: "r", ExpiresAt: time.Now().Add(time.Hour)}
+	if err := store.SetOAuthTokensForClientConfig("acc-list", "google-mail", toks); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SetOAuthTokensForClientConfig("acc-list", "google-contacts", toks); err != nil {
+		t.Fatal(err)
+	}
+
+	ids, err := store.ListOAuthClientConfigIDs("acc-list")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ids) != 2 || ids[0] != "google-contacts" || ids[1] != "google-mail" {
+		t.Fatalf("ids = %v", ids)
+	}
+
+	if err := store.DeleteOAuthTokensForClientConfig("acc-list", "google-contacts"); err != nil {
+		t.Fatal(err)
+	}
+	ids, err = store.ListOAuthClientConfigIDs("acc-list")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ids) != 1 || ids[0] != "google-mail" {
+		t.Fatalf("ids after delete = %v", ids)
+	}
+	if ids, _ := store.ListOAuthClientConfigIDs("nobody"); len(ids) != 0 {
+		t.Fatalf("unknown account listed %v", ids)
+	}
+}

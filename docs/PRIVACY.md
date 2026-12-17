@@ -82,7 +82,7 @@ All Microsoft data is stored locally and used solely for email functionality.
 Your data security depends on:
 
 1. **Your device security** - Aerion stores data locally, so your device's security measures (disk encryption, password protection, etc.) protect your email data
-2. **Secure connections** - All connections to email servers use TLS/SSL encryption
+2. **Secure connections** - Connections to email servers use TLS or STARTTLS by default and fail closed when a server will not negotiate it; an unencrypted connection is possible only if you set an account's security option to None
 3. **System keyring** - Sensitive credentials are stored in your operating system's secure credential storage
 4. **No cloud exposure** - Your data is never transmitted to our servers because we don't operate any
 

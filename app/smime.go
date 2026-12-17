@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/hkdb/aerion/internal/logging"
 	"github.com/hkdb/aerion/internal/smime"
@@ -77,12 +78,15 @@ func (a *App) storeSMIMECert(accountID string, privateKeyPEM []byte, certChainPE
 		return nil, err
 	}
 
-	// Check if this is the first cert for this account (make it default)
+	// Make the new cert the default when there is none yet, or when the
+	// current default is gone or expired — a renewed certificate must take
+	// over rather than leaving an unusable default in place.
 	existing, err := a.smimeStore.ListCertificates(accountID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to check existing certificates: %w", err)
 	}
-	if len(existing) == 0 {
+	current, _, _ := a.smimeStore.GetDefaultCertificate(accountID)
+	if len(existing) == 0 || current == nil || time.Now().After(current.NotAfter) {
 		cert.IsDefault = true
 	}
 
@@ -136,8 +140,12 @@ func (a *App) ListSMIMECertificates(accountID string) ([]*smime.Certificate, err
 	return certs, nil
 }
 
-// DeleteSMIMECertificate removes an S/MIME certificate and its private key
+// DeleteSMIMECertificate removes an S/MIME certificate and its private key.
+// If it was the account's default, another certificate (preferring one that
+// is still valid) is promoted so the account is not left without a default.
 func (a *App) DeleteSMIMECertificate(certID string) error {
+	removed, _, _ := a.smimeStore.GetCertificate(certID)
+
 	// Delete private key first
 	if err := a.credStore.DeleteSMIMEPrivateKey(certID); err != nil {
 		return fmt.Errorf("failed to delete private key: %w", err)
@@ -148,7 +156,31 @@ func (a *App) DeleteSMIMECertificate(certID string) error {
 		return fmt.Errorf("failed to delete certificate: %w", err)
 	}
 
+	if removed != nil && removed.IsDefault {
+		a.promoteSMIMEDefault(removed.AccountID)
+	}
 	return nil
+}
+
+// promoteSMIMEDefault makes the newest still-valid certificate the account
+// default (newest of any if all are expired). No-op when none remain.
+func (a *App) promoteSMIMEDefault(accountID string) {
+	certs, err := a.smimeStore.ListCertificates(accountID)
+	if err != nil || len(certs) == 0 {
+		return
+	}
+	pick := certs[0]
+	now := time.Now()
+	for _, c := range certs {
+		if now.Before(c.NotAfter) {
+			pick = c
+			break
+		}
+	}
+	if err := a.smimeStore.SetDefaultCertificate(accountID, pick.ID); err != nil {
+		log := logging.WithComponent("app")
+		log.Warn().Err(err).Str("certID", pick.ID).Msg("Failed to promote S/MIME default certificate")
+	}
 }
 
 // SetDefaultSMIMECertificate sets the default signing certificate for an account
