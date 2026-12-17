@@ -375,7 +375,7 @@
   </provides>
 
   <releases>
-    <release version="0.3.7" date="2026-12-18">
+    <release version="0.3.7" date="2026-12-17">
       <description>
         <ul>
           <li>Hovering a sender or recipient in the message header now shows their email address</li>

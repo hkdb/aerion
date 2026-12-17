@@ -1,6 +1,6 @@
 # CHANGELOG
 
-**v0.3.7 - 12-18-2026**
+**v0.3.7 - 12-17-2026**
 ---
 
 - Hovering a sender or recipient in the message header now shows their email address
