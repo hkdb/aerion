@@ -1,7 +1,7 @@
 {
   "name": "aerion",
   "private": true,
-  "version": "0.3.7",
+  "version": "0.3.8-dev",
   "type": "module",
   "scripts": {
     "predev": "node scripts/copy-dictionaries.mjs",
