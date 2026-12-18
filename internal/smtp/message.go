@@ -106,8 +106,8 @@ func (m *ComposeMessage) AllRecipients() []string {
 func (m *ComposeMessage) ToRFC822() ([]byte, error) {
 	var buf bytes.Buffer
 
-	// Generate Message-ID
-	messageID := fmt.Sprintf("<%s@aerion>", uuid.New().String())
+	// Generate Message-ID with the sender's domain as id-right (#487)
+	messageID := newMessageID(m.From.Address)
 
 	// Write headers
 	writeHeader(&buf, "From", m.From.String())

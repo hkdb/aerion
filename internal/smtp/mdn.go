@@ -128,15 +128,6 @@ func isMessageID(s string) bool {
 	return !strings.ContainsAny(inner, " \t<>")
 }
 
-// domainFromEmail extracts the domain part from an email address
-func domainFromEmail(email string) string {
-	parts := strings.Split(email, "@")
-	if len(parts) == 2 {
-		return parts[1]
-	}
-	return "localhost"
-}
-
 // formatAddress formats a name and email into a proper address string.
 // Delegates to Address.String() so MDN headers get the same RFC 5322
 // quoting + RFC 2047 encoding as the send path (#398).

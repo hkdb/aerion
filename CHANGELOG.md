@@ -3,7 +3,7 @@
 **v0.3.8 - 01-08-2027**
 ---
 
-- 
+- Outgoing Message-IDs now use the sender's domain instead of "@aerion" - [#487](https://github.com/hkdb/aerion/issues/487)
 
 
 **v0.3.7 - 12-17-2026**
