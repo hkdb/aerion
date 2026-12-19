@@ -793,6 +793,42 @@
   }
 
   // Pane sizing state
+  let sidebarCollapsed = $state(false)
+
+  onMount(() => {
+    try {
+      sidebarCollapsed = localStorage.getItem('aerion.mailSidebarCollapsed') === 'true'
+    } catch {
+      // Keep the sidebar usable when storage is unavailable.
+    }
+  })
+
+  function toggleMailSidebar() {
+    if (getLayoutMode() === 'narrow') {
+      showSidebar()
+      return
+    }
+    sidebarCollapsed = !sidebarCollapsed
+    if (sidebarCollapsed) handlePaneClick('messageList')
+    try {
+      localStorage.setItem('aerion.mailSidebarCollapsed', String(sidebarCollapsed))
+    } catch {
+      // Storage failure must not prevent toggling the sidebar.
+    }
+  }
+
+  // Keyboard pane navigation must reveal the folder pane before focusing it.
+  $effect(() => {
+    if (getFocusedPane() === 'sidebar' && sidebarCollapsed && getLayoutMode() !== 'narrow') {
+      sidebarCollapsed = false
+      try {
+        localStorage.setItem('aerion.mailSidebarCollapsed', 'false')
+      } catch {
+        // The layout remains usable without persistent storage.
+      }
+    }
+  })
+
   let sidebarWidth = $state(240)
   let listWidth = $state(420)
 
@@ -816,7 +852,8 @@
     if (isResizingSidebar) {
       sidebarWidth = Math.max(paneConstraints.sidebar.min, Math.min(paneConstraints.sidebar.max, e.clientX))
     } else if (isResizingList) {
-      listWidth = Math.max(paneConstraints.list.min, Math.min(paneConstraints.list.max, e.clientX - sidebarWidth))
+      const listLeft = messageListContainerRef?.getBoundingClientRect().left ?? (sidebarCollapsed ? 0 : sidebarWidth)
+      listWidth = Math.max(paneConstraints.list.min, Math.min(paneConstraints.list.max, e.clientX - listLeft))
     }
   }
 
@@ -1590,7 +1627,14 @@
 
   <!-- Main Content -->
   <div class="flex flex-1 min-h-0 overflow-hidden relative">
-    <ExtensionRail />
+    <ExtensionRail
+      {selectedAccountId}
+      onAccountSelect={(accountId, inbox) => {
+        hideViewer()
+        handleFolderSelect(accountId, inbox.id, inbox.path, inbox.name, inbox.type)
+        handlePaneClick('messageList')
+      }}
+    />
 
     {#if getActiveExtension() === 'contacts'}
       <ContactsPane />
@@ -1608,6 +1652,8 @@
     <div style:display={getActiveExtension() === 'mail' ? 'contents' : 'none'}>
     <!-- Sidebar (Folder List) -->
     <aside
+      id="mail-sidebar"
+      style:display={getLayoutMode() !== 'narrow' && sidebarCollapsed ? 'none' : undefined}
       class="{getLayoutMode() === 'narrow' ? `responsive-sidebar-overlay w-72 border-r border-border bg-background ${getResponsiveView() === 'sidebar' ? 'responsive-sidebar-visible' : ''}` : 'flex-shrink-0 border-r border-border bg-muted/30'}"
       style="{getLayoutMode() === 'full' ? `width: ${sidebarWidth}px` : ''}"
       role="presentation"
@@ -1643,7 +1689,7 @@
     {/if}
 
     <!-- Sidebar Resize Handle -->
-    {#if getLayoutMode() === 'full'}
+    {#if getLayoutMode() === 'full' && !sidebarCollapsed}
     <button
       type="button"
       class="w-1 cursor-col-resize hover:bg-primary/20 active:bg-primary/40 transition-colors border-0 p-0 {isResizingSidebar
@@ -1675,8 +1721,9 @@
         onRowActionComplete={() => viewerRef?.refreshFlags()}
         isFocused={getFocusedPane() === 'messageList'}
         isFlashing={isPaneFlashing('messageList')}
-        showFolderToggle={getLayoutMode() === 'narrow'}
-        onToggleSidebar={showSidebar}
+        showFolderToggle={true}
+        sidebarExpanded={getLayoutMode() === 'narrow' ? getResponsiveView() === 'sidebar' : !sidebarCollapsed}
+        onToggleSidebar={toggleMailSidebar}
       />
     </section>
 

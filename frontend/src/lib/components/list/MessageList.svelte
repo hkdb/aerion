@@ -42,6 +42,7 @@
     onRowActionComplete?: () => void
     isFocused?: boolean
     isFlashing?: boolean
+    sidebarExpanded?: boolean
     showFolderToggle?: boolean
     onToggleSidebar?: () => void
   }
@@ -56,6 +57,7 @@
     onRowActionComplete,
     isFocused: _isFocused = false,
     isFlashing = false,
+    sidebarExpanded = false,
     showFolderToggle = false,
     onToggleSidebar,
   }: Props = $props()
@@ -1429,7 +1431,10 @@
       {#if showFolderToggle}
         <button
           class="p-1.5 -ml-1 rounded-md hover:bg-muted transition-colors"
-          title={$_('responsive.folders')}
+          type="button"
+          title={$_('aria.toggleSidebar')}
+          aria-controls="mail-sidebar"
+          aria-expanded={sidebarExpanded}
           aria-label={$_('aria.toggleSidebar')}
           onclick={onToggleSidebar}
         >
