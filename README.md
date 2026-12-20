@@ -1019,6 +1019,19 @@ Special thanks to translation contributors for making Aerion more accessible:
 <table align="left">
   <tr>
     <td align="center" width="180">
+      <a href="https://github.com/GonzaloRiera">
+        <img src="https://github.com/GonzaloRiera.png" width="80"><br>
+        <sub><b>GonzaloRiera</b></sub>
+      </a><br>
+      <sub>Español (es)</sub><br>
+      <sub>&nbsp;</sub>
+    </td>
+  </tr>
+</table>
+
+<table align="left">
+  <tr>
+    <td align="center" width="180">
       <a href="https://github.com/freemans32">
         <img src="https://github.com/freemans32.png" width="80"><br>
         <sub><b>freemans32</b></sub>

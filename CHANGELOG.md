@@ -4,6 +4,7 @@
 ---
 
 - Outgoing Message-IDs now use the sender's domain instead of "@aerion" - [#487](https://github.com/hkdb/aerion/issues/487)
+- Added Spanish (es) translation - @GonzaloRiera
 
 
 **v0.3.7 - 12-17-2026**
