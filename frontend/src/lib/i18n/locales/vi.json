@@ -634,6 +634,7 @@
     "smtpUseSameAsIncoming": "Giống máy chủ nhận thư",
     "smtpUsernamePlaceholder": "nguoi-dung-smtp@example.com",
     "smtpPasswordPlaceholder": "Mật khẩu SMTP",
+    "smtpUsernameRequired": "Xác thực SMTP là bắt buộc. Nhập tên đăng nhập và mật khẩu SMTP, hoặc bật lại \"Giống máy chủ nhận thư\".",
     "smtpCredsNote": "Nếu bạn đặt tên đăng nhập và mật khẩu khác cho SMTP, bạn có thể chỉnh sửa trong phần \"Xác thực SMTP\" ở tab \"Máy chủ\".",
     "trustedCertificates": "Chứng chỉ tin cậy",
     "trustedCertsHelp": "Các chứng chỉ TLS đã được tin cậy thủ công cho các máy chủ của tài khoản này.",

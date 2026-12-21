@@ -634,6 +634,7 @@
     "smtpUseSameAsIncoming": "Takie same jak dla poczty przychodzącej",
     "smtpUsernamePlaceholder": "Nazwa użytkownika SMTP",
     "smtpPasswordPlaceholder": "Hasło SMTP",
+    "smtpUsernameRequired": "Uwierzytelnianie SMTP jest wymagane. Wpisz nazwę użytkownika i hasło SMTP albo ponownie włącz „Takie same jak dla poczty przychodzącej”.",
     "smtpCredsNote": "Osobne dane logowania do SMTP",
     "trustedCertificates": "Zaufane certyfikaty",
     "trustedCertsHelp": "Ręcznie zaufane certyfikaty TLS dla serwerów tego konta.",

@@ -634,6 +634,7 @@
     "smtpUseSameAsIncoming": "受信サーバーと同じ",
     "smtpUsernamePlaceholder": "smtp-user@example.com",
     "smtpPasswordPlaceholder": "SMTP パスワード",
+    "smtpUsernameRequired": "SMTP 認証が必要です。SMTP のユーザー名とパスワードを入力するか、「受信サーバーと同じ」を再度オンにしてください。",
     "smtpCredsNote": "SMTP 用に別のユーザー名とパスワードを設定した場合は、「サーバー」タブの「SMTP 認証」セクションで変更できます。",
     "trustedCertificates": "信頼された証明書",
     "trustedCertsHelp": "このアカウントのサーバー用に手動で信頼された TLS 証明書。",

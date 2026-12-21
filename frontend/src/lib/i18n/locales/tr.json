@@ -634,6 +634,7 @@
     "smtpUseSameAsIncoming": "Gelen sunucuyla aynı",
     "smtpUsernamePlaceholder": "smtp-user@example.com",
     "smtpPasswordPlaceholder": "SMTP parolası",
+    "smtpUsernameRequired": "SMTP kimlik doğrulaması gereklidir. SMTP kullanıcı adını ve parolasını girin veya \"Gelen sunucuyla aynı\" seçeneğini yeniden açın.",
     "smtpCredsNote": "SMTP için farklı bir kullanıcı adı ve parola belirlediyseniz, bunu \"Sunucu\" sekmesindeki \"SMTP kimlik doğrulaması\" bölümünde değiştirebilirsiniz.",
     "trustedCertificates": "Güvenilen Sertifikalar",
     "trustedCertsHelp": "Bu hesabın sunucuları için elle güvenilen TLS sertifikaları.",

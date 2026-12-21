@@ -634,6 +634,7 @@
     "smtpUseSameAsIncoming": "Samme som innkommende tjener",
     "smtpUsernamePlaceholder": "smtp-bruker@eksempel.no",
     "smtpPasswordPlaceholder": "SMTP-passord",
+    "smtpUsernameRequired": "SMTP-autentisering er påkrevd. Skriv inn SMTP-brukernavn og passord, eller slå på «Samme som innkommende tjener» igjen.",
     "smtpCredsNote": "Hvis du angir et annet brukernavn og passord for SMTP, kan du endre det i «SMTP-autentisering»-delen under «Tjener»-fanen.",
     "trustedCertificates": "Fortrodde sertifikat",
     "trustedCertsHelp": "Manuelt fortrodde TLS-sertifikat for denne kontoen sine servere.",

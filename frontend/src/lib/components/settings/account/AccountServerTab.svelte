@@ -79,6 +79,7 @@
     onNoOutgoingServerChange: (value: boolean) => void
     onSmtpUsernameChange: (value: string) => void
     onSmtpPasswordChange: (value: string) => void
+    onSmtpUseSameAsIncomingChange?: (value: boolean) => void
     onSmtpAuthMechanismChange: (value: string) => void
     onReplyForwardIdentityIDChange: (value: string) => void
     onSyncIntervalChange: (value: string) => void
@@ -126,6 +127,7 @@
     onNoOutgoingServerChange,
     onSmtpUsernameChange,
     onSmtpPasswordChange,
+    onSmtpUseSameAsIncomingChange,
     onSmtpAuthMechanismChange,
     onReplyForwardIdentityIDChange,
     onSyncIntervalChange,
@@ -160,6 +162,7 @@
 
   function handleSmtpUseSameAsIncomingChange(v: boolean) {
     smtpUseSameAsIncoming = v
+    onSmtpUseSameAsIncomingChange?.(v)
     if (v) {
       smtpUsername = ''
       smtpPassword = ''

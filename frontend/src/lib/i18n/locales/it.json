@@ -634,6 +634,7 @@
     "smtpUseSameAsIncoming": "Come per il server in entrata",
     "smtpUsernamePlaceholder": "utente-smtp@esempio.com",
     "smtpPasswordPlaceholder": "Password SMTP",
+    "smtpUsernameRequired": "L'autenticazione SMTP è richiesta. Inserisci il nome utente e la password SMTP, oppure riattiva \"Come per il server in entrata\".",
     "smtpCredsNote": "Se hai impostato un nome utente e una password diversi per l'SMTP, puoi modificarli nella sezione \"Autenticazione SMTP\" nella scheda \"Server\".",
     "trustedCertificates": "Certificati attendibili",
     "trustedCertsHelp": "Certificati TLS attendibili aggiunti manualmente per i server di questo account.",

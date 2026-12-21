@@ -634,6 +634,7 @@
     "smtpUseSameAsIncoming": "與收件伺服器相同",
     "smtpUsernamePlaceholder": "smtp-user@example.com",
     "smtpPasswordPlaceholder": "SMTP 密碼",
+    "smtpUsernameRequired": "需要 SMTP 身分驗證。請輸入 SMTP 使用者名稱和密碼，或重新開啟「與收件伺服器相同」。",
     "smtpCredsNote": "如果您為 SMTP 設定了不同的使用者名稱和密碼，可以在「伺服器」分頁的「SMTP 身分驗證」區段中修改。",
     "trustedCertificates": "受信任的憑證",
     "trustedCertsHelp": "此帳號伺服器手動信任的 TLS 憑證。",

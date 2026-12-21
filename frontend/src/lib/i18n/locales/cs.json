@@ -634,6 +634,7 @@
     "smtpUseSameAsIncoming": "Stejné jako pro příchozí server",
     "smtpUsernamePlaceholder": "uzivatel-smtp@example.com",
     "smtpPasswordPlaceholder": "Heslo SMTP",
+    "smtpUsernameRequired": "Ověření SMTP je povinné. Zadejte uživatelské jméno a heslo pro SMTP, nebo znovu zapněte „Stejné jako pro příchozí server“.",
     "smtpCredsNote": "Pokud pro SMTP používáte jiné uživatelské jméno a heslo, můžete je upravit v sekci „Ověření SMTP“ na kartě „Server“.",
     "trustedCertificates": "Důvěryhodné certifikáty",
     "trustedCertsHelp": "Ručně schválené TLS certifikáty pro servery tohoto účtu.",

@@ -634,6 +634,7 @@
     "smtpUseSameAsIncoming": "Igual ao servidor de entrada",
     "smtpUsernamePlaceholder": "usuario-smtp@exemplo.com",
     "smtpPasswordPlaceholder": "Senha SMTP",
+    "smtpUsernameRequired": "A autenticação SMTP é obrigatória. Informe o nome de usuário e a senha SMTP, ou reative \"Igual ao servidor de entrada\".",
     "smtpCredsNote": "Se você definir um nome de usuário e senha diferentes para o SMTP, pode alterá-los na seção \"Autenticação SMTP\" da aba \"Servidor\".",
     "trustedCertificates": "Certificados confiáveis",
     "trustedCertsHelp": "Certificados TLS marcados manualmente como confiáveis para os servidores desta conta.",
