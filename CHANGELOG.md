@@ -5,6 +5,7 @@
 
 - Outgoing Message-IDs now use the sender's domain instead of "@aerion" - [#487](https://github.com/hkdb/aerion/issues/487)
 - Added Spanish (es) translation - @GonzaloRiera
+- Fixed replying to or forwarding a message you sent from an alias switching the From address to your default identity
 - Flatpak moved back to the GNOME 50 runtime: the GNOME 51 runtime's WebKitGTK left some systems with a blank white window - [#543](https://github.com/hkdb/aerion/issues/543), [#544](https://github.com/hkdb/aerion/issues/544)
 
 

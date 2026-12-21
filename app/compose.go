@@ -923,8 +923,10 @@ func (a *App) ReadFileAsAttachment(filePath string) (*ComposerAttachment, error)
 
 // selectReplyFromIdentity picks the From identity for a reply/forward: prefer the
 // identity the original message was addressed to (To/Cc/Bcc) so the reply goes out
-// from the alias that received the mail (#325); then the default identity; then the
-// first. Returns nil only when there are no identities.
+// from the alias that received the mail (#325); then the identity that SENT the
+// original, so replying to or forwarding your own mail keeps the alias it left
+// from instead of exposing the default address; then the default identity; then
+// the first. Returns nil only when there are no identities.
 func selectReplyFromIdentity(identities []*account.Identity, msg *message.Message) *account.Identity {
 	var recipients []smtp.Address
 	recipients = append(recipients, parseAddressList(msg.ToList)...)
@@ -933,6 +935,13 @@ func selectReplyFromIdentity(identities []*account.Identity, msg *message.Messag
 	for _, id := range identities {
 		for _, r := range recipients {
 			if strings.EqualFold(strings.TrimSpace(id.Email), strings.TrimSpace(r.Address)) {
+				return id
+			}
+		}
+	}
+	if sender := strings.TrimSpace(msg.FromEmail); sender != "" {
+		for _, id := range identities {
+			if strings.EqualFold(strings.TrimSpace(id.Email), sender) {
 				return id
 			}
 		}
