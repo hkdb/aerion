@@ -480,6 +480,8 @@ export function GetConversations(arg1, arg2, arg3, arg4, arg5, arg6) {
 
 export function GetCredentialStorageMode() {
   return window['go']['app']['App']['GetCredentialStorageMode']();
+}
+
 export function GetCustomCSS() {
   return window['go']['app']['App']['GetCustomCSS']();
 }
