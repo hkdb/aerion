@@ -482,6 +482,10 @@ export function GetCredentialStorageMode() {
   return window['go']['app']['App']['GetCredentialStorageMode']();
 }
 
+export function GetCustomCSS() {
+  return window['go']['app']['App']['GetCustomCSS']();
+}
+
 export function GetCustomOAuthAccounts() {
   return window['go']['app']['App']['GetCustomOAuthAccounts']();
 }
