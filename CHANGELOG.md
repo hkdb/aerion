@@ -4,6 +4,8 @@
 ---
 
 - Keyboard shortcuts can now be customized. See [KEYBOARD_SHORTCUTS.md](https://github.com/hkdb/aerion/blob/main/docs/KEYBOARD_SHORTCUTS.md) - [#373](https://github.com/hkdb/aerion/issues/373)
+- Added System Balanced, Adwaita, Breeze, Yaru and Solarized themes - [#279](https://github.com/hkdb/aerion/issues/279)
+- Added Solarized Light and Dark themes - [#279](https://github.com/hkdb/aerion/issues/279)
 - Outgoing Message-IDs now use the sender's domain instead of "@aerion" - [#487](https://github.com/hkdb/aerion/issues/487)
 - Added Spanish (es) translation - @GonzaloRiera
 - Fixed replying to or forwarding a message you sent from an alias switching the From address to your default identity

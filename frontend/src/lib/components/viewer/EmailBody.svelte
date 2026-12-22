@@ -10,6 +10,7 @@
   import { _ } from '$lib/i18n'
   import { toasts } from '$lib/stores/toast'
   import { getAlwaysLoadImages, getThemeMode } from '$lib/stores/settings.svelte'
+  import { getIsDarkActive } from '$lib/stores/theme.svelte'
 
   interface Props {
     messageId: string
@@ -51,10 +52,12 @@
   let hasRemoteImages = $derived(checkForRemoteImages(bodyHtml))
 
   // Outer iframe element bg: matches the dark-mail surface color (derived from
-  // active theme) when darken=true, otherwise white. Reactive to theme changes
-  // via getThemeMode() so the iframe outer color updates when user switches.
+  // active theme) when darken=true, otherwise white. Reactive to the resolved
+  // theme via getIsDarkActive() (not the mode): under a System mode the OS can
+  // flip light/dark without the mode changing, and the surround must follow.
   let iframeOuterBg = $derived.by(() => {
     void getThemeMode()
+    void getIsDarkActive()
     return darken ? getChromeBgHsl() : 'white'
   })
 
@@ -636,6 +639,7 @@ ${processedHtml}
     const html = bodyHtml
     void imagesBlocked // dependency only
     void getThemeMode() // rebuild when theme changes so dark-mail invert re-derives
+    void getIsDarkActive() // …and when the OS flips light/dark under a System mode
     const applyDarken = darken
 
     if (iframeElement && html) {

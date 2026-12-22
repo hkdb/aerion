@@ -131,14 +131,14 @@ func (a *App) SetMessageListSortOrder(sortOrder string) error {
 	return a.settingsStore.SetMessageListSortOrder(sortOrder)
 }
 
-// GetThemeMode returns the current theme mode setting
-// Values: "system", "light", "light-blue", "light-orange", "dark", "dark-gray", "dark-balanced"
+// GetThemeMode returns the current theme mode setting: a theme id or a
+// "system-*" variant (see the ThemeMode constants in internal/settings).
 func (a *App) GetThemeMode() (string, error) {
 	return a.settingsStore.GetThemeMode()
 }
 
-// SetThemeMode sets the theme mode
-// Valid values: "system", "light", "light-blue", "light-orange", "dark", "dark-gray", "dark-balanced"
+// SetThemeMode sets the theme mode (validated against the ThemeMode constants
+// in internal/settings) and broadcasts it to detached composers.
 func (a *App) SetThemeMode(mode string) error {
 	if err := a.settingsStore.SetThemeMode(mode); err != nil {
 		return err

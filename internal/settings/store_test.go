@@ -147,6 +147,13 @@ func TestSetGetThemeMode(t *testing.T) {
 		wantErr bool
 	}{
 		{name: "system", mode: "system"},
+		{name: "system-balanced", mode: "system-balanced"},
+		{name: "system-adwaita", mode: "system-adwaita"},
+		{name: "system-breeze", mode: "system-breeze"},
+		{name: "system-yaru", mode: "system-yaru"},
+		{name: "system-solarized", mode: "system-solarized"},
+		{name: "solarized-light", mode: "solarized-light"},
+		{name: "solarized-dark", mode: "solarized-dark"},
 		{name: "light", mode: "light"},
 		{name: "light-blue", mode: "light-blue"},
 		{name: "light-orange", mode: "light-orange"},

@@ -75,7 +75,7 @@ type ComposerClosedPayload struct {
 
 // ThemeChangedPayload is the payload for TypeThemeChanged messages.
 type ThemeChangedPayload struct {
-	Theme string `json:"theme"` // "light", "dark", or "system"
+	Theme string `json:"theme"` // a theme id or "system-*" variant (see settings.ThemeMode*)
 }
 
 // ShutdownPayload is the payload for TypeShutdown messages.

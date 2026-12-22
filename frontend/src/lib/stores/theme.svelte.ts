@@ -9,6 +9,28 @@ import { getThemeMode, type ThemeMode } from './settings.svelte'
 
 export type { ThemeMode }
 
+/** The "System (…)" modes: follow the OS light/dark preference, but resolve to
+ *  the named family's light or dark palette. Plain "system" is the purple
+ *  default pair. To offer a new variant, add its pair here, the id to the
+ *  ThemeMode union, the backend constants, the i18n label and the picker. */
+export const SYSTEM_PAIRS: Partial<Record<ThemeMode, { light: ThemeMode; dark: ThemeMode }>> = {
+  'system': { light: 'light', dark: 'dark' },
+  'system-balanced': { light: 'light-balanced', dark: 'dark-balanced' },
+  'system-adwaita': { light: 'adwaita-light', dark: 'adwaita-dark' },
+  'system-breeze': { light: 'breeze-light', dark: 'breeze-dark' },
+  'system-yaru': { light: 'yaru-light', dark: 'yaru-dark' },
+  'system-solarized': { light: 'solarized-light', dark: 'solarized-dark' },
+}
+
+export function isSystemMode(mode: ThemeMode): boolean {
+  return mode in SYSTEM_PAIRS
+}
+
+function resolveSystem(mode: ThemeMode, dark: boolean): ThemeMode {
+  const pair = SYSTEM_PAIRS[mode] ?? SYSTEM_PAIRS.system!
+  return dark ? pair.dark : pair.light
+}
+
 // Internal state for portal-based system theme (XDG Settings Portal on Linux)
 let portalThemeAvailable = false
 let portalTheme: 'light' | 'dark' = 'light'
@@ -34,21 +56,21 @@ export function applyTheme(themeName: ThemeMode) {
   isDarkActive = dark
 }
 
-/** Resolve a ThemeMode (which may be 'system') to a concrete theme and apply it. */
+/** Resolve a ThemeMode (which may be a System variant) to a concrete theme and apply it. */
 export function applyThemeFromMode(mode: ThemeMode) {
-  if (mode !== 'system') {
+  if (!isSystemMode(mode)) {
     applyTheme(mode)
     return
   }
 
-  // System mode: use portal-based theme if available, otherwise fall back to matchMedia
+  // System modes: use portal-based theme if available, otherwise fall back to matchMedia
   if (portalThemeAvailable) {
-    applyTheme(portalTheme)
+    applyTheme(resolveSystem(mode, portalTheme === 'dark'))
     return
   }
 
   const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)')
-  applyTheme(mediaQuery.matches ? 'dark' : 'light')
+  applyTheme(resolveSystem(mode, mediaQuery.matches))
 }
 
 /**
@@ -79,22 +101,20 @@ export function handleSystemThemeEvent(newTheme: string) {
 
   portalThemeAvailable = true
   portalTheme = newTheme
-  if (getThemeMode() === 'system') {
-    applyTheme(portalTheme)
+  const mode = getThemeMode()
+  if (isSystemMode(mode)) {
+    applyTheme(resolveSystem(mode, portalTheme === 'dark'))
   }
 }
 
 /** Handle matchMedia 'change' events (fallback when portal is unavailable). */
 export function handleMediaQueryChange(matches: boolean) {
-  if (getThemeMode() !== 'system' || portalThemeAvailable) return
-  applyTheme(matches ? 'dark' : 'light')
+  const mode = getThemeMode()
+  if (!isSystemMode(mode) || portalThemeAvailable) return
+  applyTheme(resolveSystem(mode, matches))
 }
 
 /** Handle 'theme:changed' IPC events for composer windows. */
 export function handleThemeChanged(newTheme: string) {
-  if (newTheme === 'system') {
-    applyThemeFromMode('system')
-    return
-  }
-  applyTheme(newTheme as ThemeMode)
+  applyThemeFromMode(newTheme as ThemeMode)
 }

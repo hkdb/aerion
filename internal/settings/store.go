@@ -87,6 +87,11 @@ const DefaultMessageListSortOrder = SortOrderNewest
 // Theme mode values
 const (
 	ThemeModeSystem              = "system"
+	ThemeModeSystemBalanced      = "system-balanced"      // OS light/dark → Balanced pair
+	ThemeModeSystemAdwaita       = "system-adwaita"       // OS light/dark → Adwaita pair
+	ThemeModeSystemBreeze        = "system-breeze"        // OS light/dark → Breeze pair
+	ThemeModeSystemYaru          = "system-yaru"          // OS light/dark → Yaru pair
+	ThemeModeSystemSolarized     = "system-solarized"     // OS light/dark → Solarized pair
 	ThemeModeLight               = "light"                // Default light purple
 	ThemeModeLightBlue           = "light-blue"           // New
 	ThemeModeLightOrange         = "light-orange"         // New
@@ -111,6 +116,8 @@ const (
 	ThemeModeNordDark            = "nord-dark"            // Nord Dark
 	ThemeModePopLight            = "pop-light"            // Pop! Light
 	ThemeModePopDark             = "pop-dark"             // Pop! Dark
+	ThemeModeSolarizedLight      = "solarized-light"      // Solarized Light
+	ThemeModeSolarizedDark       = "solarized-dark"       // Solarized Dark
 	ThemeModeYaruLight           = "yaru-light"           // Yaru Light
 	ThemeModeYaruDark            = "yaru-dark"            // Yaru Dark
 	ThemeModeVSCodeLight         = "vs-code-light"        // VS Code Light
@@ -522,16 +529,18 @@ func (s *Store) GetThemeMode() (string, error) {
 // SetThemeMode sets the theme mode
 func (s *Store) SetThemeMode(mode string) error {
 	switch mode {
-	case ThemeModeSystem, ThemeModeLight, ThemeModeLightBlue, ThemeModeLightOrange, ThemeModeLightBalanced,
+	case ThemeModeSystem, ThemeModeSystemBalanced, ThemeModeSystemAdwaita, ThemeModeSystemBreeze, ThemeModeSystemYaru, ThemeModeSystemSolarized,
+		ThemeModeLight, ThemeModeLightBlue, ThemeModeLightOrange, ThemeModeLightBalanced,
 		ThemeModeAdwaitaLight, ThemeModeBreezeLight,
 		ThemeModeDark, ThemeModeDarkGray, ThemeModeDarkBalanced, ThemeModeAdwaitaDark, ThemeModeBreezeDark,
 		ThemeModeCatppuccinLatte, ThemeModeCatppuccinFrappe, ThemeModeCatppuccinMacchiato, ThemeModeCatppuccinMocha,
 		ThemeModeDracula, ThemeModeGithubLight, ThemeModeGithubDark, ThemeModeGithubSoftDark, ThemeModeTokyoNight,
 		ThemeModeNordLight, ThemeModeNordDark, ThemeModePopLight, ThemeModePopDark,
+		ThemeModeSolarizedLight, ThemeModeSolarizedDark,
 		ThemeModeVSCodeLight, ThemeModeVSCodeDark, ThemeModeYaruLight, ThemeModeYaruDark:
 		return s.Set(KeyThemeMode, mode)
 	default:
-		return fmt.Errorf("invalid theme mode: %s (must be 'system', 'light', 'light-blue', 'light-orange', 'light-balanced', 'adwaita-light', 'breeze-light', 'dark', 'dark-gray', 'dark-balanced', 'adwaita-dark', 'breeze-dark', 'catppuccin-latte', 'catppuccin-frappe', 'catppuccin-macchiato', 'catppuccin-mocha', 'dracula', 'github-light', 'github-dark', 'github-soft-dark', 'tokyo-night', 'nord-light', 'nord-dark', 'pop-light', 'pop-dark', 'vs-code-light', 'vs-code-dark', 'yaru-light', or 'yaru-dark')", mode)
+		return fmt.Errorf("invalid theme mode: %s (must be 'system', 'system-balanced', 'system-adwaita', 'system-breeze', 'system-yaru', 'system-solarized', 'light', 'light-blue', 'light-orange', 'light-balanced', 'adwaita-light', 'breeze-light', 'dark', 'dark-gray', 'dark-balanced', 'adwaita-dark', 'breeze-dark', 'catppuccin-latte', 'catppuccin-frappe', 'catppuccin-macchiato', 'catppuccin-mocha', 'dracula', 'github-light', 'github-dark', 'github-soft-dark', 'tokyo-night', 'nord-light', 'nord-dark', 'pop-light', 'pop-dark', 'solarized-light', 'solarized-dark', 'vs-code-light', 'vs-code-dark', 'yaru-light', or 'yaru-dark')", mode)
 	}
 }
 

@@ -86,6 +86,11 @@
   // Theme mode options
   const themeModeOptions = $derived([
     { value: 'system', label: $_('settingsGeneral.themeSystem') },
+    { value: 'system-balanced', label: $_('settingsGeneral.themeSystemBalanced') },
+    { value: 'system-adwaita', label: $_('settingsGeneral.themeSystemAdwaita') },
+    { value: 'system-breeze', label: $_('settingsGeneral.themeSystemBreeze') },
+    { value: 'system-solarized', label: $_('settingsGeneral.themeSystemSolarized') },
+    { value: 'system-yaru', label: $_('settingsGeneral.themeSystemYaru') },
     { value: 'light', label: $_('settingsGeneral.themeLight') },
     { value: 'light-blue', label: $_('settingsGeneral.themeLightBlue') },
     { value: 'light-orange', label: $_('settingsGeneral.themeLightOrange') },
@@ -96,6 +101,7 @@
     { value: 'github-light', label: 'GitHub (Light)' },
     { value: 'nord-light', label: 'Nord (Light)' },
     { value: 'pop-light', label: 'Pop! (Light)' },
+    { value: 'solarized-light', label: 'Solarized (Light)' },
     { value: 'vs-code-light', label: 'VS Code (Light)' },
     { value: 'yaru-light', label: 'Yaru (Light)' },
     { value: 'dark', label: $_('settingsGeneral.themeDark') },
@@ -111,6 +117,7 @@
     { value: 'github-soft-dark', label: 'GitHub (Soft Dark)' },
     { value: 'nord-dark', label: 'Nord (Dark)' },
     { value: 'pop-dark', label: 'Pop! (Dark)' },
+    { value: 'solarized-dark', label: 'Solarized (Dark)' },
     { value: 'tokyo-night', label: 'Tokyo Night' },
     { value: 'vs-code-dark', label: 'VS Code (Dark)' },
     { value: 'yaru-dark', label: 'Yaru (Dark)' },
