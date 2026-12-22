@@ -22,12 +22,36 @@ export const SYSTEM_PAIRS: Partial<Record<ThemeMode, { light: ThemeMode; dark: T
   'system-solarized': { light: 'solarized-light', dark: 'solarized-dark' },
 }
 
+/** "System (Custom)": the user's own light/dark pair, carried inside the mode
+ *  value itself as `system:<light-id>:<dark-id>` so it travels through the
+ *  setting, the composer IPC broadcast and the live preview unchanged. */
+const CUSTOM_SYSTEM_PREFIX = 'system:'
+
+export function isCustomSystemMode(mode: string): boolean {
+  return mode.startsWith(CUSTOM_SYSTEM_PREFIX)
+}
+
+export function makeCustomSystemMode(light: ThemeMode, dark: ThemeMode): ThemeMode {
+  return `${CUSTOM_SYSTEM_PREFIX}${light}:${dark}` as ThemeMode
+}
+
+/** Returns the pair encoded in a custom mode, or null when it is malformed. */
+export function parseCustomSystemMode(mode: string): { light: ThemeMode; dark: ThemeMode } | null {
+  if (!isCustomSystemMode(mode)) return null
+  const parts = mode.split(':')
+  if (parts.length !== 3) return null
+  const [, light, dark] = parts
+  if (!light || !dark) return null
+  if (isSystemMode(light as ThemeMode) || isSystemMode(dark as ThemeMode)) return null
+  return { light: light as ThemeMode, dark: dark as ThemeMode }
+}
+
 export function isSystemMode(mode: ThemeMode): boolean {
-  return mode in SYSTEM_PAIRS
+  return mode in SYSTEM_PAIRS || isCustomSystemMode(mode)
 }
 
 function resolveSystem(mode: ThemeMode, dark: boolean): ThemeMode {
-  const pair = SYSTEM_PAIRS[mode] ?? SYSTEM_PAIRS.system!
+  const pair = SYSTEM_PAIRS[mode] ?? parseCustomSystemMode(mode) ?? SYSTEM_PAIRS.system!
   return dark ? pair.dark : pair.light
 }
 

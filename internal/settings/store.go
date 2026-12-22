@@ -92,6 +92,7 @@ const (
 	ThemeModeSystemBreeze        = "system-breeze"        // OS light/dark → Breeze pair
 	ThemeModeSystemYaru          = "system-yaru"          // OS light/dark → Yaru pair
 	ThemeModeSystemSolarized     = "system-solarized"     // OS light/dark → Solarized pair
+	ThemeModeSystemCustomPrefix  = "system:"              // OS light/dark → user pair, "system:<light>:<dark>"
 	ThemeModeLight               = "light"                // Default light purple
 	ThemeModeLightBlue           = "light-blue"           // New
 	ThemeModeLightOrange         = "light-orange"         // New
@@ -526,8 +527,9 @@ func (s *Store) GetThemeMode() (string, error) {
 	return value, nil
 }
 
-// SetThemeMode sets the theme mode
-func (s *Store) SetThemeMode(mode string) error {
+// isKnownThemeMode reports whether mode is one of the registered theme ids
+// (fixed System variants included).
+func isKnownThemeMode(mode string) bool {
 	switch mode {
 	case ThemeModeSystem, ThemeModeSystemBalanced, ThemeModeSystemAdwaita, ThemeModeSystemBreeze, ThemeModeSystemYaru, ThemeModeSystemSolarized,
 		ThemeModeLight, ThemeModeLightBlue, ThemeModeLightOrange, ThemeModeLightBalanced,
@@ -538,9 +540,37 @@ func (s *Store) SetThemeMode(mode string) error {
 		ThemeModeNordLight, ThemeModeNordDark, ThemeModePopLight, ThemeModePopDark,
 		ThemeModeSolarizedLight, ThemeModeSolarizedDark,
 		ThemeModeVSCodeLight, ThemeModeVSCodeDark, ThemeModeYaruLight, ThemeModeYaruDark:
+		return true
+	default:
+		return false
+	}
+}
+
+// isCustomSystemMode reports whether mode is a System (Custom) value,
+// "system:<light>:<dark>", with both halves registered non-System theme ids.
+func isCustomSystemMode(mode string) bool {
+	if !strings.HasPrefix(mode, ThemeModeSystemCustomPrefix) {
+		return false
+	}
+	parts := strings.Split(mode, ":")
+	if len(parts) != 3 {
+		return false
+	}
+	for _, id := range parts[1:] {
+		if !isKnownThemeMode(id) || strings.HasPrefix(id, ThemeModeSystem) {
+			return false
+		}
+	}
+	return true
+}
+
+// SetThemeMode sets the theme mode
+func (s *Store) SetThemeMode(mode string) error {
+	switch {
+	case isKnownThemeMode(mode), isCustomSystemMode(mode):
 		return s.Set(KeyThemeMode, mode)
 	default:
-		return fmt.Errorf("invalid theme mode: %s (must be 'system', 'system-balanced', 'system-adwaita', 'system-breeze', 'system-yaru', 'system-solarized', 'light', 'light-blue', 'light-orange', 'light-balanced', 'adwaita-light', 'breeze-light', 'dark', 'dark-gray', 'dark-balanced', 'adwaita-dark', 'breeze-dark', 'catppuccin-latte', 'catppuccin-frappe', 'catppuccin-macchiato', 'catppuccin-mocha', 'dracula', 'github-light', 'github-dark', 'github-soft-dark', 'tokyo-night', 'nord-light', 'nord-dark', 'pop-light', 'pop-dark', 'solarized-light', 'solarized-dark', 'vs-code-light', 'vs-code-dark', 'yaru-light', or 'yaru-dark')", mode)
+		return fmt.Errorf("invalid theme mode: %s (must be 'system:<light>:<dark>', 'system', 'system-balanced', 'system-adwaita', 'system-breeze', 'system-yaru', 'system-solarized', 'light', 'light-blue', 'light-orange', 'light-balanced', 'adwaita-light', 'breeze-light', 'dark', 'dark-gray', 'dark-balanced', 'adwaita-dark', 'breeze-dark', 'catppuccin-latte', 'catppuccin-frappe', 'catppuccin-macchiato', 'catppuccin-mocha', 'dracula', 'github-light', 'github-dark', 'github-soft-dark', 'tokyo-night', 'nord-light', 'nord-dark', 'pop-light', 'pop-dark', 'solarized-light', 'solarized-dark', 'vs-code-light', 'vs-code-dark', 'yaru-light', or 'yaru-dark')", mode)
 	}
 }
 

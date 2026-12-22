@@ -154,6 +154,7 @@ func TestSetGetThemeMode(t *testing.T) {
 		{name: "system-solarized", mode: "system-solarized"},
 		{name: "solarized-light", mode: "solarized-light"},
 		{name: "solarized-dark", mode: "solarized-dark"},
+		{name: "system-custom", mode: "system:github-light:dracula"},
 		{name: "light", mode: "light"},
 		{name: "light-blue", mode: "light-blue"},
 		{name: "light-orange", mode: "light-orange"},
@@ -162,6 +163,10 @@ func TestSetGetThemeMode(t *testing.T) {
 		{name: "dark-gray", mode: "dark-gray"},
 		{name: "dark-balanced", mode: "dark-balanced"},
 		{name: "invalid", mode: "invalid", wantErr: true},
+		{name: "custom unknown half", mode: "system:nope:dark", wantErr: true},
+		{name: "custom missing half", mode: "system:light", wantErr: true},
+		{name: "custom nested system", mode: "system:system:dark", wantErr: true},
+		{name: "custom extra part", mode: "system:light:dark:extra", wantErr: true},
 	}
 
 	for _, tt := range tests {
