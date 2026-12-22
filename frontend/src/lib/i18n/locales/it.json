@@ -334,7 +334,6 @@
     "failedToSaveAttachment": "Impossibile salvare \"{filename}\"",
     "failedToOpenAttachment": "Impossibile aprire \"{filename}\"",
     "failedToSaveAttachments": "Impossibile salvare gli allegati",
-    "mainWindowClosing": "La finestra principale si sta chiudendo. La bozza verrà salvata.",
     "syncFailed": "Sincronizzazione fallita.",
     "failedToDeleteContactSource": "Impossibile eliminare la fonte del contatto.",
     "oauthFailed": "Autenticazione OAuth fallita.",

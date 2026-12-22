@@ -38,6 +38,10 @@ export function Archive(arg1) {
   return window['go']['app']['App']['Archive'](arg1);
 }
 
+export function BroadcastSystemThemeChange(arg1) {
+  return window['go']['app']['App']['BroadcastSystemThemeChange'](arg1);
+}
+
 export function BroadcastThemeChange(arg1) {
   return window['go']['app']['App']['BroadcastThemeChange'](arg1);
 }
@@ -992,6 +996,10 @@ export function Preflight() {
 
 export function PrepareReply(arg1, arg2) {
   return window['go']['app']['App']['PrepareReply'](arg1, arg2);
+}
+
+export function PreviewThemeMode(arg1) {
+  return window['go']['app']['App']['PreviewThemeMode'](arg1);
 }
 
 export function ProcessPGPMessage(arg1) {

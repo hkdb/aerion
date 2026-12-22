@@ -334,7 +334,6 @@
     "failedToSaveAttachment": "Không thể lưu \"{filename}\"",
     "failedToOpenAttachment": "Không thể mở \"{filename}\"",
     "failedToSaveAttachments": "Không thể lưu tệp đính kèm",
-    "mainWindowClosing": "Cửa sổ chính đang đóng. Bản nháp của bạn sẽ được lưu.",
     "syncFailed": "Đồng bộ thất bại.",
     "failedToDeleteContactSource": "Không thể xóa nguồn danh bạ.",
     "oauthFailed": "Xác thực OAuth thất bại.",

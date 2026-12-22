@@ -334,7 +334,6 @@
     "failedToSaveAttachment": "Klarte ikke å lagre «{filename}»",
     "failedToOpenAttachment": "Klarte ikke å åpne «{filename}»",
     "failedToSaveAttachments": "Klarte ikke å lagre vedlegg",
-    "mainWindowClosing": "Hovedvindu lukkes. Utkastet ditt vil bli lagret.",
     "syncFailed": "Synkronisering feilet.",
     "failedToDeleteContactSource": "Klarte ikke å slette kontaktkilde.",
     "oauthFailed": "OAuth-autentifisering feilet.",

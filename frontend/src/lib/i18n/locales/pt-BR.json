@@ -334,7 +334,6 @@
     "failedToSaveAttachment": "Falha ao salvar \"{filename}\"",
     "failedToOpenAttachment": "Falha ao abrir \"{filename}\"",
     "failedToSaveAttachments": "Falha ao salvar os anexos",
-    "mainWindowClosing": "A janela principal está sendo fechada. Seu rascunho será salvo.",
     "syncFailed": "Falha na sincronização.",
     "failedToDeleteContactSource": "Falha ao excluir a fonte de contatos.",
     "oauthFailed": "Falha na autenticação OAuth.",

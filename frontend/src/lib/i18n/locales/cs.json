@@ -334,7 +334,6 @@
     "failedToSaveAttachment": "Nepodařilo se uložit „{filename}“",
     "failedToOpenAttachment": "Nepodařilo se otevřít „{filename}“",
     "failedToSaveAttachments": "Nepodařilo se uložit přílohy",
-    "mainWindowClosing": "Hlavní okno se zavírá. Koncept bude uložen.",
     "syncFailed": "Synchronizace selhala.",
     "failedToDeleteContactSource": "Nepodařilo se smazat zdroj kontaktů.",
     "oauthFailed": "OAuth ověření selhalo.",

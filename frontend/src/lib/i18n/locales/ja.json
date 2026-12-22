@@ -334,7 +334,6 @@
     "failedToSaveAttachment": "\"{filename}\" の保存に失敗しました",
     "failedToOpenAttachment": "\"{filename}\" を開けませんでした",
     "failedToSaveAttachments": "添付ファイルの保存に失敗しました",
-    "mainWindowClosing": "メインウィンドウを閉じています。下書きは保存されます。",
     "syncFailed": "同期に失敗しました。",
     "failedToDeleteContactSource": "連絡先ソースの削除に失敗しました。",
     "oauthFailed": "OAuth 認証に失敗しました。",

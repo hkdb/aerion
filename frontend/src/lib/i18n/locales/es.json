@@ -334,7 +334,6 @@
     "failedToSaveAttachment": "No se pudo guardar \"{filename}\"",
     "failedToOpenAttachment": "No se pudo abrir \"{filename}\"",
     "failedToSaveAttachments": "No se pudieron guardar los adjuntos",
-    "mainWindowClosing": "La ventana principal se está cerrando. Tu borrador se guardará.",
     "syncFailed": "Error de sincronización.",
     "failedToDeleteContactSource": "No se pudo eliminar la fuente de contactos.",
     "oauthFailed": "Error de autenticación OAuth.",

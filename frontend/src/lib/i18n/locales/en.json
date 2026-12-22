@@ -334,7 +334,6 @@
     "failedToSaveAttachment": "Failed to save \"{filename}\"",
     "failedToOpenAttachment": "Failed to open \"{filename}\"",
     "failedToSaveAttachments": "Failed to save attachments",
-    "mainWindowClosing": "Main window is closing. Your draft will be saved.",
     "syncFailed": "Sync failed.",
     "failedToDeleteContactSource": "Failed to delete contact source.",
     "oauthFailed": "OAuth authentication failed.",

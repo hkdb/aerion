@@ -7,11 +7,10 @@
   import Composer from './lib/components/composer/Composer.svelte'
   import ToastContainer from './lib/components/ui/toast/ToastContainer.svelte'
   import SpellSuggestionMenu from './lib/spellcheck/SpellSuggestionMenu.svelte'
-  import { addToast } from '$lib/stores/toast'
   import { _ } from '$lib/i18n'
   import { createComposerWindowApi } from '$lib/composerApi'
   import { getShowTitleBar, getNativeTitleBar, setShowTitleBar, setNativeTitleBar, setDarkComposerBody } from '$lib/stores/settings.svelte'
-  import { initTheme, handleThemeChanged, type ThemeMode } from '$lib/stores/theme.svelte'
+  import { initTheme, handleThemeChanged, handleSystemThemeEvent, handleMediaQueryChange, type ThemeMode } from '$lib/stores/theme.svelte'
   // @ts-ignore - wailsjs imports
   import { GetComposeMode, PrepareReply, GetDraft, CloseWindow, GetThemeMode, GetSystemTheme, GetShowTitleBar, GetNativeTitleBar, GetDarkComposerBody, RefreshWindowConstraints, NotifyStartupComplete } from '../wailsjs/go/app/ComposerApp.js'
   // @ts-ignore - wailsjs imports
@@ -59,6 +58,11 @@
     WindowSetTitle(windowTitle())
   }
 
+  let systemThemeMediaQuery: MediaQueryList | null = null
+  function onSystemThemeMediaChange(e: MediaQueryListEvent) {
+    handleMediaQueryChange(e.matches)
+  }
+
   onMount(async () => {
     // Load title bar settings so the composer respects the user's preference
     try {
@@ -94,16 +98,21 @@
       handleThemeChanged(newTheme)
     })
 
-    // Listen for shutdown request from main window
+    // OS light/dark flips relayed by the main window's portal monitor, so a
+    // System mode resolves here live instead of freezing at startup
+    EventsOn('theme:system-preference', (newTheme: string) => {
+      handleSystemThemeEvent(newTheme)
+    })
+
+    // matchMedia fallback when the portal is unavailable (macOS, Windows, bare Linux)
+    systemThemeMediaQuery = window.matchMedia('(prefers-color-scheme: dark)')
+    systemThemeMediaQuery.addEventListener('change', onSystemThemeMediaChange)
+
+    // The main window is quitting. Hand it to the composer's own close flow
+    // (Save & Close / Discard / Keep Editing) instead of force-quitting: Keep
+    // Editing leaves this composer running standalone with its own DB and SMTP.
     EventsOn('app:shutdown', (_reason: string) => {
-      addToast({
-        type: 'info',
-        message: $_('toast.mainWindowClosing'),
-      })
-      // Give user a moment to see the toast, then close
-      setTimeout(() => {
-        CloseWindow()
-      }, 1000)
+      requestClose()
     })
 
     // Load compose mode and initial data
@@ -141,7 +150,9 @@
 
   onDestroy(() => {
     EventsOff('theme:changed')
+    EventsOff('theme:system-preference')
     EventsOff('app:shutdown')
+    systemThemeMediaQuery?.removeEventListener('change', onSystemThemeMediaChange)
   })
 
   // Window control functions

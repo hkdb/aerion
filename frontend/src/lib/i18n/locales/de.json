@@ -334,7 +334,6 @@
     "failedToSaveAttachment": "\"{filename}\" konnte nicht gespeichert werden",
     "failedToOpenAttachment": "\"{filename}\" konnte nicht geöffnet werden",
     "failedToSaveAttachments": "Anhänge konnten nicht gespeichert werden",
-    "mainWindowClosing": "Hauptfenster wird geschlossen. Dein Entwurf wird gespeichert.",
     "syncFailed": "Synchronisierung fehlgeschlagen.",
     "failedToDeleteContactSource": "Kontaktquelle konnte nicht gelöscht werden.",
     "oauthFailed": "OAuth-Authentifizierung fehlgeschlagen.",

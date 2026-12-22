@@ -26,8 +26,12 @@ const (
 
 // Message type constants for Main -> Composer (broadcast) communication
 const (
-	// TypeThemeChanged indicates the system theme changed
+	// TypeThemeChanged indicates the user's theme mode setting changed
 	TypeThemeChanged = "theme_changed"
+
+	// TypeSystemThemeChanged relays an OS light/dark preference flip seen by the
+	// main window's theme monitor, so composers under a System mode follow it
+	TypeSystemThemeChanged = "system_theme_changed"
 
 	// TypeShutdown indicates the main app is closing
 	TypeShutdown = "shutdown"
@@ -76,6 +80,11 @@ type ComposerClosedPayload struct {
 // ThemeChangedPayload is the payload for TypeThemeChanged messages.
 type ThemeChangedPayload struct {
 	Theme string `json:"theme"` // a theme id or "system-*" variant (see settings.ThemeMode*)
+}
+
+// SystemThemeChangedPayload is the payload for TypeSystemThemeChanged messages.
+type SystemThemeChangedPayload struct {
+	Theme string `json:"theme"` // OS preference: "light" or "dark" (platform.SystemTheme), not a theme id
 }
 
 // ShutdownPayload is the payload for TypeShutdown messages.

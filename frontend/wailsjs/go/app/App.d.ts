@@ -37,6 +37,8 @@ export function AddSpellcheckCustomWord(arg1:string):Promise<void>;
 
 export function Archive(arg1:Array<string>):Promise<void>;
 
+export function BroadcastSystemThemeChange(arg1:string):Promise<void>;
+
 export function BroadcastThemeChange(arg1:string):Promise<void>;
 
 export function Calendar_AddCalDAVSource(arg1:string,arg2:string,arg3:string,arg4:string,arg5:string,arg6:string):Promise<string>;
@@ -514,6 +516,8 @@ export function PickSMIMECertificateFile():Promise<string>;
 export function Preflight():Promise<void>;
 
 export function PrepareReply(arg1:string,arg2:string):Promise<smtp.ComposeMessage>;
+
+export function PreviewThemeMode(arg1:string):Promise<void>;
 
 export function ProcessPGPMessage(arg1:string):Promise<app.PGPViewResult>;
 

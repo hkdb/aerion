@@ -291,11 +291,13 @@ func (c *ComposerApp) connectIPC(ctx context.Context) error {
 	// Register message handler before connecting
 	c.ipcClient.OnMessage(c.handleIPCMessage)
 
-	// Connect with token authentication
-	connectCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-
-	if err := c.ipcClient.Connect(connectCtx, c.ipcToken); err != nil {
+	// Connect with token authentication. The context handed to Connect also
+	// bounds the client's read loop, so it must be the connection's lifetime
+	// (the Wails startup context), never a connect timeout: a cancelled
+	// timeout context silently stopped delivery of every main → composer
+	// broadcast (theme changes, shutdown). Dial and auth carry their own
+	// timeouts (ConnectTimeout, AuthTimeout).
+	if err := c.ipcClient.Connect(ctx, c.ipcToken); err != nil {
 		return fmt.Errorf("failed to connect to IPC server: %w", err)
 	}
 
@@ -315,6 +317,19 @@ func (c *ComposerApp) handleIPCMessage(msg ipc.Message) {
 		if err := msg.ParsePayload(&payload); err == nil {
 			// Emit event to frontend
 			wailsRuntime.EventsEmit(c.ctx, "theme:changed", payload.Theme)
+		}
+
+	case ipc.TypeSystemThemeChanged:
+		var payload ipc.SystemThemeChangedPayload
+		if err := msg.ParsePayload(&payload); err != nil {
+			return
+		}
+		// Only the closed light/dark enum reaches the webview; drop anything else.
+		switch payload.Theme {
+		case string(platform.SystemThemeLight), string(platform.SystemThemeDark):
+			wailsRuntime.EventsEmit(c.ctx, "theme:system-preference", payload.Theme)
+		default:
+			log.Debug().Str("theme", payload.Theme).Msg("Ignoring system theme change with unexpected value")
 		}
 
 	case ipc.TypeShutdown:

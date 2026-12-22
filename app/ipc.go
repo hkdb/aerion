@@ -286,6 +286,23 @@ func (a *App) BroadcastThemeChange(theme string) {
 	_ = a.ipcServer.Broadcast(msg)
 }
 
+// BroadcastSystemThemeChange relays an OS light/dark preference flip ("light"
+// or "dark") to all composer windows so System modes resolve there too.
+func (a *App) BroadcastSystemThemeChange(theme string) {
+	if a.ipcServer == nil {
+		return
+	}
+
+	msg, err := ipc.NewMessage(ipc.TypeSystemThemeChanged, ipc.SystemThemeChangedPayload{
+		Theme: theme,
+	})
+	if err != nil {
+		return
+	}
+
+	_ = a.ipcServer.Broadcast(msg)
+}
+
 // GetIPCAddress returns the IPC server address (for testing/debugging).
 func (a *App) GetIPCAddress() string {
 	if a.ipcServer == nil {

@@ -334,7 +334,6 @@
     "failedToSaveAttachment": "\"{filename}\" kaydedilemedi",
     "failedToOpenAttachment": "\"{filename}\" açılamadı",
     "failedToSaveAttachments": "Ekler kaydedilemedi",
-    "mainWindowClosing": "Ana pencere kapanıyor. Taslağınız kaydedilecek.",
     "syncFailed": "Senkronizasyon başarısız oldu.",
     "failedToDeleteContactSource": "Kişi kaynağı silinemedi.",
     "oauthFailed": "OAuth kimlik doğrulaması başarısız oldu.",

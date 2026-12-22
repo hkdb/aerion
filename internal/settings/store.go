@@ -564,10 +564,17 @@ func isCustomSystemMode(mode string) bool {
 	return true
 }
 
+// IsValidThemeMode reports whether mode is a registered theme id, a fixed
+// System variant, or a well-formed System (Custom) pair. Shared by the
+// persisting setter and the non-persisting preview broadcast.
+func IsValidThemeMode(mode string) bool {
+	return isKnownThemeMode(mode) || isCustomSystemMode(mode)
+}
+
 // SetThemeMode sets the theme mode
 func (s *Store) SetThemeMode(mode string) error {
 	switch {
-	case isKnownThemeMode(mode), isCustomSystemMode(mode):
+	case IsValidThemeMode(mode):
 		return s.Set(KeyThemeMode, mode)
 	default:
 		return fmt.Errorf("invalid theme mode: %s (must be 'system:<light>:<dark>', 'system', 'system-balanced', 'system-adwaita', 'system-breeze', 'system-yaru', 'system-solarized', 'light', 'light-blue', 'light-orange', 'light-balanced', 'adwaita-light', 'breeze-light', 'dark', 'dark-gray', 'dark-balanced', 'adwaita-dark', 'breeze-dark', 'catppuccin-latte', 'catppuccin-frappe', 'catppuccin-macchiato', 'catppuccin-mocha', 'dracula', 'github-light', 'github-dark', 'github-soft-dark', 'tokyo-night', 'nord-light', 'nord-dark', 'pop-light', 'pop-dark', 'solarized-light', 'solarized-dark', 'vs-code-light', 'vs-code-dark', 'yaru-light', or 'yaru-dark')", mode)

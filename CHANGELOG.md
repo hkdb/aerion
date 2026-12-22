@@ -7,6 +7,8 @@
 - Added System Balanced, Adwaita, Breeze, Yaru and Solarized themes - [#279](https://github.com/hkdb/aerion/issues/279)
 - Added Solarized Light and Dark themes - [#279](https://github.com/hkdb/aerion/issues/279)
 - Added System (Custom) theme that switches between the user specified light & dark theme based on OS preference - [#284](https://github.com/hkdb/aerion/issues/284)
+- Detached composers now follow theme preview and switch in runtime
+- Open detached composers are now shutdown aware and prompts the user to choose between discard, save, or keep editing
 - Outgoing Message-IDs now use the sender's domain instead of "@aerion" - [#487](https://github.com/hkdb/aerion/issues/487)
 - Added Spanish (es) translation - @GonzaloRiera
 - Fixed replying to or forwarding a message you sent from an alias switching the From address to your default identity

@@ -150,6 +150,17 @@ func (a *App) SetThemeMode(mode string) error {
 	return nil
 }
 
+// PreviewThemeMode pushes a theme to detached composers without persisting
+// it, so the Settings dialog's live preview (and its Cancel revert) reaches
+// every window, not just the main one. Validated like SetThemeMode.
+func (a *App) PreviewThemeMode(mode string) error {
+	if !settings.IsValidThemeMode(mode) {
+		return fmt.Errorf("invalid theme mode: %s", mode)
+	}
+	a.BroadcastThemeChange(mode)
+	return nil
+}
+
 // GetShowTitleBar returns whether the title bar should be shown
 func (a *App) GetShowTitleBar() (bool, error) {
 	return a.settingsStore.GetShowTitleBar()

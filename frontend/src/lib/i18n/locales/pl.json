@@ -334,7 +334,6 @@
     "failedToSaveAttachment": "Nie udało się zapisać \"{filename}\"",
     "failedToOpenAttachment": "Nie udało się otworzyć \"{filename}\"",
     "failedToSaveAttachments": "Nie udało się zapisać załączników",
-    "mainWindowClosing": "Główne okno się zamyka. Twój szkic zostanie zapisany.",
     "syncFailed": "Synchronizacja nie powiodła się.",
     "failedToDeleteContactSource": "Nie udało się usunąć źródła kontaktu.",
     "oauthFailed": "Uwierzytelnianie OAuth nie powiodło się.",

@@ -334,7 +334,6 @@
     "failedToSaveAttachment": "儲存「{filename}」失敗",
     "failedToOpenAttachment": "開啟「{filename}」失敗",
     "failedToSaveAttachments": "儲存附件失敗",
-    "mainWindowClosing": "主視窗正在關閉。您的草稿將被儲存。",
     "syncFailed": "同步失敗。",
     "failedToDeleteContactSource": "刪除聯絡人來源失敗。",
     "oauthFailed": "OAuth 認證失敗。",

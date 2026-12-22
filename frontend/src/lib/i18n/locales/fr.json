@@ -334,7 +334,6 @@
     "failedToSaveAttachment": "Échec de l'enregistrement de \"{filename}\"",
     "failedToOpenAttachment": "Échec de l'ouverture de \"{filename}\"",
     "failedToSaveAttachments": "Échec de l'enregistrement des pièces jointes",
-    "mainWindowClosing": "La fenêtre principale se ferme. Votre brouillon va être enregistré.",
     "syncFailed": "Échec de la synchronisation.",
     "failedToDeleteContactSource": "Échec de la suppression de la source de contacts.",
     "oauthFailed": "Échec de l'authentification OAuth.",

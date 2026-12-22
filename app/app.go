@@ -1034,7 +1034,8 @@ func (a *App) Shutdown(ctx context.Context) {
 			if err := a.ipcServer.Broadcast(msg); err != nil {
 				log.Debug().Err(err).Msg("Failed to broadcast shutdown to composer windows")
 			}
-			// Give composers a moment to save drafts
+			// Give the broadcast time to leave the socket before the server
+			// closes; composers decide for themselves what to do with it.
 			time.Sleep(500 * time.Millisecond)
 		}
 		_ = a.ipcServer.Stop()
