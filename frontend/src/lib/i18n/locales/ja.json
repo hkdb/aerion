@@ -892,6 +892,13 @@
     "installInstruction": "公式ソースから Aerion をインストールするには、以下を参照してください：",
     "dontShowAgain": "今後表示しない"
   },
+  "keybindings": {
+    "problemsTitle": "キーボードショートカットの設定ファイルに問題があります",
+    "problemsIntro": "以下の各項目について、Aerion は既定の設定を維持しました。{path} を編集し、Aerion を再起動すると変更が反映されます。",
+    "problemUnknownAction": "不明なアクション",
+    "problemBadChord": "ショートカットを解釈できません",
+    "problemConflict": "{key} と {other} の両方に「{chord}」が割り当てられています。{other} が優先されます"
+  },
   "dialog": {
     "deletePermanently": "完全に削除しますか？",
     "deleteDescription": "選択したメッセージが完全に削除されます。この操作は元に戻せません。",

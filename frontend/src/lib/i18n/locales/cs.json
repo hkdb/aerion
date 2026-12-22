@@ -892,6 +892,13 @@
     "installInstruction": "Pokyny k instalaci Aerionu z oficiálního zdroje naleznete zde:",
     "dontShowAgain": "Příště nezobrazovat"
   },
+  "keybindings": {
+    "problemsTitle": "Soubor klávesových zkratek obsahuje chyby",
+    "problemsIntro": "U každé položky níže Aerion ponechal výchozí nastavení. Upravte soubor {path} a restartujte Aerion, aby se změny projevily.",
+    "problemUnknownAction": "neznámá akce",
+    "problemBadChord": "zkratku nelze přečíst",
+    "problemConflict": "{key} a {other} mají obě přiřazenou zkratku „{chord}“; zůstává u {other}"
+  },
   "dialog": {
     "deletePermanently": "Trvale smazat?",
     "deleteDescription": "Tímto trvale smažete vybrané zprávy. Tuto akci nelze vrátit zpět.",

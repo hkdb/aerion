@@ -108,7 +108,8 @@ Aerion is CASA Tier 2 Certified by Google's preferred [authorized assessor](http
 - 2026-04-16 ~ CASA Tier 2 Certified
 - 2025-04-25 ~ Google Verified
 - 2026-06-22 ~ Extension System + Contacts + Calendar (ALPHA)
-
+- 2026-12-23 ~ Customizable shortcut keys
+ 
 
 ### 🧑🏻‍💻 Roadmap
 ---
@@ -120,7 +121,6 @@ Confirmed future features:
 
 Potential features in the future:
 
-- Customizable shortcut keys
 - Advance Search
 - AI Assisted Composition (Ollama)
 

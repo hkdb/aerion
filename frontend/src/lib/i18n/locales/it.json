@@ -892,6 +892,13 @@
     "installInstruction": "Per installare Aerion da una fonte ufficiale, consulta:",
     "dontShowAgain": "Non mostrare più questo messaggio"
   },
+  "keybindings": {
+    "problemsTitle": "Il file delle scorciatoie da tastiera contiene errori",
+    "problemsIntro": "Per ogni voce qui sotto Aerion ha mantenuto il valore predefinito. Modifica {path} e riavvia Aerion per applicare le modifiche.",
+    "problemUnknownAction": "azione sconosciuta",
+    "problemBadChord": "scorciatoia non interpretabile",
+    "problemConflict": "{key} e {other} sono entrambi associati a \"{chord}\"; {other} lo mantiene"
+  },
   "dialog": {
     "deletePermanently": "Elimina definitivamente?",
     "deleteDescription": "Questa operazione eliminerà definitivamente i messaggi selezionati. Non è possibile annullare questa azione.",

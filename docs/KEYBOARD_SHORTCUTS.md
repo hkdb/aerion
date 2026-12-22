@@ -1,143 +1,158 @@
 # Aerion Keyboard Shortcuts
 
-Complete reference of all keyboard shortcuts in Aerion.
+Complete reference of all keyboard shortcuts in Aerion. The defaults work out
+of the box; the `Id` column names each action for anyone who wants to remap it
+(see [Customizing shortcuts](#customizing-shortcuts) at the end).
 
 ## Global Shortcuts
 
-These shortcuts work anywhere in the application (unless in composer).
+These work anywhere in the main window. They are disabled while the composer
+is open (the composer has its own shortcuts).
 
 ### Application
 
-| Shortcut | Action |
-|----------|--------|
-| `Ctrl+Q` | Quit application |
-| `Ctrl+N` | Compose new message |
-| `Ctrl+S` | Focus search bar |
-| `Ctrl+Shift+A` | Sync all accounts |
-| `Ctrl+Shift+S` | Sync selected folder |
-| `Ctrl+Tab` | Switch to next extension on the rail (Mail / Contacts / ...) |
-| `` Ctrl+` `` | Switch to previous extension on the rail |
+| Shortcut | Action | Id |
+|----------|--------|----|
+| `Ctrl+Q` | Quit application | `global.quit` |
+| `Ctrl+N` | Compose new message | `mail.compose` |
+| `Ctrl+S` | Focus search bar | `global.search` |
+| `Ctrl+Shift+A` | Sync all accounts | `mail.sync_all` |
+| `Ctrl+Shift+S` | Sync selected folder | `mail.sync_folder` |
+| `Ctrl+Tab` | Switch to next extension on the rail (Mail / Contacts / ...) | `global.next_extension` |
+| `` Ctrl+` `` | Switch to previous extension on the rail | `global.prev_extension` |
 
 ### Pane Navigation
 
-| Shortcut | Action |
-|----------|--------|
-| `Alt+Left` / `Alt+H` | Focus previous pane (viewer -> list -> sidebar) |
-| `Alt+Right` / `Alt+L` | Focus next pane (sidebar -> list -> viewer) |
+| Shortcut | Action | Id |
+|----------|--------|----|
+| `Alt+Left` / `Alt+H` | Focus previous pane (viewer -> list -> sidebar) | `global.pane_prev` |
+| `Alt+Right` / `Alt+L` | Focus next pane (sidebar -> list -> viewer) | `global.pane_next` |
 
 ### Folder Navigation
 
-| Shortcut | Action |
-|----------|--------|
-| `Alt+Up` / `Alt+K` | Navigate to previous folder |
-| `Alt+Down` / `Alt+J` | Navigate to next folder |
-| `Alt+G` | Jump to top of sidebar (All Inboxes when present) |
-| `Alt+Shift+G` | Jump to last visible folder (last account header if all trees are collapsed) |
-| `Alt+Enter` | Expand/collapse focused account folder tree |
-| `Alt(L)+Alt(R)` | Brings up context menu for the focused folder |
+| Shortcut | Action | Id |
+|----------|--------|----|
+| `Alt+Up` / `Alt+K` | Navigate to previous folder | `global.sidebar_prev` |
+| `Alt+Down` / `Alt+J` | Navigate to next folder | `global.sidebar_next` |
+| `Alt+G` | Jump to top of sidebar (All Inboxes when present) | `global.sidebar_first` |
+| `Alt+Shift+G` | Jump to last visible folder (last account header if all trees are collapsed) | `global.sidebar_last` |
+| `Alt+Enter` | Expand/collapse focused account folder tree | `global.sidebar_toggle` |
+| `Alt(L)+Alt(R)` | Brings up context menu for the selected folder | `global.folder_context_menu` |
 
 ### Message Actions (when message is selected/focused)
 
-| Shortcut | Action |
-|----------|--------|
-| `Ctrl+R` | Reply to last message (requires viewed conversation) |
-| `Ctrl+Shift+R` | Reply All to last message (requires viewed conversation) |
-| `Ctrl+F` | Forward last message (requires viewed conversation) |
-| `Ctrl+U` | Mark as read (keyboard-focused or checked messages) |
-| `Ctrl+Shift+U` | Mark as unread (keyboard-focused or checked messages) |
-| `Ctrl+K` | Archive (keyboard-focused or checked messages) |
-| `Ctrl+J` | Mark as spam (keyboard-focused or checked messages) |
-| `Ctrl+L` | Load remote images in viewed message |
-| `Ctrl+Shift+L` | Open "Always Load Images" dropdown |
-| `Shift+F` | Toggle focus mode for the message |
+| Shortcut | Action | Id |
+|----------|--------|----|
+| `Ctrl+R` | Reply to last message (requires viewed conversation) | `mail.reply` |
+| `Ctrl+Shift+R` | Reply All to last message (requires viewed conversation) | `mail.reply_all` |
+| `Ctrl+F` | Forward last message (requires viewed conversation) | `mail.forward` |
+| `Ctrl+U` | Mark as read (keyboard-focused or checked messages) | `mail.mark_read` |
+| `Ctrl+Shift+U` | Mark as unread (keyboard-focused or checked messages) | `mail.mark_unread` |
+| `Ctrl+K` | Archive (keyboard-focused or checked messages) | `mail.archive` |
+| `Ctrl+J` | Mark as spam (keyboard-focused or checked messages) | `mail.spam` |
+| `Ctrl+L` | Load remote images in viewed message | `mail.load_images` |
+| `Ctrl+Shift+L` | Open "Always Load Images" dropdown | `mail.always_load_images` |
+| `Shift+F` | Toggle focus mode for the message | `mail.focus_message` |
 
 ---
 
 ## Pane-Specific Shortcuts
 
-These shortcuts depend on which pane is focused. They are disabled when typing in input fields.
+These depend on which pane is focused. Shortcuts without Ctrl or Alt are
+disabled while typing in an input field.
 
 ### Sidebar (Folder List)
 
-| Shortcut | Action |
-|----------|--------|
-| `Up` / `K` | Navigate to previous folder |
-| `Down` / `J` | Navigate to next folder |
-| `Alt+G` / `Alt+Shift+G` | Jump to top of sidebar / last visible folder |
-| `Alt + Enter` / `Space` | Expand/collapse account (when account header is focused) |
-| `Alt(L) + Alt(R)` | Brings up context menu for the focused folder |
+| Shortcut | Action | Id |
+|----------|--------|----|
+| `Up` / `K` | Navigate to previous folder | `sidebar.prev` |
+| `Down` / `J` | Navigate to next folder | `sidebar.next` |
+| `Alt+G` / `Alt+Shift+G` | Jump to top of sidebar / last visible folder | `global.sidebar_first` / `global.sidebar_last` |
+| `Enter` / `Space` | Expand/collapse account (when account header is focused) | `sidebar.toggle` |
+| `Alt(R)` / `ContextMenu` | Brings up context menu for the selected folder | `global.context_menu` |
 
 ### Message List
 
-| Shortcut | Action |
-|----------|--------|
-| `Up` / `K` | Select previous conversation |
-| `Down` / `J` | Select next conversation |
-| `G` (lowercase) | Select + scroll to first conversation |
-| `Shift+G` | Select + scroll to last loaded conversation (does not auto-load more) |
-| `Shift+Up` / `Shift+K` | Select previous + toggle checkbox |
-| `Shift+Down` / `Shift+J` | Select next + toggle checkbox |
-| `Space` | Toggle checkbox on current conversation |
-| `Enter` / `V` | Open selected conversation in viewer |
-| `D` | Delete selected/checked message(s) — move to Trash (same as `Delete`) |
-| `CTRL+A` | Select all messages in folder |
-| `Alt+M` | Toggle "Move to folder" dialog for the focused message |
-| `Alt+C` | Toggle "Copy to folder" dialog for the focused message |
-| `Alt(R)` | Brings up context menu for the selected message(s) |
+| Shortcut | Action | Id |
+|----------|--------|----|
+| `Up` / `K` | Select previous conversation | `list.prev` |
+| `Down` / `J` | Select next conversation | `list.next` |
+| `G` | Select + scroll to first conversation | `list.first` |
+| `Shift+G` | Select + scroll to last loaded conversation (does not auto-load more) | `list.last` |
+| `Shift+Up` / `Shift+K` | Select previous + toggle checkbox | `list.prev_check` |
+| `Shift+Down` / `Shift+J` | Select next + toggle checkbox | `list.next_check` |
+| `Space` | Toggle checkbox on current conversation | `list.toggle_check` |
+| `Enter` | Open selected conversation in viewer | `list.open` |
+| `V` | Open selected conversation in viewer (alias) | `list.view` |
+| `D` / `Delete` / `Backspace` | Move selected/checked message(s) to Trash | `mail.trash` |
+| `Ctrl+A` | Select all messages in folder | `list.select_all` |
+| `Alt+M` | Toggle "Move to folder" dialog for the focused message | `mail.move_to` |
+| `Alt+C` | Toggle "Copy to folder" dialog for the focused message | `mail.copy_to` |
+| `Alt(R)` / `ContextMenu` | Brings up context menu for the selected message(s) | `global.context_menu` |
 
-`G` / `Shift+G` / `V` also work in extension list panes (e.g., Contacts list, Calendar agenda).
+`list.*` actions also drive extension list panes (e.g., Contacts list, Calendar
+agenda); `list.delete` (`Delete` / `Backspace`) is the delete key in those panes.
 
 ### Conversation Viewer
 
-| Shortcut | Action |
-|----------|--------|
-| `Up` / `K` | Scroll up |
-| `Down` / `J` | Scroll down |
-| `Tab` | Cycle through messages when focused on conversation viewer |
-| `Delete` / `Backspace` | Delete focused message when focused on conversation viewer |
-| `Ctrl + A` | Select all text of message in viewport |
-| `Alt(R)` | Brings up context menu for the message focused |
-| `F` | Toggles focus mode on the current thread (conversation) |
+| Shortcut | Action | Id |
+|----------|--------|----|
+| `Up` / `K` | Scroll up | `viewer.scroll_up` |
+| `Down` / `J` | Scroll down | `viewer.scroll_down` |
+| `Tab` / `Shift+Tab` | Cycle through messages when focused on conversation viewer | `viewer.next_message` / `viewer.prev_message` |
+| `Delete` / `Backspace` | Delete focused message when focused on conversation viewer | `viewer.delete` |
+| `Ctrl+A` | Select all text of message in viewport | `viewer.select_all` |
+| `Alt(R)` / `ContextMenu` | Brings up context menu for the message focused | `global.context_menu` |
+| `F` | Toggles focus mode on the current thread (conversation) | `mail.focus_thread` |
+
+Plain-letter shortcuts do not fire while the email body itself (the message
+iframe) has keyboard focus; `Ctrl`/`Alt` chords and `Escape` do.
 
 ---
 
 ## Single-Key Shortcuts
 
-These work when not in an input field. They apply to checked messages (bulk) or the keyboard-focused message in the list.
+These work when not in an input field. They apply to checked messages (bulk) or
+the keyboard-focused message in the list.
 
-| Shortcut | Action |
-|----------|--------|
-| `S` | Toggle star |
-| `Backspace` / `Delete` | Move to trash |
-| `Shift+Backspace` / `Shift+Delete` | Permanently delete |
-| `Escape` | Clear checkboxes (first press), close conversation (second press) |
+| Shortcut | Action | Id |
+|----------|--------|----|
+| `S` | Toggle star | `mail.star` |
+| `D` / `Backspace` / `Delete` | Move to trash | `mail.trash` |
+| `Shift+Backspace` / `Shift+Delete` | Permanently delete | `mail.delete_permanently` |
+| `Escape` | Leave focus mode, close overlays, clear checkboxes (first press), close conversation (second press) | `global.back` |
 
 ---
 
 ## Composer Shortcuts
 
-These only work when the composer is open.
+These only work when the composer is open (inline or detached).
 
-| Shortcut | Action |
-|----------|--------|
-| `Ctrl+Enter` | Send message |
-| `Alt+T` | Activate/Deactivate toolbar mode |
-| `Alt+A` | Attach a file |
-| `Alt+P` | Toggle PGP security mode (S = sign, E = encrypt) |
-| `Alt+S` | Toggle S/MIME security mode (S = sign, E = encrypt) |
-| `Ctrl+D` | Pop out/detach composer to separate window |
-| `Escape` | Close composer (prompts to save draft if unsaved) |
-
----
+| Shortcut | Action | Id |
+|----------|--------|----|
+| `Ctrl+Enter` | Send message | `composer.send` |
+| `Alt+T` | Activate/Deactivate toolbar mode | `composer.toolbar` |
+| `Alt+A` | Attach a file | `composer.attach` |
+| `Alt+P` | Toggle PGP security mode | `composer.pgp_mode` |
+| `Alt+S` | Toggle S/MIME security mode | `composer.smime_mode` |
+| `S` / `E` (in a security mode) | Toggle sign / encrypt | `composer.security_sign` / `composer.security_encrypt` |
+| `Tab` (in the subject field) | Jump to the message body | `composer.subject_to_body` |
+| `Ctrl+D` | Pop out/detach composer to separate window | `composer.detach` |
+| `Escape` | Close composer (prompts to save draft if unsaved) | `composer.close` |
 
 ### Text Formatting
 
-| Shortcut | Action |
-|----------|--------|
-| `Ctrl+B` | Bold |
-| `Ctrl+I` | Italic |
-| `Ctrl+U` | Underline |
-| `Alt+T`  | Toggle toolbar and follow hint to choose |
+| Shortcut | Action | Id |
+|----------|--------|----|
+| `Ctrl+B` | Bold | `editor.bold` |
+| `Ctrl+I` | Italic | `editor.italic` |
+| `Ctrl+U` | Underline | `editor.underline` |
+| `Shift+Tab` | Move focus from the body back to the subject | `editor.focus_back` |
+| `F7` | Spelling suggestions for the misspelling nearest the cursor | `editor.spellcheck_suggest` |
+| `Alt+T` | Toggle toolbar and follow hint to choose | `composer.toolbar` |
+
+The hint letters shown in toolbar mode are part of that control and are not
+remappable.
 
 ---
 
@@ -149,7 +164,7 @@ NAVIGATION
   Alt + H/J/K/L       Vim-style: pane (H/L) or folder (J/K)
   Alt + G             Jump to top of sidebar (All Inboxes)
   Alt + Shift + G     Jump to last visible folder
-  Alt(L) + Alt(R)     Brings context menu up for the focused folder
+  Alt(L) + Alt(R)     Brings context menu up for the selected folder
   Alt + Enter         Expand/collapse account
   Ctrl + Tab          Switch to next extension on rail
   Ctrl + `            Switch to previous extension on rail
@@ -205,7 +220,8 @@ The UI has three panes with visual focus indication:
 2. **Message List** - Conversations in selected folder
 3. **Conversation Viewer** - Selected conversation content
 
-Clicking a pane focuses it. Focus is indicated by a subtle border flash animation.
+Clicking a pane focuses it. Keyboard navigation between panes flashes a subtle
+border on the pane that received focus.
 
 ### Folder Navigation
 
@@ -232,9 +248,10 @@ First `Escape` clears checkboxes, second `Escape` closes the conversation viewer
 
 ### Composer Blocking
 
-When the composer is open:
-- `Ctrl+R`, `Ctrl+Shift+R`, `Ctrl+F` are blocked to prevent accidental replies
-- Other global shortcuts continue to work
+While the composer is open it owns the keyboard: the main window's shortcuts,
+including `Ctrl+Q`, do not fire, and `Ctrl+R` / `Ctrl+Shift+R` / `Ctrl+F` are
+additionally suppressed so no accidental reply can start underneath it. Close
+the composer (`Escape`) to get the global shortcuts back.
 
 ### Extension Rail Navigation
 
@@ -255,37 +272,37 @@ When viewing Unified Inbox and replying:
 
 Extension shortcuts only fire when the corresponding extension is the active rail pane (selected via `Ctrl+Tab` / `` Ctrl+` ``). They never trigger while Mail is active — so shortcuts that overlap with Mail's (like `Ctrl+N`, `Ctrl+Shift+A`, `Ctrl+Shift+S`) are unambiguous: the active rail decides which handler runs. For example, `Ctrl+Shift+A` syncs accounts in Mail, syncs all calendar sources in Calendar, and syncs all contact sources in Contacts.
 
-Pane-local navigation (Up/Down/J/K, Enter, Space, Alt+H/L for pane cycling, Alt+Up/Down for sidebar) uses the same kit-shared predicates Mail does — they're listed per-extension below for completeness, but they're not extension-specific re-implementations.
+Each extension has its own section in `keybindings.toml` (`[calendar]`, `[contacts]`), written on first run like the core sections. Pane-local navigation (Up/Down/J/K, Enter, Space, Alt+H/L for pane cycling, Alt+Up/Down for sidebar) uses the shared `list.*` / `global.*` actions Mail does — listed per-extension below for completeness, but they're not extension-specific re-implementations.
 
 ### Calendar
 
 **Navigation (pane cycling)**
 
-| Shortcut | Action |
-|----------|--------|
-| `Alt+Left` / `Alt+H` | Focus previous pane |
-| `Alt+Right` / `Alt+L` | Focus next pane |
+| Shortcut | Action | Id |
+|----------|--------|----|
+| `Alt+Left` / `Alt+H` | Focus previous pane | `global.pane_prev` |
+| `Alt+Right` / `Alt+L` | Focus next pane | `global.pane_next` |
 
 **Date / view navigation**
 
-| Shortcut | Action |
-|----------|--------|
-| `T` | Jump the calendar view to today |
-| `←` | Previous view-unit (prev month / week / day) |
-| `→` | Next view-unit (next month / week / day) |
-| `Alt+M` | Switch to month view |
-| `Alt+W` | Switch to week view |
-| `Alt+D` | Switch to day view |
-| `Alt+A` | Switch to agenda view |
+| Shortcut | Action | Id |
+|----------|--------|----|
+| `T` | Jump the calendar view to today | `calendar.today` |
+| `←` | Previous view-unit (prev month / week / day) | `calendar.prev` |
+| `→` | Next view-unit (next month / week / day) | `calendar.next` |
+| `Alt+M` | Switch to month view | `calendar.view_month` |
+| `Alt+W` | Switch to week view | `calendar.view_week` |
+| `Alt+D` | Switch to day view | `calendar.view_day` |
+| `Alt+A` | Switch to agenda view | `calendar.view_agenda` |
 
 **Actions**
 
-| Shortcut | Action |
-|----------|--------|
-| `Ctrl+N` | Open the new-event composer |
-| `Ctrl+R` | Sync all calendar sources |
-| `Ctrl+Shift+A` | Sync all calendar sources (same chord as Mail's "sync all accounts" — fires whichever handler matches the active rail) |
-| `F` | Toggle focus mode for the selected event |
+| Shortcut | Action | Id |
+|----------|--------|----|
+| `Ctrl+N` | Open the new-event composer | `calendar.new_event` |
+| `Ctrl+R` | Sync all calendar sources | `calendar.sync` |
+| `Ctrl+Shift+A` | Sync all calendar sources (same chord as Mail's "sync all accounts" — fires whichever handler matches the active rail) | `calendar.sync_all` |
+| `F` | Toggle focus mode for the selected event | `calendar.focus_toggle` |
 
 > The calendar sidebar uses checkbox toggles per calendar (not single-select navigation), so it doesn't follow the kit's `J`/`K` row-cycling pattern. Clicking a checkbox or row in the sidebar toggles visibility.
 
@@ -295,25 +312,76 @@ Pane-local navigation (Up/Down/J/K, Enter, Space, Alt+H/L for pane cycling, Alt+
 
 Mirrors mail's "Folder Navigation" shortcuts. These fire regardless of which contacts pane currently has keyboard focus — so you can scroll through addressbooks while the list or detail pane is focused.
 
-| Shortcut | Action |
-|----------|--------|
-| `Alt+Up` / `Alt+K` | Move to previous source / addressbook in the sidebar |
-| `Alt+Down` / `Alt+J` | Move to next source / addressbook in the sidebar |
+| Shortcut | Action | Id |
+|----------|--------|----|
+| `Alt+Up` / `Alt+K` | Move to previous source / addressbook in the sidebar | `global.sidebar_prev` |
+| `Alt+Down` / `Alt+J` | Move to next source / addressbook in the sidebar | `global.sidebar_next` |
 
 **Pane cycling**
 
-| Shortcut | Action |
-|----------|--------|
-| `Alt+Left` / `Alt+H` | Focus previous pane (detail → list → sidebar) |
-| `Alt+Right` / `Alt+L` | Focus next pane (sidebar → list → detail) |
+| Shortcut | Action | Id |
+|----------|--------|----|
+| `Alt+Left` / `Alt+H` | Focus previous pane (detail → list → sidebar) | `global.pane_prev` |
+| `Alt+Right` / `Alt+L` | Focus next pane (sidebar → list → detail) | `global.pane_next` |
 
 **Actions**
 
-| Shortcut | Action |
-|----------|--------|
-| `E` | Edit the currently-focused contact |
-| `Ctrl+N` | Open the new-contact dialog (pre-targeted to the sidebar-focused addressbook; falls back to local when the focused source isn't writable) |
-| `Ctrl+Shift+A` | Sync all contact sources (same chord as Mail's "sync all accounts" — fires whichever handler matches the active rail) |
-| `Ctrl+Shift+S` | Sync the contact source currently focused in the sidebar (no-op with warning toast when a built-in entry like "All" / "Local" is focused) |
+| Shortcut | Action | Id |
+|----------|--------|----|
+| `E` | Edit the currently-focused contact | `contacts.edit` |
+| `Ctrl+N` | Open the new-contact dialog (pre-targeted to the sidebar-focused addressbook; falls back to local when the focused source isn't writable) | `contacts.new` |
+| `Ctrl+Shift+A` | Sync all contact sources (same chord as Mail's "sync all accounts" — fires whichever handler matches the active rail) | `contacts.sync_all` |
+| `Ctrl+Shift+S` | Sync the contact source currently focused in the sidebar (no-op with warning toast when a built-in entry like "All" / "Local" is focused) | `contacts.sync_source` |
 
-> Within a focused pane, `Up`/`K` and `Down`/`J` cycle rows (contact list, sidebar sources) and `Enter` opens / activates — same kit predicates Mail's list and folder tree use.
+> Within a focused pane, `Up`/`K` and `Down`/`J` cycle rows (contact list, sidebar sources) and `Enter` opens / activates — the same `list.*` actions Mail's list uses.
+
+---
+
+## Customizing shortcuts
+
+Every shortcut below is an **action** with an id such as `list.next`. Aerion
+writes a fully commented `keybindings.toml` into its config directory on first
+run and keeps it up to date; edit it to change any binding, then restart Aerion.
+
+| Platform | File |
+|----------|------|
+| Linux | `~/.config/aerion/keybindings.toml` |
+| Linux (Flatpak) | `~/.var/app/io.github.hkdb.Aerion/config/aerion/keybindings.toml` |
+| macOS | `~/Library/Application Support/Aerion/keybindings.toml` |
+| Windows | `%LOCALAPPDATA%\aerion\keybindings.toml` |
+
+```toml
+[list]
+# Select the next conversation
+# next = ["J", "ArrowDown"]        ← a commented line is the default, maintained by Aerion
+next = ["N", "ArrowDown"]          ← an uncommented line is yours and is never touched
+
+[mail]
+move_to = "Ctrl+Shift+M"           ← frees Alt+M for your window manager
+star = ""                          ← an empty value removes the shortcut
+```
+
+Rules:
+
+- **Commented line = default.** Aerion rewrites commented defaults when a
+  release changes them and appends commented lines for new actions and new
+  extensions, so the file always documents everything available.
+- **Uncommented line = yours.** Uncommenting pins the value, even if it equals
+  the default; later releases never modify it.
+- **An override replaces the whole list.** `next = "N"` drops both `J` and
+  `ArrowDown`; `["N", "ArrowDown"]` keeps the arrow.
+- **Empty value = unbound.** Use `""` or `[]`; never delete a line.
+- **Chord syntax:** `"Ctrl+Shift+A"`, `"Alt+J"`, `"J"`, `"Shift+G"`, `"Enter"`,
+  `"Space"`, `"Escape"`, `"Tab"`, `"Delete"`, `"Backspace"`, `"ArrowDown"`,
+  `"F7"`, `` "`" ``. Letters are case-insensitive; modifiers not listed must
+  not be held; `Ctrl` also matches Cmd on macOS. `"AltLeft+AltRight"` means
+  hold the left Alt key and press the right one.
+- **Problems are reported at startup** in a dialog: unknown actions,
+  shortcuts that cannot be parsed, and two actions in the same section bound
+  to the same chord (the first one listed in the file's section keeps it).
+  Aerion keeps the default for each affected action.
+- **Scope:** the same chord may mean different things in different panes
+  (`J` scrolls the viewer, selects the next message in the list, and selects
+  the next folder in the sidebar). Keys that are part of how a control works
+  (arrows and Enter inside menus, pickers, dialogs and inputs) are not
+  shortcuts and cannot be remapped.

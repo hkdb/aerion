@@ -892,6 +892,13 @@
     "installInstruction": "Aerion'u resmi bir kaynaktan kurmak için bkz.:",
     "dontShowAgain": "Bunu bir daha gösterme"
   },
+  "keybindings": {
+    "problemsTitle": "Klavye kısayolu dosyasında sorunlar var",
+    "problemsIntro": "Aerion aşağıdaki her öğe için varsayılanı korudu. Değişikliklerinizi uygulamak için {path} dosyasını düzenleyip Aerion'u yeniden başlatın.",
+    "problemUnknownAction": "bilinmeyen eylem",
+    "problemBadChord": "kısayol çözümlenemiyor",
+    "problemConflict": "{key} ve {other} ikisi de \"{chord}\" kısayoluna bağlı; {other} korur"
+  },
   "dialog": {
     "deletePermanently": "Kalıcı Olarak Silinsin mi?",
     "deleteDescription": "Seçili ileti(ler) kalıcı olarak silinecek. Bu işlem geri alınamaz.",

@@ -3,7 +3,8 @@ import { initI18n } from './lib/i18n'
 import App from './App.svelte'
 import { mount } from 'svelte'
 // @ts-ignore - wailsjs path
-import { IsReady } from '../wailsjs/go/app/App'
+import { IsReady, GetKeybindings, SyncKeybindingsFile } from '../wailsjs/go/app/App'
+import { initKeymap } from './lib/keyboard/init'
 // @ts-ignore - wailsjs path
 import { EventsOn, WindowShow } from '../wailsjs/runtime/runtime'
 
@@ -17,6 +18,9 @@ async function bootstrap(): Promise<void> {
   WindowShow()
   await initI18n()
   await waitForBackendReady()
+  // Keyboard shortcuts: create/top-up keybindings.toml, then load it. Must
+  // finish before App mounts so the first keypress sees the user's bindings.
+  await initKeymap({ load: GetKeybindings, sync: SyncKeybindingsFile })
   mount(App, { target: document.getElementById('app')! })
 }
 

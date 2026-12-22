@@ -546,6 +546,10 @@ export function GetInlineAttachments(arg1) {
   return window['go']['app']['App']['GetInlineAttachments'](arg1);
 }
 
+export function GetKeybindings() {
+  return window['go']['app']['App']['GetKeybindings']();
+}
+
 export function GetLanguage() {
   return window['go']['app']['App']['GetLanguage']();
 }
@@ -1312,6 +1316,10 @@ export function SyncContactSource(arg1) {
 
 export function SyncFolder(arg1, arg2) {
   return window['go']['app']['App']['SyncFolder'](arg1, arg2);
+}
+
+export function SyncKeybindingsFile(arg1, arg2) {
+  return window['go']['app']['App']['SyncKeybindingsFile'](arg1, arg2);
 }
 
 export function SyncPendingDrafts(arg1) {

@@ -291,6 +291,8 @@ export function GetImageAllowlist():Promise<Array<settings.AllowlistEntry>>;
 
 export function GetInlineAttachments(arg1:string):Promise<Record<string, string>>;
 
+export function GetKeybindings():Promise<app.KeybindingsFile>;
+
 export function GetLanguage():Promise<string>;
 
 export function GetLastSeenVersion():Promise<string>;
@@ -674,6 +676,8 @@ export function SyncAllContactSources():Promise<void>;
 export function SyncContactSource(arg1:string):Promise<void>;
 
 export function SyncFolder(arg1:string,arg2:string):Promise<void>;
+
+export function SyncKeybindingsFile(arg1:string,arg2:Array<app.KeybindingEntry>):Promise<app.KeybindingsSyncResult>;
 
 export function SyncPendingDrafts(arg1:string):Promise<void>;
 

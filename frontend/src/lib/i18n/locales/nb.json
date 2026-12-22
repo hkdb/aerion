@@ -892,6 +892,13 @@
     "installInstruction": "For å installere Aerion fra en offisiell kilde, se:",
     "dontShowAgain": "Ikke vis dette igjen"
   },
+  "keybindings": {
+    "problemsTitle": "Filen med tastatursnarveier har feil",
+    "problemsIntro": "Aerion beholdt standardverdien for hvert punkt nedenfor. Rediger {path} og start Aerion på nytt for å ta i bruk endringene.",
+    "problemUnknownAction": "ukjent handling",
+    "problemBadChord": "kan ikke tolke snarveien",
+    "problemConflict": "{key} og {other} er begge bundet til «{chord}»; {other} beholder den"
+  },
   "dialog": {
     "deletePermanently": "Slett permanent?",
     "deleteDescription": "Dette vil slette de valgte meldingene for alltid. Dette kan ikke angres.",

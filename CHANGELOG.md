@@ -3,6 +3,7 @@
 **v0.3.8 - 01-08-2027**
 ---
 
+- Keyboard shortcuts can now be customized. See [KEYBOARD_SHORTCUTS.md](https://github.com/hkdb/aerion/blob/main/docs/KEYBOARD_SHORTCUTS.md) - [#373](https://github.com/hkdb/aerion/issues/373)
 - Outgoing Message-IDs now use the sender's domain instead of "@aerion" - [#487](https://github.com/hkdb/aerion/issues/487)
 - Added Spanish (es) translation - @GonzaloRiera
 - Fixed replying to or forwarding a message you sent from an alias switching the From address to your default identity

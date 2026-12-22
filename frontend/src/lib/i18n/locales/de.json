@@ -892,6 +892,13 @@
     "installInstruction": "Um Aerion aus einer offiziellen Quelle zu installieren, siehe:",
     "dontShowAgain": "Nicht mehr anzeigen"
   },
+  "keybindings": {
+    "problemsTitle": "Die Tastenkürzel-Datei enthält Fehler",
+    "problemsIntro": "Für jeden Eintrag unten hat Aerion den Standard beibehalten. Bearbeite {path} und starte Aerion neu, damit deine Änderungen wirksam werden.",
+    "problemUnknownAction": "unbekannte Aktion",
+    "problemBadChord": "Tastenkürzel nicht lesbar",
+    "problemConflict": "{key} und {other} sind beide mit \"{chord}\" belegt; {other} behält es"
+  },
   "dialog": {
     "deletePermanently": "Endgültig löschen?",
     "deleteDescription": "Die ausgewählte(n) Nachricht(en) wird/werden endgültig gelöscht. Diese Aktion kann nicht rückgängig gemacht werden.",

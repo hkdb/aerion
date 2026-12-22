@@ -892,6 +892,13 @@
     "installInstruction": "Para instalar o Aerion a partir de uma fonte oficial, consulte:",
     "dontShowAgain": "Não mostrar novamente"
   },
+  "keybindings": {
+    "problemsTitle": "O arquivo de atalhos de teclado tem problemas",
+    "problemsIntro": "O Aerion manteve o padrão para cada item abaixo. Edite {path} e reinicie o Aerion para aplicar as alterações.",
+    "problemUnknownAction": "ação desconhecida",
+    "problemBadChord": "não foi possível interpretar o atalho",
+    "problemConflict": "{key} e {other} estão atribuídos a \"{chord}\"; {other} fica com ele"
+  },
   "dialog": {
     "deletePermanently": "Excluir permanentemente?",
     "deleteDescription": "Isso excluirá permanentemente a(s) mensagem(ns) selecionada(s). Esta ação não pode ser desfeita.",

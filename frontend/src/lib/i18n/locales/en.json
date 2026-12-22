@@ -892,6 +892,13 @@
     "installInstruction": "To install Aerion from an official source, see:",
     "dontShowAgain": "Don't show this again"
   },
+  "keybindings": {
+    "problemsTitle": "Keyboard shortcut file has problems",
+    "problemsIntro": "Aerion kept the default for each item below. Edit {path} and restart Aerion to apply your changes.",
+    "problemUnknownAction": "unknown action",
+    "problemBadChord": "cannot parse shortcut",
+    "problemConflict": "{key} and {other} are both bound to \"{chord}\"; {other} keeps it"
+  },
   "dialog": {
     "deletePermanently": "Delete Permanently?",
     "deleteDescription": "This will permanently delete the selected message(s). This action cannot be undone.",

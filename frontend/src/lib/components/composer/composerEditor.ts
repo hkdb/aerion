@@ -18,6 +18,8 @@ import FontSize from 'tiptap-extension-font-size'
 import { parseFileUris } from './composerUtils'
 import { get } from 'svelte/store'
 import { _ } from 'svelte-i18n'
+import { bindings } from '$lib/keyboard/keymap'
+import { toProseMirror } from '$lib/keyboard/chord'
 import { Spellcheck } from '$lib/spellcheck/plugin'
 import { syncSpellcheckLanguages } from '$lib/spellcheck/settings'
 
@@ -432,15 +434,38 @@ export function createComposerEditor(
         placeholder: get(_)('composer.writePlaceholder'),
       }),
       Extension.create({
-        name: 'shiftTabHandler',
+        // User-configurable editor keys ([editor] in keybindings.toml). Runs
+        // before StarterKit/Underline (priority) so remapped chords win and
+        // the built-in Mod-b/i/u are swallowed when the user moved them.
+        name: 'composerKeymap',
+        priority: 1000,
         addKeyboardShortcuts() {
-          return {
-            'Shift-Tab': () => {
-              handlers.onShiftTab?.()
-              return true
-            },
-            'Mod-Enter': () => true,
+          const shortcuts: Record<string, () => boolean> = {}
+          const bind = (actionId: string, run: () => boolean) => {
+            for (const chord of bindings(actionId)) {
+              const pm = toProseMirror(chord)
+              if (pm) shortcuts[pm] = run
+            }
           }
+          bind('editor.bold', () => this.editor.commands.toggleBold())
+          bind('editor.italic', () => this.editor.commands.toggleItalic())
+          bind('editor.underline', () => this.editor.commands.toggleUnderline())
+          bind('editor.focus_back', () => {
+            handlers.onShiftTab?.()
+            return true
+          })
+          // Built-in formatting chords that the user has moved elsewhere
+          // must not keep working under their old key.
+          for (const builtin of ['Mod-b', 'Mod-i', 'Mod-u']) {
+            if (!(builtin in shortcuts)) shortcuts[builtin] = () => true
+          }
+          // Send chords must not insert anything (Mod-Enter would be a hard
+          // break); the composer's window handler performs the send.
+          for (const chord of bindings('composer.send')) {
+            const pm = toProseMirror(chord)
+            if (pm && !(pm in shortcuts)) shortcuts[pm] = () => true
+          }
+          return shortcuts
         },
       }),
     ],

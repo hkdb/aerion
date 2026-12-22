@@ -892,6 +892,13 @@
     "installInstruction": "Zainstaluj xdg-desktop-portal i uruchom ponownie sesję graficzną.",
     "dontShowAgain": "Nie pokazuj ponownie"
   },
+  "keybindings": {
+    "problemsTitle": "Plik skrótów klawiszowych zawiera błędy",
+    "problemsIntro": "Dla każdej pozycji poniżej Aerion zachował ustawienie domyślne. Edytuj plik {path} i uruchom Aerion ponownie, aby zastosować zmiany.",
+    "problemUnknownAction": "nieznana akcja",
+    "problemBadChord": "nie można odczytać skrótu",
+    "problemConflict": "{key} i {other} mają przypisany ten sam skrót „{chord}”; pozostaje przy {other}"
+  },
   "dialog": {
     "deletePermanently": "Usunąć permanentnie?",
     "deleteDescription": "Spowoduje to trwałe usunięcie wybranych wiadomości. Tej czynności nie można cofnąć.",

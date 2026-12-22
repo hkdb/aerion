@@ -1025,5 +1025,12 @@
     "implication": "Cela signifie que les fournisseurs avec des identifiants manquants ne fonctionneront pas correctement. Vous n'avez probablement pas installé Aerion depuis une source officielle.",
     "installInstruction": "Pour installer Aerion depuis une source officielle, voir :",
     "dontShowAgain": "Ne plus afficher"
+  },
+  "keybindings": {
+    "problemsTitle": "Le fichier des raccourcis clavier contient des erreurs",
+    "problemsIntro": "Aerion a conservé la valeur par défaut pour chaque élément ci-dessous. Modifiez {path} puis redémarrez Aerion pour appliquer vos changements.",
+    "problemUnknownAction": "action inconnue",
+    "problemBadChord": "raccourci illisible",
+    "problemConflict": "{key} et {other} sont tous deux associés à \"{chord}\" ; {other} le conserve"
   }
 }

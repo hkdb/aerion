@@ -892,6 +892,13 @@
     "installInstruction": "要从官方来源安装 Aerion，请参阅：",
     "dontShowAgain": "不再显示"
   },
+  "keybindings": {
+    "problemsTitle": "键盘快捷键文件有问题",
+    "problemsIntro": "对于以下每一项，Aerion 保留了默认设置。请编辑 {path} 并重新启动 Aerion 以应用更改。",
+    "problemUnknownAction": "未知操作",
+    "problemBadChord": "无法解析快捷键",
+    "problemConflict": "{key} 和 {other} 都绑定到了“{chord}”；由 {other} 保留"
+  },
   "dialog": {
     "deletePermanently": "永久删除？",
     "deleteDescription": "这将永久删除所选邮件。此操作无法撤销。",

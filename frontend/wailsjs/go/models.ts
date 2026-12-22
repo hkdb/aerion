@@ -519,6 +519,58 @@ export namespace app {
 	        this.enabled = source["enabled"];
 	    }
 	}
+	export class KeybindingEntry {
+	    section: string;
+	    sectionDescription: string;
+	    key: string;
+	    description: string;
+	    defaultLine: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new KeybindingEntry(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.section = source["section"];
+	        this.sectionDescription = source["sectionDescription"];
+	        this.key = source["key"];
+	        this.description = source["description"];
+	        this.defaultLine = source["defaultLine"];
+	    }
+	}
+	export class KeybindingsFile {
+	    path: string;
+	    exists: boolean;
+	    bindings: Record<string, Array<string>>;
+	    warnings: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new KeybindingsFile(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.path = source["path"];
+	        this.exists = source["exists"];
+	        this.bindings = source["bindings"];
+	        this.warnings = source["warnings"];
+	    }
+	}
+	export class KeybindingsSyncResult {
+	    path: string;
+	    changed: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new KeybindingsSyncResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.path = source["path"];
+	        this.changed = source["changed"];
+	    }
+	}
 	export class LinkedAccountInfo {
 	    accountId: string;
 	    email: string;

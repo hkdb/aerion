@@ -1,72 +1,43 @@
-// Calendar extension's keyboard shortcut predicates.
+// Calendar extension's keyboard actions.
 //
-// Mirrors the contacts extension's pattern — self-contained inside the
-// extension's directory, registered at component mount via
-// registerExtensionShortcut. The host's global handler dispatches via
-// dispatchExtensionShortcut when Calendar is the active rail pane.
+// Self-contained inside the extension's directory: the action table below is
+// registered into the host keymap at module load (panes are statically
+// imported by App.svelte, so this runs before keybindings.toml is loaded),
+// which makes every action remappable under [calendar] in that file. Handlers
+// are bound at component mount via registerExtensionShortcut(extensionId,
+// actionId, handler); the host dispatches them only while Calendar is the
+// active rail pane, so these chords never collide with mail's.
 
-import { noMods, ctrlOrMeta, altOnly } from '$lib/keyboard/shortcuts'
+import { registerActions } from '$lib/keyboard/keymap'
+import type { ActionDef } from '$lib/keyboard/actions'
 
-/** `t` — jump the calendar view to today. */
-export const CALENDAR_TODAY = (e: KeyboardEvent): boolean =>
-  e.key === 't' && noMods(e)
+export const ACTIONS: ActionDef[] = [
+  { id: 'calendar.today', defaults: ['t'], description: 'Jump the calendar view to today' },
+  { id: 'calendar.prev', defaults: ['ArrowLeft'], description: 'Previous month / week / day' },
+  { id: 'calendar.next', defaults: ['ArrowRight'], description: 'Next month / week / day' },
+  { id: 'calendar.sync', defaults: ['Ctrl+r'], description: 'Sync all calendar sources' },
+  { id: 'calendar.sync_all', defaults: ['Ctrl+Shift+a'], description: 'Sync all calendar sources (same chord as mail\'s "sync all accounts")' },
+  { id: 'calendar.new_event', defaults: ['Ctrl+n'], description: 'Open the new-event composer' },
+  { id: 'calendar.focus_toggle', defaults: ['f'], description: 'Toggle focus mode for the selected event' },
+  { id: 'calendar.view_month', defaults: ['Alt+m'], description: 'Switch to month view' },
+  { id: 'calendar.view_week', defaults: ['Alt+w'], description: 'Switch to week view' },
+  { id: 'calendar.view_day', defaults: ['Alt+d'], description: 'Switch to day view' },
+  { id: 'calendar.view_agenda', defaults: ['Alt+a'], description: 'Switch to agenda view' },
+]
 
-/** `←` — navigate to the previous view-unit (prev month / week / day). */
-export const CALENDAR_PREV = (e: KeyboardEvent): boolean =>
-  e.key === 'ArrowLeft' && noMods(e)
+registerActions('calendar', ACTIONS)
 
-/** `→` — navigate to the next view-unit (next month / week / day). */
-export const CALENDAR_NEXT = (e: KeyboardEvent): boolean =>
-  e.key === 'ArrowRight' && noMods(e)
-
-/** `Ctrl/Cmd+R` — trigger a sync of all sources. */
-export const CALENDAR_SYNC = (e: KeyboardEvent): boolean =>
-  e.key === 'r' && ctrlOrMeta(e) && !e.shiftKey && !e.altKey
-
-/** `Ctrl/Cmd+N` — open the new-event composer. Routed by the extension
- *  shortcut registry before App.svelte's mail-domain switch, so this only
- *  fires when the calendar rail is active. Mail's Ctrl+N (handleCompose)
- *  is now mail-domain-guarded and stays out of the way. */
-export const CALENDAR_NEW_EVENT = (e: KeyboardEvent): boolean =>
-  e.key.toLowerCase() === 'n' && ctrlOrMeta(e) && !e.shiftKey && !e.altKey
-
-/** `f` — toggle focus mode for the selected event (no-op if no event selected). */
-export const CALENDAR_FOCUS_TOGGLE = (e: KeyboardEvent): boolean =>
-  e.key === 'f' && noMods(e)
-
-/** `Ctrl/Cmd+Shift+A` — sync all calendar sources. Mirrors mail's
- *  Ctrl+Shift+A for "sync all accounts", routed to the calendar handler
- *  by the host when the calendar rail is active. Coexists with the
- *  existing Ctrl+R sync — both call `calendarSources.syncAll()`. */
-export const CALENDAR_SYNC_ALL = (e: KeyboardEvent): boolean =>
-  e.key.toLowerCase() === 'a' && ctrlOrMeta(e) && e.shiftKey
-
-/** `Alt+M` — switch to month view. */
-export const CALENDAR_VIEW_MONTH = (e: KeyboardEvent): boolean =>
-  altOnly(e) && e.key.toLowerCase() === 'm'
-
-/** `Alt+W` — switch to week view. */
-export const CALENDAR_VIEW_WEEK = (e: KeyboardEvent): boolean =>
-  altOnly(e) && e.key.toLowerCase() === 'w'
-
-/** `Alt+D` — switch to day view. */
-export const CALENDAR_VIEW_DAY = (e: KeyboardEvent): boolean =>
-  altOnly(e) && e.key.toLowerCase() === 'd'
-
-/** `Alt+A` — switch to agenda view. */
-export const CALENDAR_VIEW_AGENDA = (e: KeyboardEvent): boolean =>
-  altOnly(e) && e.key.toLowerCase() === 'a'
-
+// Action ids, grouped for the pane component's registrations.
 export const KEY = {
-  CALENDAR_TODAY,
-  CALENDAR_PREV,
-  CALENDAR_NEXT,
-  CALENDAR_SYNC,
-  CALENDAR_SYNC_ALL,
-  CALENDAR_NEW_EVENT,
-  CALENDAR_FOCUS_TOGGLE,
-  CALENDAR_VIEW_MONTH,
-  CALENDAR_VIEW_WEEK,
-  CALENDAR_VIEW_DAY,
-  CALENDAR_VIEW_AGENDA,
-}
+  CALENDAR_TODAY: 'calendar.today',
+  CALENDAR_PREV: 'calendar.prev',
+  CALENDAR_NEXT: 'calendar.next',
+  CALENDAR_SYNC: 'calendar.sync',
+  CALENDAR_SYNC_ALL: 'calendar.sync_all',
+  CALENDAR_NEW_EVENT: 'calendar.new_event',
+  CALENDAR_FOCUS_TOGGLE: 'calendar.focus_toggle',
+  CALENDAR_VIEW_MONTH: 'calendar.view_month',
+  CALENDAR_VIEW_WEEK: 'calendar.view_week',
+  CALENDAR_VIEW_DAY: 'calendar.view_day',
+  CALENDAR_VIEW_AGENDA: 'calendar.view_agenda',
+} as const

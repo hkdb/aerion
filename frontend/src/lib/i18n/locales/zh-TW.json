@@ -892,6 +892,13 @@
     "installInstruction": "若要從官方來源安裝 Aerion，請參閱：",
     "dontShowAgain": "不再顯示"
   },
+  "keybindings": {
+    "problemsTitle": "鍵盤快速鍵檔案有問題",
+    "problemsIntro": "對於以下每一項，Aerion 保留了預設設定。請編輯 {path} 並重新啟動 Aerion 以套用變更。",
+    "problemUnknownAction": "未知動作",
+    "problemBadChord": "無法解析快速鍵",
+    "problemConflict": "{key} 和 {other} 都綁定到「{chord}」；由 {other} 保留"
+  },
   "dialog": {
     "deletePermanently": "永久刪除？",
     "deleteDescription": "這將永久刪除所選郵件。此操作無法復原。",

@@ -56,6 +56,7 @@
   import { getComposerFormat, getDarkComposerBody } from '$lib/stores/settings.svelte'
   import { getIsDarkActive } from '$lib/stores/theme.svelte'
   import { isDialogGuardActive } from '$lib/stores/dialogGuard'
+  import { matches, resolveAction } from '$lib/keyboard/keymap'
   import { _ } from '$lib/i18n'
 
   // Keep the composer message body white in dark mode unless the user opted into
@@ -1527,16 +1528,18 @@
     scheduleDraftSave()
   }
 
-  // Keyboard shortcuts
+  // Keyboard shortcuts. Chords come from the user-configurable keymap
+  // (keybindings.toml, [composer] section); this function decides what each
+  // action does.
   function handleKeyDown(e: KeyboardEvent) {
     // Security mode key handling (must be early in handleKeyDown)
     if (securityMode) {
-      if (e.key === 'Escape') {
+      if (matches('composer.close', e)) {
         e.preventDefault()
         securityMode = null
         return
       }
-      if (e.key === 's' || e.key === 'S') {
+      if (matches('composer.security_sign', e)) {
         e.preventDefault()
         if (securityMode === 'pgp' && showPGPSignOption) {
           pgpSignMessage = !pgpSignMessage
@@ -1547,7 +1550,7 @@
         }
         return
       }
-      if (e.key === 'e' || e.key === 'E') {
+      if (matches('composer.security_encrypt', e)) {
         e.preventDefault()
         if (securityMode === 'pgp' && showPGPEncryptOption) {
           pgpEncryptMessage = !pgpEncryptMessage
@@ -1562,56 +1565,54 @@
       securityMode = null
     }
 
-    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
-      e.preventDefault()
-      handleSend()
-    }
-    if (e.key === 'd' && (e.ctrlKey || e.metaKey)) {
-      e.preventDefault()
-      handlePopOut()
-    }
-    // Alt+T to focus toolbar (hint mode)
-    if (e.key === 't' && e.altKey) {
-      e.preventDefault()
-      toolbarRef?.focus()
-    }
-    // Alt+A to attach files
-    if (e.key === 'a' && e.altKey) {
-      e.preventDefault()
-      handleAttachFiles()
-    }
-    // Alt+P / Alt+S to toggle security mode
-    if (e.altKey && (e.key === 'p' || e.key === 's')) {
-      if (e.key === 'p' && (showPGPSignOption || showPGPEncryptOption)) {
+    switch (resolveAction(e, ['composer'])) {
+      case 'composer.send':
+        e.preventDefault()
+        handleSend()
+        return
+      case 'composer.detach':
+        e.preventDefault()
+        handlePopOut()
+        return
+      case 'composer.toolbar':
+        // Toolbar hint mode
+        e.preventDefault()
+        toolbarRef?.focus()
+        return
+      case 'composer.attach':
+        e.preventDefault()
+        handleAttachFiles()
+        return
+      case 'composer.pgp_mode':
+        if (!showPGPSignOption && !showPGPEncryptOption) return
         e.preventDefault()
         securityMode = securityMode === 'pgp' ? null : 'pgp'
         return
-      }
-      if (e.key === 's' && (showSignOption || showEncryptOption)) {
+      case 'composer.smime_mode':
+        if (!showSignOption && !showEncryptOption) return
         e.preventDefault()
         securityMode = securityMode === 'smime' ? null : 'smime'
         return
-      }
-    }
-    if (e.key === 'Escape') {
-      // Anything modal stacked on top owns Escape — don't also close the
-      // composer underneath it (which would pop the save-draft prompt, or
-      // re-open the one the user just dismissed).
-      //
-      // bits-ui's escape layer listens on `document` and calls
-      // preventDefault() without stopping propagation, so the event still
-      // reaches this window-level handler afterwards. defaultPrevented is the
-      // reliable signal: it persists across listeners in the same dispatch.
-      // A DOM check for [role=dialog] does NOT work here — a microtask
-      // checkpoint runs between listener callbacks, so Svelte has already
-      // flushed the dialog out of the DOM by the time this runs.
-      //
-      // This also covers layers that deliberately ignore Escape: bits-ui
-      // preventDefaults those too, and the composer shouldn't close under a
-      // modal that is refusing to.
-      if (e.defaultPrevented) return
-      if (isDialogGuardActive()) return
-      handleClose()
+      case 'composer.close':
+        // Anything modal stacked on top owns Escape — don't also close the
+        // composer underneath it (which would pop the save-draft prompt, or
+        // re-open the one the user just dismissed).
+        //
+        // bits-ui's escape layer listens on `document` and calls
+        // preventDefault() without stopping propagation, so the event still
+        // reaches this window-level handler afterwards. defaultPrevented is the
+        // reliable signal: it persists across listeners in the same dispatch.
+        // A DOM check for [role=dialog] does NOT work here — a microtask
+        // checkpoint runs between listener callbacks, so Svelte has already
+        // flushed the dialog out of the DOM by the time this runs.
+        //
+        // This also covers layers that deliberately ignore Escape: bits-ui
+        // preventDefaults those too, and the composer shouldn't close under a
+        // modal that is refusing to.
+        if (e.defaultPrevented) return
+        if (isDialogGuardActive()) return
+        handleClose()
+        return
     }
   }
 
@@ -2118,8 +2119,8 @@
         placeholder={$_('composer.subject')}
         class="flex-1 bg-transparent text-sm focus:outline-none"
         onkeydown={(e) => {
-          // Tab skips security rows + toolbar and goes directly to body
-          if (e.key === 'Tab' && !e.shiftKey) {
+          // Skips security rows + toolbar and goes directly to the body
+          if (matches('composer.subject_to_body', e)) {
             e.preventDefault()
             editor?.commands.focus('start')
           }

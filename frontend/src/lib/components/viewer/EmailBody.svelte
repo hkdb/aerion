@@ -5,6 +5,7 @@
   import { getCached, setCache } from '../../stores/inlineAttachmentCache'
   import { isImageAllowedSync, refreshImageAllowlist } from '$lib/stores/imageAllowlist.svelte'
   import { setFocusedPane, focusPreviousPane, focusNextPane } from '$lib/stores/keyboard.svelte'
+  import { KEY } from '$lib/keyboard/shortcuts'
   import * as DropdownMenu from '$lib/components/ui/dropdown-menu'
   import { _ } from '$lib/i18n'
   import { toasts } from '$lib/stores/toast'
@@ -431,21 +432,6 @@ ${processedHtml}
     } else if (event.data?.type === 'open-link') {
       handleLinkClick(event.data.url as string)
     } else if (event.data?.type === 'iframe-keydown') {
-      // Handle Alt+arrow/hjkl directly for pane navigation
-      if (event.data.altKey) {
-        const key = event.data.key
-        if (key === 'ArrowLeft' || key === 'h') {
-          focusPreviousPane()
-          // Dispatch event to let App.svelte handle focus
-          window.dispatchEvent(new CustomEvent('escape-iframe-focus'))
-          return
-        } else if (key === 'ArrowRight' || key === 'l') {
-          focusNextPane()
-          window.dispatchEvent(new CustomEvent('escape-iframe-focus'))
-          return
-        }
-      }
-      // For other shortcuts (Ctrl+, Escape), dispatch to window
       const syntheticEvent = new KeyboardEvent('keydown', {
         key: event.data.key,
         code: event.data.code,
@@ -456,6 +442,19 @@ ${processedHtml}
         bubbles: true,
         cancelable: true
       })
+      // Pane cycling is handled here directly (same keymap actions App uses)
+      // so focus can leave the iframe before App reacts.
+      if (KEY.PANE_FOCUS_PREV(syntheticEvent)) {
+        focusPreviousPane()
+        window.dispatchEvent(new CustomEvent('escape-iframe-focus'))
+        return
+      }
+      if (KEY.PANE_FOCUS_NEXT(syntheticEvent)) {
+        focusNextPane()
+        window.dispatchEvent(new CustomEvent('escape-iframe-focus'))
+        return
+      }
+      // Everything else (Ctrl+…, Escape) goes to the window handler
       window.dispatchEvent(syntheticEvent)
     } else if (event.data?.type === 'iframe-focus') {
       // Set focus to viewer pane when iframe is clicked/focused

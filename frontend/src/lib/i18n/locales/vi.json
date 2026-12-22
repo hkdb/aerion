@@ -892,6 +892,13 @@
     "installInstruction": "Để cài đặt Aerion từ nguồn chính thức, xem:",
     "dontShowAgain": "Không hiển thị lại"
   },
+  "keybindings": {
+    "problemsTitle": "Tệp phím tắt có lỗi",
+    "problemsIntro": "Aerion đã giữ nguyên mặc định cho từng mục bên dưới. Hãy chỉnh sửa {path} và khởi động lại Aerion để áp dụng thay đổi.",
+    "problemUnknownAction": "hành động không xác định",
+    "problemBadChord": "không đọc được phím tắt",
+    "problemConflict": "{key} và {other} đều được gán \"{chord}\"; {other} giữ phím tắt này"
+  },
   "dialog": {
     "deletePermanently": "Xóa vĩnh viễn?",
     "deleteDescription": "Thao tác này sẽ xóa vĩnh viễn (các) thư đã chọn. Hành động này không thể hoàn tác.",
