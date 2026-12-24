@@ -62,6 +62,20 @@ func (a *App) RebuildFTSIndex(folderID string) error {
 	return a.ftsIndexer.RebuildIndex(a.ctx, folderID)
 }
 
+// SearchAllMail runs the local full-text search across every folder of every
+// enabled account, or of one account / one folder when accountID / folderID
+// are set. Used by the command launcher; returns one page of the newest hits
+// (`limit` after `offset`).
+func (a *App) SearchAllMail(accountID, folderID, query string, offset, limit int) ([]*message.ConversationSearchResult, error) {
+	if limit <= 0 || limit > 50 {
+		limit = 40
+	}
+	if offset < 0 {
+		offset = 0
+	}
+	return a.messageStore.SearchConversationsAll(accountID, folderID, query, offset, limit)
+}
+
 // IMAPSearchFolder performs a server-side IMAP SEARCH query on a specific folder.
 // Returns results with local message data where available, envelope data for non-local messages.
 // When limit > 0, only the newest `limit` results are returned but totalCount reflects all matches.

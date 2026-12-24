@@ -4,6 +4,7 @@
 ---
 
 - Keyboard shortcuts can now be customized. See [KEYBOARD_SHORTCUTS.md](https://github.com/hkdb/aerion/blob/main/docs/KEYBOARD_SHORTCUTS.md) - [#373](https://github.com/hkdb/aerion/issues/373)
+- Added a command launcher (`Ctrl+Shift+P`): jump to accounts and folders, open Settings, and search every folder of every account from one box, locally or on the server - related to #245
 - Added System Balanced, Adwaita, Breeze, Yaru and Solarized themes - [#279](https://github.com/hkdb/aerion/issues/279)
 - Added Solarized Light and Dark themes - [#279](https://github.com/hkdb/aerion/issues/279)
 - Added System (Custom) theme that switches between the user specified light & dark theme based on OS preference - [#284](https://github.com/hkdb/aerion/issues/284)

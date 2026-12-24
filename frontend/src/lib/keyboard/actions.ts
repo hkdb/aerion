@@ -28,6 +28,7 @@ export const SCOPE_DESCRIPTIONS: Record<string, string> = {
   sidebar: 'Sidebar pane (only while the sidebar has keyboard focus)',
   list: 'Message list pane (only while the list has keyboard focus); also used by extension list panes',
   viewer: 'Conversation viewer pane (only while the viewer has keyboard focus)',
+  launcher: 'Command launcher (only while it is open)',
   composer: 'Composer window (inline and detached)',
   editor: 'Rich-text editor inside the composer',
 }
@@ -38,6 +39,7 @@ export const CORE_ACTIONS: ActionDef[] = [
   { id: 'global.next_extension', defaults: ['Ctrl+Tab'], description: 'Switch to the next rail item (Mail / extensions)' },
   { id: 'global.prev_extension', defaults: ['Ctrl+`'], description: 'Switch to the previous rail item' },
   { id: 'global.search', defaults: ['Ctrl+s'], description: 'Focus the search box of the active pane' },
+  { id: 'global.command_palette', defaults: ['Ctrl+Shift+p'], description: 'Open the command launcher (commands, accounts, folders, search everywhere)' },
   { id: 'global.pane_next', defaults: ['Alt+l', 'Alt+ArrowRight'], description: 'Focus the next pane (sidebar → list → viewer)' },
   { id: 'global.pane_prev', defaults: ['Alt+h', 'Alt+ArrowLeft'], description: 'Focus the previous pane (viewer → list → sidebar)' },
   { id: 'global.sidebar_next', defaults: ['Alt+j', 'Alt+ArrowDown'], description: 'Select the next sidebar item from any pane' },
@@ -95,6 +97,13 @@ export const CORE_ACTIONS: ActionDef[] = [
   { id: 'viewer.prev_message', defaults: ['Shift+Tab'], description: 'Focus the previous message in the conversation' },
   { id: 'viewer.select_all', defaults: ['Ctrl+a'], description: 'Select all text of the viewed message' },
   { id: 'viewer.delete', defaults: ['Delete', 'Backspace'], description: 'Delete the focused message' },
+
+  // ---- launcher ----------------------------------------------------------
+  { id: 'launcher.next', defaults: ['ArrowDown', 'Alt+j'], description: 'Move the highlight down' },
+  { id: 'launcher.prev', defaults: ['ArrowUp', 'Alt+k'], description: 'Move the highlight up' },
+  { id: 'launcher.scope', defaults: ['Tab'], description: 'Scope to the highlighted account or folder (shown as a chip)' },
+  { id: 'launcher.server_search', defaults: ['Ctrl+Enter'], description: 'Search on the server in the current scope, or everywhere' },
+  { id: 'launcher.back', defaults: ['Backspace'], description: 'Remove one scope level (only when the input is empty)' },
 
   // ---- composer ----------------------------------------------------------
   { id: 'composer.send', defaults: ['Ctrl+Enter'], description: 'Send the message' },

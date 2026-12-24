@@ -1,6 +1,6 @@
 <script lang="ts">
   import Icon from '@iconify/svelte'
-  import { onMount } from 'svelte'
+  import { onMount, tick } from 'svelte'
   import AccountSection from './AccountSection.svelte'
   import UnifiedInboxSection from './UnifiedInboxSection.svelte'
   import AccountDialog from '$lib/components/settings/AccountDialog.svelte'
@@ -10,7 +10,7 @@
   import { Button } from '$lib/components/ui/button'
   import { accountStore } from '$lib/stores/accounts.svelte'
   import { contactSourcesStore } from '$lib/stores/contactSources.svelte'
-  import { isAccountExpanded, setAccountExpanded, isUnifiedInboxExpanded, setFolderCollapsed, getUIState, getUIStateVersion, saveUIState } from '$lib/stores/uiState.svelte'
+  import { isAccountExpanded, setAccountExpanded, isUnifiedInboxExpanded, setUnifiedInboxExpanded, setFolderCollapsed, getUIState, getUIStateVersion, saveUIState } from '$lib/stores/uiState.svelte'
   import { setFocusedPane } from '$lib/stores/keyboard.svelte'
   import { _ } from '$lib/i18n'
   // @ts-ignore - wailsjs path
@@ -33,6 +33,10 @@
 
   // Track focused account header for keyboard navigation
   let focusedAccountId = $state<string | null>(null)
+
+  // Unified Inbox section expansion, owned here so launcher jumps can open it
+  // (the section binds to it and persists toggles itself).
+  let unifiedExpanded = $state(isUnifiedInboxExpanded())
 
   // Ref to scrollable container for auto-scroll
   let scrollContainer: HTMLDivElement | null = null
@@ -402,6 +406,47 @@
   }
 
   // Navigate to previous folder (exposed for keyboard navigation)
+  /** Open the Settings dialog (used by the command launcher). */
+  export function openSettings() {
+    showSettingsDialog = true
+  }
+
+  /** Make a folder visible after a jump from the command launcher (or a
+   *  notification): expand its account and every collapsed ancestor, then
+   *  scroll it into view. The highlight itself follows the selectedFolderId
+   *  props, so only visibility is handled here. */
+  export async function revealFolder(accountId: string, folderId: string): Promise<void> {
+    // The expand/collapse maps are local state synced from the store only on
+    // load, so drive them directly and persist alongside.
+    if (!expandedAccounts[accountId]) {
+      expandedAccounts[accountId] = true
+      setAccountExpanded(accountId, true)
+    }
+    let f = accountStore.getFolder(accountId, folderId)
+    let guard = 0
+    let changed = false
+    while (f?.parentId && guard++ < 32) {
+      if (collapsedFolders[f.parentId] !== false) {
+        collapsedFolders[f.parentId] = false
+        changed = true
+      }
+      f = accountStore.getFolder(accountId, f.parentId)
+    }
+    if (changed) saveUIState({ collapsedFolders: { ...collapsedFolders } })
+    await tick()
+    scrollItemIntoView({ type: 'folder', accountId, folderId, folderName: '' })
+  }
+
+  /** Same for an account's row under Unified Inbox. */
+  export async function revealUnifiedAccount(folderId: string): Promise<void> {
+    if (!unifiedExpanded) {
+      unifiedExpanded = true
+      setUnifiedInboxExpanded(true)
+    }
+    await tick()
+    scrollItemIntoView({ type: 'unified-account', folderId, folderName: '' })
+  }
+
   export function selectPreviousFolder() {
     const navList = buildFolderNavList()
     if (navList.length === 0) return
@@ -581,6 +626,7 @@
       <!-- Unified Inbox Section (only show if more than 1 account) -->
       {#if accountStore.accounts.length > 1}
         <UnifiedInboxSection
+          bind:expanded={unifiedExpanded}
           accounts={getAccountsWithInbox()}
           {unifiedUnreadCount}
           {selectedAccountId}

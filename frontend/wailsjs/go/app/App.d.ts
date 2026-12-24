@@ -122,6 +122,8 @@ export function CancelFolderSync(arg1:string,arg2:string):Promise<void>;
 
 export function CancelOAuthFlow():Promise<void>;
 
+export function CancelServerSearch():Promise<void>;
+
 export function CheckRecipientCerts(arg1:Array<string>):Promise<Record<string, boolean>>;
 
 export function CheckRecipientPGPKeys(arg1:Array<string>):Promise<Record<string, boolean>>;
@@ -564,6 +566,8 @@ export function SavePendingOAuthTokens(arg1:string):Promise<void>;
 
 export function SaveUIState(arg1:appstate.UIState):Promise<void>;
 
+export function SearchAllMail(arg1:string,arg2:string,arg3:string,arg4:number,arg5:number):Promise<Array<message.ConversationSearchResult>>;
+
 export function SearchContacts(arg1:string,arg2:number):Promise<Array<contact.Contact>>;
 
 export function SearchConversations(arg1:string,arg2:string,arg3:string,arg4:number,arg5:number,arg6:string):Promise<Array<message.ConversationSearchResult>>;
@@ -671,6 +675,8 @@ export function StartContactsOnlyOAuthFlow(arg1:string):Promise<void>;
 export function StartCustomOAuthFlow(arg1:string,arg2:string,arg3:string,arg4:Array<string>,arg5:string,arg6:string):Promise<void>;
 
 export function StartOAuthFlow(arg1:string):Promise<void>;
+
+export function StartServerSearch(arg1:string,arg2:string,arg3:string):Promise<string>;
 
 export function SubscribeAllFolders(arg1:string):Promise<void>;
 

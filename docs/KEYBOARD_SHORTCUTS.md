@@ -16,6 +16,7 @@ is open (the composer has its own shortcuts).
 | `Ctrl+Q` | Quit application | `global.quit` |
 | `Ctrl+N` | Compose new message | `mail.compose` |
 | `Ctrl+S` | Focus search bar | `global.search` |
+| `Ctrl+Shift+P` | Open the command launcher (commands, accounts, folders, search everywhere) | `global.command_palette` |
 | `Ctrl+Shift+A` | Sync all accounts | `mail.sync_all` |
 | `Ctrl+Shift+S` | Sync selected folder | `mail.sync_folder` |
 | `Ctrl+Tab` | Switch to next extension on the rail (Mail / Contacts / ...) | `global.next_extension` |
@@ -336,6 +337,23 @@ Mirrors mail's "Folder Navigation" shortcuts. These fire regardless of which con
 > Within a focused pane, `Up`/`K` and `Down`/`J` cycle rows (contact list, sidebar sources) and `Enter` opens / activates — the same `list.*` actions Mail's list uses.
 
 ---
+
+## Command launcher
+
+`Ctrl+Shift+P` opens a centered launcher. Type to filter commands (Settings, Compose), accounts, and folders, and to search mail. Its keys live in the `[launcher]` section of `keybindings.toml` and are rebindable like every other shortcut:
+
+| Key | Action | Id |
+| --- | --- | --- |
+| `↓` / `Alt+J` | Move the highlight down | `launcher.next` |
+| `↑` / `Alt+K` | Move the highlight up | `launcher.prev` |
+| `Enter` | Run the highlighted row (open the command, jump to the account's inbox or folder, open the message) | fixed |
+| `Tab` | Scope to the highlighted account or folder (shown as a chip); typing then filters that account's folders and searches only inside the scope | `launcher.scope` |
+| `@name` | Typed shortcut for an account scope, e.g. `@work invoice` | fixed |
+| `Backspace` on an empty input | Remove one scope level | `launcher.back` |
+| `Ctrl+Enter` | Search on the server (IMAP SEARCH) in the current scope, or everywhere when none is set; results stream in folder by folder | `launcher.server_search` |
+| `Esc` | Close | fixed |
+
+Local results come from Aerion's full-text index. Server search asks each folder of each account in turn (Gmail accounts are asked once, through All Mail), so on servers without full-text indexing a large folder can take a while; results appear as each folder finishes and the run stops after 45 seconds.
 
 ## Customizing shortcuts
 

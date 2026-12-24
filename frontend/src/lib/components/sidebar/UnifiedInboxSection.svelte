@@ -19,6 +19,8 @@
     selectionSource: 'unified' | 'account' | null
     onSelectUnified: () => void
     onSelectAccountInbox: (accountId: string, folderId: string, folderPath: string) => void
+    /** Expanded state; bindable so the sidebar can open the section on a jump. */
+    expanded?: boolean
   }
 
   let {
@@ -29,10 +31,9 @@
     selectionSource,
     onSelectUnified,
     onSelectAccountInbox,
+    // Initialize from persisted state (defaults to true)
+    expanded = $bindable(isUnifiedInboxExpanded()),
   }: Props = $props()
-
-  // Initialize from persisted state (defaults to true)
-  let expanded = $state(isUnifiedInboxExpanded())
 
   // Check if unified inbox is selected (All Inboxes)
   const isUnifiedSelected = $derived(selectedAccountId === 'unified' && selectedFolderId === 'inbox')

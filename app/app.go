@@ -341,7 +341,8 @@ type App struct {
 
 	// System theme detection (XDG Settings Portal on Linux)
 	themeMonitor platform.ThemeMonitor
-	customThemes customThemeCache // accepted user theme files (see custom_themes.go)
+	customThemes customThemeCache  // accepted user theme files (see custom_themes.go)
+	serverSearch serverSearchState // single in-flight launcher server search (see search_server.go)
 
 	// Desktop notifications with click handling
 	notifier notification.Notifier

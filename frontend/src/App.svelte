@@ -28,6 +28,8 @@
   import { loadSettings, getThemeMode, getShowTitleBar, getNativeTitleBar, getComposerMode, getMailtoMode } from '$lib/stores/settings.svelte'
   import { loadImageAllowlist } from '$lib/stores/imageAllowlist.svelte'
   import { initTheme, applyThemeFromMode, handleSystemThemeEvent, handleMediaQueryChange } from '$lib/stores/theme.svelte'
+  import { isLauncherOpen, toggleLauncher } from '$lib/stores/launcher.svelte'
+  import CommandLauncher from './lib/components/launcher/CommandLauncher.svelte'
   import { loadUIState, saveUIState, paneConstraints, getActiveExtension, setActiveExtension } from '$lib/stores/uiState.svelte'
   import { setPendingDeepLink } from '$lib/stores/extensionDeepLink.svelte'
   import {
@@ -305,43 +307,55 @@
     return searchTree(acc.folders)
   }
 
+  // Jump to a conversation anywhere: switch the rail to mail, select its
+  // folder, open it, highlight it in the list, persist. Used by notification
+  // clicks and by the command launcher.
+  function navigateToConversation(accountId: string, folderId: string, threadId: string) {
+    const folderInfo = findFolderById(accountId, folderId)
+
+    // Switch the rail back to mail in case the user was on an extension
+    // tab — without this the message-list state below would update but
+    // stay hidden behind the extension pane.
+    setActiveExtension('mail')
+
+    // Navigate to the folder. An inbox highlights under Unified Inbox (where
+    // notifications land); any other folder highlights in the account tree,
+    // which also needs the account store's selection kept in step.
+    const folderType = folderInfo?.type || 'inbox'
+    selectedAccountId = accountId
+    selectedFolderId = folderId
+    selectedFolderName = folderInfo?.name || 'Inbox'
+    selectedFolderType = folderType
+    selectionSource = folderType === 'inbox' ? 'unified' : 'account'
+    if (selectionSource === 'account') {
+      accountStore.selectFolder(accountId, folderId, folderInfo?.path || '', folderInfo?.name || '')
+    }
+
+    // Select the conversation
+    selectedThreadId = threadId
+    selectedConversationAccountId = accountId
+    selectedConversationFolderId = folderId
+
+    // Highlight the thread in the message list. The list keeps the request
+    // pending until its folder load lands, so no timing assumption here.
+    messageListRef?.selectThread(threadId)
+    void sidebarRef?.revealFolder(accountId, folderId)
+
+    saveUIState({
+      selectedAccountId: accountId,
+      selectedFolderId: folderId,
+      selectedFolderName: folderInfo?.name || 'Inbox',
+      selectedFolderType: folderType,
+      selectedThreadId: threadId,
+      selectedConversationAccountId: accountId,
+      selectedConversationFolderId: folderId,
+    })
+  }
+
   onMount(async () => {
     // Listen for notification click events from backend
     EventsOn('notification:clicked', (data: { accountId: string; folderId: string; threadId: string }) => {
-      // Find folder info for display
-      const folderInfo = findFolderById(data.accountId, data.folderId)
-
-      // Switch the rail back to mail in case the user was on an extension
-      // tab when the notification fired — without this the message-list
-      // state below would update but stay hidden behind the extension pane.
-      setActiveExtension('mail')
-
-      // Navigate to the folder (use 'unified' source to highlight under Unified Inbox)
-      selectedAccountId = data.accountId
-      selectedFolderId = data.folderId
-      selectedFolderName = folderInfo?.name || 'Inbox'
-      selectedFolderType = folderInfo?.type || 'inbox'
-      selectionSource = 'unified'
-
-      // Select the conversation
-      selectedThreadId = data.threadId
-      selectedConversationAccountId = data.accountId
-      selectedConversationFolderId = data.folderId
-
-      // Highlight the thread in the message list. The list keeps the request
-      // pending until its folder load lands, so no timing assumption here.
-      messageListRef?.selectThread(data.threadId)
-
-      // Persist state
-      saveUIState({
-        selectedAccountId: data.accountId,
-        selectedFolderId: data.folderId,
-        selectedFolderName: folderInfo?.name || 'Inbox',
-        selectedFolderType: folderInfo?.type || 'inbox',
-        selectedThreadId: data.threadId,
-        selectedConversationAccountId: data.accountId,
-        selectedConversationFolderId: data.folderId,
-      })
+      navigateToConversation(data.accountId, data.folderId, data.threadId)
     })
 
     // Generic extension-routed notification clicks. The host switches the
@@ -584,6 +598,10 @@
     folderName: string,
     folderType: string
   ) {
+    // The account tree draws its highlight from the account store's selected
+    // folder (the sidebar's own handler sets it); keep it in step for jumps
+    // that originate here (launcher, notifications, restored state).
+    accountStore.selectFolder(accountId, folderId, folderPath, folderName)
     selectedAccountId = accountId
     selectedFolderId = folderId
     selectedFolderName = folderName
@@ -1070,6 +1088,10 @@
       case 'global.prev_extension':
         e.preventDefault()
         cycleRail(-1)
+        return
+      case 'global.command_palette':
+        e.preventDefault()
+        toggleLauncher()
         return
       case 'global.search':
         // Mail dispatches to messageListRef; extensions via the pane-nav registry.
@@ -1668,6 +1690,17 @@
 
 <!-- Per-extension settings dialog dispatcher (Settings → Extensions → Edit) -->
 <ExtensionSettingsDialog />
+
+{#if isLauncherOpen()}
+  <CommandLauncher
+    onOpenSettings={() => sidebarRef?.openSettings()}
+    onCompose={handleCompose}
+    onSelectUnifiedInbox={handleUnifiedInboxSelect}
+    onSelectAccountInbox={(accountId, f) => { handleUnifiedFolderSelect(accountId, f.id, f.path, f.name, f.type); void sidebarRef?.revealUnifiedAccount(f.id) }}
+    onSelectFolder={(accountId, f) => { handleFolderSelect(accountId, f.id, f.path, f.name, f.type); void sidebarRef?.revealFolder(accountId, f.id) }}
+    onOpenConversation={navigateToConversation}
+  />
+{/if}
 
 <!-- Composer Modal -->
 {#if showComposer && composerAccountId}

@@ -1040,5 +1040,32 @@
     "problemUnknownAction": "action inconnue",
     "problemBadChord": "raccourci illisible",
     "problemConflict": "{key} et {other} sont tous deux associés à \"{chord}\" ; {other} le conserve"
+  },
+  "launcher": {
+    "placeholder": "Saisissez une commande, un compte ou un terme à rechercher…",
+    "commands": "Commandes",
+    "accounts": "Comptes",
+    "folders": "Dossiers",
+    "resultsLocal": "Résultats · local",
+    "resultsServer": "Résultats · serveur",
+    "cmdSettings": "Paramètres",
+    "cmdSettingsKeywords": "paramètres préférences options configuration réglages settings",
+    "cmdCompose": "Rédiger un nouveau message",
+    "cmdComposeKeywords": "rédiger nouveau message écrire courriel e-mail compose",
+    "unifiedInbox": "Boîte de réception unifiée",
+    "unread": "{count} non lus",
+    "noLocalResults": "Aucun résultat local. Ctrl+Entrée pour rechercher sur le serveur.",
+    "showMore": "Afficher {count} de plus",
+    "noServerResults": "Aucun résultat sur le serveur.",
+    "serverSearchEverywhere": "Rechercher partout sur le serveur",
+    "serverSearchIn": "Rechercher sur le serveur dans {scope}",
+    "serverProgress": "{done} dossiers sur {total} parcourus · {hits} résultats",
+    "serverFolderFailed": "échec",
+    "hintNavigate": "naviguer",
+    "hintOpen": "ouvrir",
+    "hintScope": "rechercher dedans",
+    "hintBack": "niveau précédent",
+    "hintServer": "recherche serveur",
+    "hintClose": "fermer"
   }
 }

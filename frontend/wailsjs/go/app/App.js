@@ -206,6 +206,10 @@ export function CancelOAuthFlow() {
   return window['go']['app']['App']['CancelOAuthFlow']();
 }
 
+export function CancelServerSearch() {
+  return window['go']['app']['App']['CancelServerSearch']();
+}
+
 export function CheckRecipientCerts(arg1) {
   return window['go']['app']['App']['CheckRecipientCerts'](arg1);
 }
@@ -1090,6 +1094,10 @@ export function SaveUIState(arg1) {
   return window['go']['app']['App']['SaveUIState'](arg1);
 }
 
+export function SearchAllMail(arg1, arg2, arg3, arg4, arg5) {
+  return window['go']['app']['App']['SearchAllMail'](arg1, arg2, arg3, arg4, arg5);
+}
+
 export function SearchContacts(arg1, arg2) {
   return window['go']['app']['App']['SearchContacts'](arg1, arg2);
 }
@@ -1304,6 +1312,10 @@ export function StartCustomOAuthFlow(arg1, arg2, arg3, arg4, arg5, arg6) {
 
 export function StartOAuthFlow(arg1) {
   return window['go']['app']['App']['StartOAuthFlow'](arg1);
+}
+
+export function StartServerSearch(arg1, arg2, arg3) {
+  return window['go']['app']['App']['StartServerSearch'](arg1, arg2, arg3);
 }
 
 export function SubscribeAllFolders(arg1) {

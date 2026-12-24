@@ -2549,6 +2549,18 @@ func (s *Store) SearchConversationsUnifiedInbox(query string, offset, limit int,
 	}
 	defer rows.Close()
 
+	results, err := scanConversationSearchRows(rows, query)
+	if err != nil {
+		return nil, 0, err
+	}
+
+	return results, totalCount, nil
+}
+
+// scanConversationSearchRows reads the rows produced by the cross-folder
+// search SELECT (unified inbox and all-mail share it) and applies
+// highlighting. The caller owns the rows.
+func scanConversationSearchRows(rows *sql.Rows, query string) ([]*ConversationSearchResult, error) {
 	var results []*ConversationSearchResult
 	for rows.Next() {
 		c := &ConversationSearchResult{}
@@ -2579,7 +2591,7 @@ func (s *Store) SearchConversationsUnifiedInbox(query string, offset, limit int,
 			&participantsJSON,
 		)
 		if err != nil {
-			return nil, 0, fmt.Errorf("failed to scan unified search result: %w", err)
+			return nil, fmt.Errorf("failed to scan search result: %w", err)
 		}
 
 		if snippet.Valid {
@@ -2612,7 +2624,74 @@ func (s *Store) SearchConversationsUnifiedInbox(query string, offset, limit int,
 		results = append(results, c)
 	}
 
-	return results, totalCount, nil
+	return results, rows.Err()
+}
+
+// SearchConversationsAll searches every folder of every enabled account, or
+// of one account / one folder when accountID / folderID are set. It returns
+// the newest `limit` conversations after `offset` (no total): the launcher
+// shows a page of hits and loads the next page on request.
+func (s *Store) SearchConversationsAll(accountID, folderID, query string, offset, limit int) ([]*ConversationSearchResult, error) {
+	if strings.TrimSpace(query) == "" {
+		return nil, nil
+	}
+	if limit <= 0 {
+		limit = 10
+	}
+	if offset < 0 {
+		offset = 0
+	}
+
+	ftsQuery := prepareFTSQuery(query)
+	args := []any{ftsQuery}
+	scope := ""
+	if accountID != "" {
+		scope += " AND a.id = ?"
+		args = append(args, accountID)
+	}
+	if folderID != "" {
+		scope += " AND f.id = ?"
+		args = append(args, folderID)
+	}
+	args = append(args, limit, offset)
+
+	searchQuery := `
+		SELECT
+			COALESCE(m.thread_id, m.id) as conv_thread_id,
+			MIN(m.subject) as subject,
+			MAX(m.snippet) as snippet,
+			MIN(m.from_name) as from_name,
+			COUNT(*) as message_count,
+			SUM(CASE WHEN m.is_read = 0 THEN 1 ELSE 0 END) as unread_count,
+			MAX(CASE WHEN m.has_attachments = 1 THEN 1 ELSE 0 END) as has_attachments,
+			MAX(CASE WHEN m.is_starred = 1 THEN 1 ELSE 0 END) as is_starred,
+			MAX(m.date) as latest_date,
+			GROUP_CONCAT(m.id) as message_ids,
+			MAX(CASE WHEN m.smime_encrypted = 1 OR m.pgp_encrypted = 1 THEN 1 ELSE 0 END) as is_encrypted,
+			a.id as account_id,
+			a.name as account_name,
+			a.color as account_color,
+			f.id as folder_id,
+			f.name as folder_name,
+			f.folder_type as folder_type,
+			json_group_array(json_object('name', m.from_name, 'email', m.from_email, 'date', m.date, 'snippet', m.snippet)) as participants_json
+		FROM messages m
+		JOIN messages_fts fts ON m.rowid = fts.rowid
+		INNER JOIN folders f ON m.folder_id = f.id
+		INNER JOIN accounts a ON f.account_id = a.id AND a.enabled = 1
+		WHERE messages_fts MATCH ?` + scope + `
+		GROUP BY COALESCE(m.thread_id, m.id), f.id
+		ORDER BY latest_date DESC
+		LIMIT ? OFFSET ?
+	`
+
+	rows, err := s.db.Query(searchQuery, args...)
+	if err != nil {
+		return nil, fmt.Errorf("failed to search all mail: %w", err)
+	}
+	defer rows.Close()
+
+	return scanConversationSearchRows(rows, query)
 }
 
 // prepareFTSQuery prepares a user query for FTS5
