@@ -198,6 +198,17 @@
 `
 
     const iframeScript = `
+      // Email templates put height:100% (often inline + !important) on
+      // html/body; nested <html>/<body> tags merge their attributes onto
+      // ours. A body as tall as the viewport makes scrollHeight track the
+      // iframe height, so the auto-size loop below never settles. Inline
+      // !important outranks every stylesheet; this runs before the first
+      // measurement because the script sits at the end of <body>.
+      [document.documentElement, document.body].forEach(function (el) {
+        el.style.setProperty('height', 'auto', 'important');
+        el.style.setProperty('min-height', '0', 'important');
+      });
+
       function sendHeight() {
         var height = document.body.scrollHeight;
         window.parent.postMessage({ type: 'iframe-height', height: height }, '*');
