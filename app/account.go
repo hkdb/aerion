@@ -52,7 +52,7 @@ func (a *App) AddAccount(config account.AccountConfig) (*account.Account, error)
 	// SMTPPassword is silently ignored — "Same as incoming server" keeps
 	// the SMTP keyring slot empty so the send path falls through to the
 	// IMAP password.
-	if config.SMTPUsername != "" && config.SMTPPassword != "" {
+	if config.SMTPAuthMechanism != account.AuthMechNone && config.SMTPUsername != "" && config.SMTPPassword != "" {
 		if err := a.credStore.SetSMTPPassword(acc.ID, config.SMTPPassword); err != nil {
 			log.Error().Err(err).Str("account_id", acc.ID).Msg("Failed to store SMTP password")
 			if delErr := a.accountStore.Delete(acc.ID); delErr != nil {
@@ -238,10 +238,10 @@ func (a *App) UpdateAccount(id string, config account.AccountConfig) (*account.A
 	// send path falls through to the IMAP credential. SMTPUsername!=""
 	// with a non-empty SMTPPassword writes the new value; blank password
 	// on edit means "keep the existing one."
-	if config.SMTPUsername == "" {
+	if config.SMTPUsername == "" || config.SMTPAuthMechanism == account.AuthMechNone {
 		_ = a.credStore.DeleteSMTPPassword(id)
 	}
-	if config.SMTPUsername != "" && config.SMTPPassword != "" {
+	if config.SMTPAuthMechanism != account.AuthMechNone && config.SMTPUsername != "" && config.SMTPPassword != "" {
 		if err := a.credStore.SetSMTPPassword(id, config.SMTPPassword); err != nil {
 			log.Error().Err(err).Str("account_id", id).Msg("Failed to update SMTP password")
 			return nil, fmt.Errorf("failed to update SMTP password: %w", err)

@@ -69,10 +69,18 @@ func fakeSMTPServerTLS(t *testing.T, authAdvert string, rejectAuth, advertiseSta
 			switch {
 			case strings.HasPrefix(cmd, "EHLO"):
 				if advertiseStartTLS {
-					fmt.Fprintf(conn, "250-fake\r\n250-STARTTLS\r\n250-AUTH %s\r\n250 8BITMIME\r\n", authAdvert)
+					if authAdvert != "" {
+						fmt.Fprintf(conn, "250-fake\r\n250-STARTTLS\r\n250-AUTH %s\r\n250 8BITMIME\r\n", authAdvert)
+					} else {
+						fmt.Fprintf(conn, "250-fake\r\n250-STARTTLS\r\n250 8BITMIME\r\n")
+					}
 					continue
 				}
-				fmt.Fprintf(conn, "250-fake\r\n250-AUTH %s\r\n250 8BITMIME\r\n", authAdvert)
+				if authAdvert != "" {
+					fmt.Fprintf(conn, "250-fake\r\n250-AUTH %s\r\n250 8BITMIME\r\n", authAdvert)
+				} else {
+					fmt.Fprintf(conn, "250-fake\r\n250 8BITMIME\r\n")
+				}
 			case strings.HasPrefix(cmd, "STARTTLS"):
 				fmt.Fprintf(conn, "454 4.7.0 TLS not available\r\n")
 			case strings.HasPrefix(cmd, "AUTH LOGIN"):
@@ -158,6 +166,46 @@ func TestLoginMechanismSelection(t *testing.T) {
 				}
 			case <-time.After(5 * time.Second):
 				t.Fatal("no AUTH command received")
+			}
+		})
+	}
+}
+
+// TestLoginMechanismNoneSkipsAuth verifies that AuthMechanism "none" completes
+// Login without requiring an AUTH advertisement or sending any AUTH command.
+func TestLoginMechanismNoneSkipsAuth(t *testing.T) {
+	tests := []struct {
+		name          string
+		authAdvert    string
+		authMechanism string
+	}{
+		{"server without AUTH", "", "none"},
+		{"server advertising AUTH is not used", "PLAIN LOGIN", "none"},
+		{"case-insensitive none", "PLAIN LOGIN", "NONE"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			authCmd := make(chan string, 1)
+			ln := fakeSMTPServer(t, tt.authAdvert, false, authCmd)
+			defer ln.Close()
+
+			config := plaintextTestConfig(ln.Addr().(*net.TCPAddr).Port)
+			config.AuthMechanism = tt.authMechanism
+
+			client := NewClient(config)
+			if err := client.Connect(); err != nil {
+				t.Fatalf("connect: %v", err)
+			}
+			defer client.Close()
+			if err := client.Login(); err != nil {
+				t.Fatalf("login with auth mechanism %q: %v", tt.authMechanism, err)
+			}
+
+			select {
+			case got := <-authCmd:
+				t.Errorf("unexpected AUTH command sent: %q", got)
+			case <-time.After(150 * time.Millisecond):
 			}
 		})
 	}

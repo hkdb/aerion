@@ -13,6 +13,7 @@
     getCustomProvider,
     securityOptions,
     authMechanismOptions,
+    smtpAuthMechanismOptions,
     syncPeriodOptions,
     syncIntervalOptions,
     isOAuthProvider,
@@ -162,6 +163,16 @@
     if (v) {
       smtpUsername = ''
       smtpPassword = ''
+      // "Same as incoming" follows IMAPAuthMechanism; clear a previous "none".
+      smtpAuthMechanism = 'auto'
+    }
+  }
+
+  function handleSmtpAuthMechanismChange(v: string) {
+    smtpAuthMechanism = v
+    if (v === 'none') {
+      smtpUsername = ''
+      smtpPassword = ''
     }
   }
   let syncPeriodDays = $state<string>('180')
@@ -182,6 +193,10 @@
 
   function getAuthMechanismLabel(value: string): string {
     return authMechanismOptions.find(opt => opt.value === value)?.label || value
+  }
+
+  function getSmtpAuthMechanismLabel(value: string): string {
+    return smtpAuthMechanismOptions.find(opt => opt.value === value)?.label || value
   }
 
   function getSyncPeriodLabel(value: string): string {
@@ -273,6 +288,7 @@
       smtpPort = editAccount.smtpPort
       smtpSecurity = editAccount.smtpSecurity
       smtpAuthMechanism = editAccount.smtpAuthMechanism || 'auto'
+      smtpUseSameAsIncoming = !editAccount.smtpUsername && smtpAuthMechanism !== 'none'
       syncPeriodDays = String(editAccount.syncPeriodDays)
       // @ts-ignore - syncInterval from backend
       syncInterval = String(editAccount.syncInterval ?? 30)
@@ -590,7 +606,7 @@
     // Separate SMTP credentials (Generic only, toggle off): username
     // always required; password required on NEW accounts. Blank on EDIT
     // is "keep existing keyring entry."
-    if (!noOutgoingServer && isGenericProvider && !smtpUseSameAsIncoming) {
+    if (!noOutgoingServer && isGenericProvider && !smtpUseSameAsIncoming && smtpAuthMechanism !== 'none') {
       if (!smtpUsername.trim()) errors.smtpUsername = $_('account.usernameRequired')
       if (!editAccount && !smtpPassword) errors.smtpPassword = $_('account.passwordRequired')
     }
@@ -1390,49 +1406,54 @@
                   <span>{$_('account.smtpUseSameAsIncoming')}</span>
                 </label>
                 {#if !smtpUseSameAsIncoming}
-                  <div class="grid grid-cols-2 gap-3">
-                    <div class="space-y-2">
-                      <Label for="wizardSmtpUsername">{$_('account.username')}</Label>
-                      <Input
-                        id="wizardSmtpUsername"
-                        type="text"
-                        placeholder={$_('account.smtpUsernamePlaceholder')}
-                        bind:value={smtpUsername}
-                        class={errors.smtpUsername ? 'border-destructive' : ''}
-                      />
-                      {#if errors.smtpUsername}
-                        <p class="text-sm text-destructive">{errors.smtpUsername}</p>
-                      {/if}
-                    </div>
-                    <div class="space-y-2">
-                      <Label for="wizardSmtpPassword">{$_('account.password')}</Label>
-                      <Input
-                        id="wizardSmtpPassword"
-                        type="password"
-                        placeholder={$_('account.smtpPasswordPlaceholder')}
-                        bind:value={smtpPassword}
-                        class={errors.smtpPassword ? 'border-destructive' : ''}
-                      />
-                      {#if errors.smtpPassword}
-                        <p class="text-sm text-destructive">{errors.smtpPassword}</p>
-                      {/if}
-                    </div>
-                    <div class="space-y-2">
-                      <Label>{$_('account.authMechanism')}</Label>
-                      <Select.Root bind:value={smtpAuthMechanism}>
-                        <Select.Trigger class="h-10">
-                          <Select.Value placeholder="Select">
-                            {getAuthMechanismLabel(smtpAuthMechanism)}
-                          </Select.Value>
-                        </Select.Trigger>
-                        <Select.Content>
-                          {#each authMechanismOptions as opt (opt.value)}
-                            <Select.Item value={opt.value} label={opt.label} />
-                          {/each}
-                        </Select.Content>
-                      </Select.Root>
-                    </div>
+                  <div class="space-y-2">
+                    <Label>{$_('account.authMechanism')}</Label>
+                    <Select.Root
+                      value={smtpAuthMechanism}
+                      onValueChange={handleSmtpAuthMechanismChange}
+                    >
+                      <Select.Trigger class="h-10">
+                        <Select.Value placeholder="Select">
+                          {getSmtpAuthMechanismLabel(smtpAuthMechanism)}
+                        </Select.Value>
+                      </Select.Trigger>
+                      <Select.Content>
+                        {#each smtpAuthMechanismOptions as opt (opt.value)}
+                          <Select.Item value={opt.value} label={opt.label} />
+                        {/each}
+                      </Select.Content>
+                    </Select.Root>
                   </div>
+                  {#if smtpAuthMechanism !== 'none'}
+                    <div class="grid grid-cols-2 gap-3">
+                      <div class="space-y-2">
+                        <Label for="wizardSmtpUsername">{$_('account.username')}</Label>
+                        <Input
+                          id="wizardSmtpUsername"
+                          type="text"
+                          placeholder={$_('account.smtpUsernamePlaceholder')}
+                          bind:value={smtpUsername}
+                          class={errors.smtpUsername ? 'border-destructive' : ''}
+                        />
+                        {#if errors.smtpUsername}
+                          <p class="text-sm text-destructive">{errors.smtpUsername}</p>
+                        {/if}
+                      </div>
+                      <div class="space-y-2">
+                        <Label for="wizardSmtpPassword">{$_('account.password')}</Label>
+                        <Input
+                          id="wizardSmtpPassword"
+                          type="password"
+                          placeholder={$_('account.smtpPasswordPlaceholder')}
+                          bind:value={smtpPassword}
+                          class={errors.smtpPassword ? 'border-destructive' : ''}
+                        />
+                        {#if errors.smtpPassword}
+                          <p class="text-sm text-destructive">{errors.smtpPassword}</p>
+                        {/if}
+                      </div>
+                    </div>
+                  {/if}
                 {/if}
               </div>
             {/if}

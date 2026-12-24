@@ -51,6 +51,10 @@ const (
 	SecurityStartTLS SecurityType = "starttls"
 )
 
+// AuthMechanismNone disables SMTP authentication. Used for servers (such as
+// local relays) that accept mail without AUTH.
+const AuthMechanismNone = "none"
+
 // ClientConfig holds the configuration for connecting to an SMTP server
 type ClientConfig struct {
 	Host     string
@@ -63,9 +67,9 @@ type ClientConfig struct {
 	AuthType    AuthType // "password" or "oauth2" (defaults to "password")
 	AccessToken string   // OAuth2 access token (when AuthType is "oauth2")
 
-	// AuthMechanism selects the password SASL mechanism: "plain", "login", or
-	// ""/"auto" (pick from the server's EHLO AUTH advertisement). Ignored for
-	// OAuth2.
+	// AuthMechanism selects the password SASL mechanism: "plain", "login",
+	// "none" (skip SMTP authentication entirely), or ""/"auto" (pick from the
+	// server's EHLO AUTH advertisement). Ignored for OAuth2 unless "none".
 	AuthMechanism string
 
 	// Timeouts
@@ -196,6 +200,13 @@ func (c *Client) Connect() error {
 func (c *Client) Login() error {
 	if c.client == nil {
 		return fmt.Errorf("not connected")
+	}
+
+	// No authentication: the server accepts mail without AUTH. Skip the
+	// credential/transport checks and the EHLO AUTH advertisement requirement.
+	if strings.EqualFold(c.config.AuthMechanism, AuthMechanismNone) {
+		c.log.Info().Msg("SMTP authentication disabled for this account")
+		return nil
 	}
 
 	// Determine auth type (default to password)

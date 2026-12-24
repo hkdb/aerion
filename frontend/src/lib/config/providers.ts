@@ -255,6 +255,17 @@ export const authMechanismOptions = [
 ] as const
 
 /**
+ * SMTP auth mechanism options. Same as incoming plus "none" to send through
+ * servers/relays that accept mail without AUTH.
+ */
+export const smtpAuthMechanismOptions = [
+  { value: 'auto', label: 'Auto' },
+  { value: 'plain', label: 'PLAIN' },
+  { value: 'login', label: 'LOGIN' },
+  { value: 'none', label: 'None (no authentication)' },
+] as const
+
+/**
  * Common sync period options (in days)
  */
 export const syncPeriodOptions = [
