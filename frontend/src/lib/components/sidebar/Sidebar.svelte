@@ -209,11 +209,13 @@
 
   // Handle unified inbox selection (All Inboxes)
   function handleUnifiedInboxSelect() {
+    focusedAccountId = null
     onUnifiedInboxSelect?.()
   }
 
   // Handle individual account inbox selection from unified section
   function handleAccountInboxSelect(accountId: string, folderId: string, folderPath: string) {
+    focusedAccountId = null
     onUnifiedFolderSelect?.(accountId, folderId, folderPath, 'Inbox', 'inbox')
   }
 
@@ -241,6 +243,7 @@
 
   // Handle folder selection
   function handleFolderSelect(accountId: string, folderId: string, folderPath: string, folderName: string, folderType: string) {
+    focusedAccountId = null
     accountStore.selectFolder(accountId, folderId, folderPath, folderName)
     onFolderSelect?.(accountId, folderId, folderPath, folderName, folderType)
   }
@@ -416,6 +419,9 @@
    *  scroll it into view. The highlight itself follows the selectedFolderId
    *  props, so only visibility is handled here. */
   export async function revealFolder(accountId: string, folderId: string): Promise<void> {
+    // A selection made outside the sidebar's own keyboard navigation drops
+    // the account-header cursor, as selectFolderByIndex does.
+    focusedAccountId = null
     // The expand/collapse maps are local state synced from the store only on
     // load, so drive them directly and persist alongside.
     if (!expandedAccounts[accountId]) {
@@ -439,6 +445,7 @@
 
   /** Same for an account's row under Unified Inbox. */
   export async function revealUnifiedAccount(folderId: string): Promise<void> {
+    focusedAccountId = null
     if (!unifiedExpanded) {
       unifiedExpanded = true
       setUnifiedInboxExpanded(true)

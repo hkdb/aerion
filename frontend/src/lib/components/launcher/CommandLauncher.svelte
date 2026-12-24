@@ -499,7 +499,7 @@
       bind:value={highlighted}
       onValueChange={onRootValueChange}
       label={$_('launcher.placeholder')}
-      class="flex flex-col"
+      class="flex flex-col min-w-0"
       data-density={density}
     >
       <!-- Input row with scope chip -->
