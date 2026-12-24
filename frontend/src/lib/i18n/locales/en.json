@@ -323,6 +323,7 @@
     "failedToMarkAllAsRead": "Failed to mark all as read.",
     "failedToMarkAllAsUnread": "Failed to mark all as unread.",
     "failedToSaveSettings": "Failed to save settings.",
+    "customThemeRejected": "Theme file {file} was rejected: {reason}",
     "failedToSave": "Failed to save.",
     "undoFailed": "Undo failed.",
     "failedToPrepare": "Failed to prepare {mode}. Opening blank composer.",

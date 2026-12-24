@@ -70,13 +70,14 @@ Although Linux is a first-class citizen here, it also works on:
 - Basic Local and IMAP Search
 - Notification that brings focus to the e-mail when clicked
 - Auto-Sync when system wakes from suspend
-- Multiple color themes (More to come...)
+- Multiple color themes, plus your own from a palette file (More to come...)
 - PGP & S/MIME support
 - 1st party extension system with the following shipped:
     - Calendar (ALPHA) - Disabled by Default
     - Contacts (ALPHA) - Disabled by Default
 - Custom oAuth2 support for generic IMAP, SMTP, CarDAV, and CalDAV (Tested w/ [Stalwart](https://stalw.art))
 - [Keyboard Shortcuts](docs/KEYBOARD_SHORTCUTS.md)
+- [Custom Themes](docs/THEMES.md)
 
 
 ### 🚀 Installation
@@ -109,6 +110,7 @@ Aerion is CASA Tier 2 Certified by Google's preferred [authorized assessor](http
 - 2025-04-25 ~ Google Verified
 - 2026-06-22 ~ Extension System + Contacts + Calendar (ALPHA)
 - 2026-12-23 ~ Customizable shortcut keys
+- 2026-12-24 ~ Custom themes support
  
 
 ### 🧑🏻‍💻 Roadmap

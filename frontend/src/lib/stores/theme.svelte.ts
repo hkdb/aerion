@@ -74,6 +74,13 @@ export function getIsDarkActive(): boolean {
  *  any `.dark mark`-style selectors keep working. */
 export function applyTheme(themeName: ThemeMode) {
   document.documentElement.setAttribute('data-theme', themeName)
+  refreshThemeClassification()
+}
+
+/** Re-read the effective `color-scheme` and mirror it as the `.dark` class.
+ *  Called after applyTheme and whenever the injected custom-theme stylesheet
+ *  changes, since a live-edited theme file can flip its own scheme. */
+export function refreshThemeClassification() {
   const scheme = getComputedStyle(document.documentElement).colorScheme.trim()
   const dark = scheme === 'dark'
   document.documentElement.classList.toggle('dark', dark)

@@ -121,6 +121,10 @@ github.com/emersion/go-webdav
 github.com/emersion/go-webdav/caldav
 github.com/emersion/go-webdav/carddav
 github.com/emersion/go-webdav/internal
+# github.com/fsnotify/fsnotify v1.9.0
+## explicit; go 1.17
+github.com/fsnotify/fsnotify
+github.com/fsnotify/fsnotify/internal
 # github.com/gabriel-vasile/mimetype v1.4.16
 ## explicit; go 1.24
 github.com/gabriel-vasile/mimetype

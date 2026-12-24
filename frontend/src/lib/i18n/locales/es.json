@@ -323,6 +323,7 @@
     "failedToMarkAllAsRead": "No se pudo marcar todo como leído.",
     "failedToMarkAllAsUnread": "No se pudo marcar todo como no leído.",
     "failedToSaveSettings": "No se pudo guardar la configuración.",
+    "customThemeRejected": "El archivo de tema {file} fue rechazado: {reason}",
     "failedToSave": "No se pudo guardar.",
     "undoFailed": "No se pudo deshacer.",
     "failedToPrepare": "No se pudo preparar {mode}. Abriendo un mensaje en blanco.",

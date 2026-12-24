@@ -10,6 +10,7 @@ import (
 	"github.com/hkdb/aerion/internal/folder"
 	"github.com/hkdb/aerion/internal/ipc"
 	"github.com/hkdb/aerion/internal/logging"
+	"github.com/hkdb/aerion/internal/themes"
 	wailsRuntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
@@ -295,6 +296,23 @@ func (a *App) BroadcastSystemThemeChange(theme string) {
 
 	msg, err := ipc.NewMessage(ipc.TypeSystemThemeChanged, ipc.SystemThemeChangedPayload{
 		Theme: theme,
+	})
+	if err != nil {
+		return
+	}
+
+	_ = a.ipcServer.Broadcast(msg)
+}
+
+// BroadcastCustomThemesChange sends the accepted user theme set to all
+// composer windows so they restyle live along with the main window.
+func (a *App) BroadcastCustomThemesChange(list []themes.Theme) {
+	if a.ipcServer == nil {
+		return
+	}
+
+	msg, err := ipc.NewMessage(ipc.TypeCustomThemesChanged, ipc.CustomThemesChangedPayload{
+		Themes: list,
 	})
 	if err != nil {
 		return

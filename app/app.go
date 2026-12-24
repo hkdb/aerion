@@ -341,6 +341,7 @@ type App struct {
 
 	// System theme detection (XDG Settings Portal on Linux)
 	themeMonitor platform.ThemeMonitor
+	customThemes customThemeCache // accepted user theme files (see custom_themes.go)
 
 	// Desktop notifications with click handling
 	notifier notification.Notifier
@@ -775,6 +776,9 @@ func (a *App) Startup(ctx context.Context) {
 
 	// Initialize IPC for multi-window support
 	a.initIPC(ctx)
+
+	// Watch user theme files after IPC exists so changes reach composers too
+	a.initCustomThemesWatcher(ctx)
 
 	// Initialize network connectivity monitor (event-driven, zero polling).
 	// Must be initialized before background sync so scheduler and IDLE

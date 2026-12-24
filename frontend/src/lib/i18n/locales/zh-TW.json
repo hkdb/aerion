@@ -323,6 +323,7 @@
     "failedToMarkAllAsRead": "全部標記為已讀失敗。",
     "failedToMarkAllAsUnread": "全部標記為未讀失敗。",
     "failedToSaveSettings": "儲存設定失敗。",
+    "customThemeRejected": "佈景主題檔案 {file} 已被拒絕：{reason}",
     "failedToSave": "儲存失敗。",
     "undoFailed": "復原失敗。",
     "failedToPrepare": "準備{mode}失敗。正在開啟空白撰寫視窗。",

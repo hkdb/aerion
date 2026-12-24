@@ -8,6 +8,7 @@
   import { supportedLocales } from '$lib/i18n'
   import { getIsDarkActive, SYSTEM_PAIRS, isCustomSystemMode, makeCustomSystemMode, parseCustomSystemMode } from '$lib/stores/theme.svelte'
   import type { ThemeMode } from '$lib/stores/settings.svelte'
+  import { getCustomThemes } from '$lib/stores/customThemes.svelte'
 
   interface Props {
     markAsReadDelaySeconds: number
@@ -109,6 +110,7 @@
     { value: 'solarized-light', label: 'Solarized (Light)' },
     { value: 'vs-code-light', label: 'VS Code (Light)' },
     { value: 'yaru-light', label: 'Yaru (Light)' },
+    ...customThemeOptions('light'),
   ])
   const darkThemeOptions = $derived([
     { value: 'dark', label: $_('settingsGeneral.themeDark') },
@@ -128,8 +130,17 @@
     { value: 'tokyo-night', label: 'Tokyo Night' },
     { value: 'vs-code-dark', label: 'VS Code (Dark)' },
     { value: 'yaru-dark', label: 'Yaru (Dark)' },
+    ...customThemeOptions('dark'),
   ])
   const themeModeOptions = $derived([...systemThemeOptions, ...lightThemeOptions, ...darkThemeOptions])
+
+  // User theme files (<config>/themes/*.css) join the list of their scheme,
+  // labelled by file name; the backend has already validated and sorted them.
+  function customThemeOptions(scheme: 'light' | 'dark') {
+    return getCustomThemes()
+      .filter(t => t.scheme === scheme)
+      .map(t => ({ value: t.id, label: t.name }))
+  }
 
   // System (Custom) is stored as `system:<light>:<dark>`; the main picker shows
   // it as the single 'system-custom' entry and the two sub-pickers edit the pair.

@@ -1,0 +1,13 @@
+# Aerion template for DankMaterialShell.
+#
+# Put this file in ~/.config/matugen/dms/configs/ — DMS appends every .toml in
+# that folder to the matugen config it builds on each wallpaper or theme
+# change, no setting to enable. The template itself lives at
+# ~/.config/matugen/templates/aerion.css (tools/templates/matugen/aerion.css).
+#
+# Flatpak users: change output_path to
+#   '~/.var/app/io.github.hkdb.Aerion/config/aerion/themes/wallpaper.css'
+
+[templates.aerion]
+input_path = '~/.config/matugen/templates/aerion.css'
+output_path = '~/.config/aerion/themes/wallpaper.css'

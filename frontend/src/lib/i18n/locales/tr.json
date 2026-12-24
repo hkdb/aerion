@@ -323,6 +323,7 @@
     "failedToMarkAllAsRead": "Tümü okundu olarak işaretlenemedi.",
     "failedToMarkAllAsUnread": "Tümü okunmamış olarak işaretlenemedi.",
     "failedToSaveSettings": "Ayarlar kaydedilemedi.",
+    "customThemeRejected": "Tema dosyası {file} reddedildi: {reason}",
     "failedToSave": "Kaydedilemedi.",
     "undoFailed": "Geri alma başarısız oldu.",
     "failedToPrepare": "{mode} hazırlanamadı. Boş ileti oluşturucu açılıyor.",

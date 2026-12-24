@@ -12,7 +12,10 @@
         preference with this family's pair, add the pair to SYSTEM_PAIRS in
         frontend/src/lib/stores/theme.svelte.ts and register the system-<family>
         id in the same three places (plus an i18n label). Every registered
-        light/dark theme is already selectable in System (Custom). */
+        light/dark theme is already selectable in System (Custom).
+   User themes do NOT live here: they are palette files in <config>/themes/,
+   validated and wrapped by internal/themes and injected at runtime as
+   [data-theme="custom/<name>"] blocks (see docs/THEMES.md). */
 
 @import './themes/_defaults.css';
 @import './themes/built-in.css';

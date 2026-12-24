@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 
 	"github.com/google/uuid"
+
+	"github.com/hkdb/aerion/internal/themes"
 )
 
 // Message type constants for Composer -> Main communication
@@ -32,6 +34,10 @@ const (
 	// TypeSystemThemeChanged relays an OS light/dark preference flip seen by the
 	// main window's theme monitor, so composers under a System mode follow it
 	TypeSystemThemeChanged = "system_theme_changed"
+
+	// TypeCustomThemesChanged carries the current set of accepted user theme
+	// files after the themes directory changed, so composers restyle live
+	TypeCustomThemesChanged = "custom_themes_changed"
 
 	// TypeShutdown indicates the main app is closing
 	TypeShutdown = "shutdown"
@@ -85,6 +91,13 @@ type ThemeChangedPayload struct {
 // SystemThemeChangedPayload is the payload for TypeSystemThemeChanged messages.
 type SystemThemeChangedPayload struct {
 	Theme string `json:"theme"` // OS preference: "light" or "dark" (platform.SystemTheme), not a theme id
+}
+
+// CustomThemesChangedPayload is the payload for TypeCustomThemesChanged
+// messages: the full accepted set (already validated and wrapped by the main
+// window), never raw file contents.
+type CustomThemesChangedPayload struct {
+	Themes []themes.Theme `json:"themes"`
 }
 
 // ShutdownPayload is the payload for TypeShutdown messages.

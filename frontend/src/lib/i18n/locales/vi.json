@@ -323,6 +323,7 @@
     "failedToMarkAllAsRead": "Đánh dấu tất cả đã đọc thất bại.",
     "failedToMarkAllAsUnread": "Đánh dấu tất cả chưa đọc thất bại.",
     "failedToSaveSettings": "Lưu cài đặt thất bại.",
+    "customThemeRejected": "Tệp giao diện {file} đã bị từ chối: {reason}",
     "failedToSave": "Lưu thất bại.",
     "undoFailed": "Hoàn tác thất bại.",
     "failedToPrepare": "Không thể chuẩn bị {mode}. Đang mở trình soạn thảo trống.",

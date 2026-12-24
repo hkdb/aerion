@@ -38,6 +38,10 @@ export function Archive(arg1) {
   return window['go']['app']['App']['Archive'](arg1);
 }
 
+export function BroadcastCustomThemesChange(arg1) {
+  return window['go']['app']['App']['BroadcastCustomThemesChange'](arg1);
+}
+
 export function BroadcastSystemThemeChange(arg1) {
   return window['go']['app']['App']['BroadcastSystemThemeChange'](arg1);
 }
@@ -854,6 +858,10 @@ export function ListContacts(arg1) {
   return window['go']['app']['App']['ListContacts'](arg1);
 }
 
+export function ListCustomThemes() {
+  return window['go']['app']['App']['ListCustomThemes']();
+}
+
 export function ListDrafts(arg1) {
   return window['go']['app']['App']['ListDrafts'](arg1);
 }
@@ -1332,6 +1340,10 @@ export function SyncKeybindingsFile(arg1, arg2) {
 
 export function SyncPendingDrafts(arg1) {
   return window['go']['app']['App']['SyncPendingDrafts'](arg1);
+}
+
+export function TakeCustomThemeRejections() {
+  return window['go']['app']['App']['TakeCustomThemeRejections']();
 }
 
 export function TestCardDAVConnection(arg1, arg2, arg3) {

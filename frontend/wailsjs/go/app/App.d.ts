@@ -3,6 +3,7 @@
 import {certificate} from '../models';
 import {account} from '../models';
 import {carddav} from '../models';
+import {themes} from '../models';
 import {backend} from '../models';
 import {v1} from '../models';
 import {app} from '../models';
@@ -36,6 +37,8 @@ export function AddPGPKeyServer(arg1:string):Promise<void>;
 export function AddSpellcheckCustomWord(arg1:string):Promise<void>;
 
 export function Archive(arg1:Array<string>):Promise<void>;
+
+export function BroadcastCustomThemesChange(arg1:Array<themes.Theme>):Promise<void>;
 
 export function BroadcastSystemThemeChange(arg1:string):Promise<void>;
 
@@ -445,6 +448,8 @@ export function ListAuthContextsForProvider(arg1:string):Promise<Array<app.AuthC
 
 export function ListContacts(arg1:number):Promise<Array<contact.Contact>>;
 
+export function ListCustomThemes():Promise<Array<themes.Theme>>;
+
 export function ListDrafts(arg1:string):Promise<Array<draft.Draft>>;
 
 export function ListEnabledExtensions():Promise<Array<string>>;
@@ -684,6 +689,8 @@ export function SyncFolder(arg1:string,arg2:string):Promise<void>;
 export function SyncKeybindingsFile(arg1:string,arg2:Array<app.KeybindingEntry>):Promise<app.KeybindingsSyncResult>;
 
 export function SyncPendingDrafts(arg1:string):Promise<void>;
+
+export function TakeCustomThemeRejections():Promise<Array<themes.Rejection>>;
 
 export function TestCardDAVConnection(arg1:string,arg2:string,arg3:string):Promise<void>;
 

@@ -1,0 +1,13 @@
+# Aerion template block for plain matugen.
+#
+# Append this to ~/.config/matugen/config.toml (keep your existing [config]
+# section). The template lives at ~/.config/matugen/templates/aerion.css
+# (tools/templates/matugen/aerion.css). Then run, for example:
+#   matugen image /path/to/wallpaper.jpg
+#
+# Flatpak users: change output_path to
+#   '~/.var/app/io.github.hkdb.Aerion/config/aerion/themes/wallpaper.css'
+
+[templates.aerion]
+input_path = '~/.config/matugen/templates/aerion.css'
+output_path = '~/.config/aerion/themes/wallpaper.css'

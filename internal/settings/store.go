@@ -10,6 +10,7 @@ import (
 
 	"github.com/hkdb/aerion/internal/database"
 	"github.com/hkdb/aerion/internal/logging"
+	"github.com/hkdb/aerion/internal/themes"
 	"github.com/rs/zerolog"
 	_ "modernc.org/sqlite"
 )
@@ -547,7 +548,8 @@ func isKnownThemeMode(mode string) bool {
 }
 
 // isCustomSystemMode reports whether mode is a System (Custom) value,
-// "system:<light>:<dark>", with both halves registered non-System theme ids.
+// "system:<light>:<dark>", with both halves concrete non-System theme ids
+// (built-in or user theme files; "custom/<name>" contains no colon).
 func isCustomSystemMode(mode string) bool {
 	if !strings.HasPrefix(mode, ThemeModeSystemCustomPrefix) {
 		return false
@@ -557,18 +559,27 @@ func isCustomSystemMode(mode string) bool {
 		return false
 	}
 	for _, id := range parts[1:] {
-		if !isKnownThemeMode(id) || strings.HasPrefix(id, ThemeModeSystem) {
+		if !isConcreteThemeMode(id) || strings.HasPrefix(id, ThemeModeSystem) {
 			return false
 		}
 	}
 	return true
 }
 
-// IsValidThemeMode reports whether mode is a registered theme id, a fixed
-// System variant, or a well-formed System (Custom) pair. Shared by the
-// persisting setter and the non-persisting preview broadcast.
+// IsValidThemeMode reports whether mode is a registered theme id, a user
+// theme file id ("custom/<name>"), a fixed System variant, or a well-formed
+// System (Custom) pair. Shared by the persisting setter and the
+// non-persisting preview broadcast.
 func IsValidThemeMode(mode string) bool {
-	return isKnownThemeMode(mode) || isCustomSystemMode(mode)
+	return isConcreteThemeMode(mode) || isCustomSystemMode(mode)
+}
+
+// isConcreteThemeMode accepts anything that resolves to one palette: a
+// built-in id, a fixed System variant, or a user theme file. User theme ids
+// are validated by shape only; a file that is missing at the time simply
+// renders the built-in default until it appears.
+func isConcreteThemeMode(mode string) bool {
+	return isKnownThemeMode(mode) || themes.IsCustomID(mode)
 }
 
 // SetThemeMode sets the theme mode

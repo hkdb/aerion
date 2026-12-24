@@ -323,6 +323,7 @@
     "failedToMarkAllAsRead": "すべて既読にできませんでした。",
     "failedToMarkAllAsUnread": "すべて未読にできませんでした。",
     "failedToSaveSettings": "設定の保存に失敗しました。",
+    "customThemeRejected": "テーマファイル {file} は拒否されました: {reason}",
     "failedToSave": "保存に失敗しました。",
     "undoFailed": "元に戻せませんでした。",
     "failedToPrepare": "{mode} の準備に失敗しました。空の作成ウィンドウを開きます。",

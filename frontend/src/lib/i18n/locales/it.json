@@ -323,6 +323,7 @@
     "failedToMarkAllAsRead": "Impossibile segnare tutte come lette.",
     "failedToMarkAllAsUnread": "Impossibile segnare tutte come NON lette.",
     "failedToSaveSettings": "Impossibile salvare le impostazioni.",
+    "customThemeRejected": "Il file del tema {file} è stato rifiutato: {reason}",
     "failedToSave": "Impossibile salvare.",
     "undoFailed": "Impossibile annullare.",
     "failedToPrepare": "Impossibile preparare {mode}. Apertura scrittura di un nuovo messaggio vuoto.",

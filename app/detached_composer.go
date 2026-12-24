@@ -28,6 +28,7 @@ import (
 	"github.com/hkdb/aerion/internal/smime"
 	"github.com/hkdb/aerion/internal/smtp"
 	wailsRuntime "github.com/wailsapp/wails/v2/pkg/runtime"
+	"github.com/hkdb/aerion/internal/themes"
 )
 
 // ComposerConfig holds the configuration for a composer window.
@@ -319,6 +320,15 @@ func (c *ComposerApp) handleIPCMessage(msg ipc.Message) {
 			wailsRuntime.EventsEmit(c.ctx, "theme:changed", payload.Theme)
 		}
 
+	case ipc.TypeCustomThemesChanged:
+		var payload ipc.CustomThemesChangedPayload
+		if err := msg.ParsePayload(&payload); err != nil {
+			return
+		}
+		// Already validated and wrapped by the main window; the frontend only
+		// ever assigns it to a <style> element's textContent.
+		wailsRuntime.EventsEmit(c.ctx, "theme:custom-themes-changed", payload.Themes)
+
 	case ipc.TypeSystemThemeChanged:
 		var payload ipc.SystemThemeChangedPayload
 		if err := msg.ParsePayload(&payload); err != nil {
@@ -537,6 +547,13 @@ func (c *ComposerApp) GetNativeTitleBar() (bool, error) {
 // GetThemeMode returns the current theme mode setting.
 func (c *ComposerApp) GetThemeMode() (string, error) {
 	return c.settingsStore.GetThemeMode()
+}
+
+// ListCustomThemes returns the accepted user theme files so the composer can
+// render a custom theme from its first paint (live updates arrive over IPC).
+func (c *ComposerApp) ListCustomThemes() ([]themes.Theme, error) {
+	list, _ := themes.Scan(themesDir(c.paths.Config))
+	return list, nil
 }
 
 // GetDarkComposerBody returns whether the composer message body should use a

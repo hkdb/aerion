@@ -2896,6 +2896,45 @@ export namespace sync {
 
 }
 
+export namespace themes {
+	
+	export class Rejection {
+	    file: string;
+	    reason: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Rejection(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.file = source["file"];
+	        this.reason = source["reason"];
+	    }
+	}
+	export class Theme {
+	    id: string;
+	    name: string;
+	    scheme: string;
+	    source: string;
+	    css: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Theme(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.name = source["name"];
+	        this.scheme = source["scheme"];
+	        this.source = source["source"];
+	        this.css = source["css"];
+	    }
+	}
+
+}
+
 export namespace v1 {
 	
 	export class AccountSetupHookRequest {

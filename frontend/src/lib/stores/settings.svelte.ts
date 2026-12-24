@@ -15,6 +15,7 @@ export type MessageListSortOrder = 'newest' | 'oldest'
 export type ThemeMode =
   | 'system' | 'system-balanced' | 'system-adwaita' | 'system-breeze' | 'system-yaru' | 'system-solarized'
   | `system:${string}:${string}` // System (Custom): user-chosen light/dark pair
+  | `custom/${string}` // user theme file in <config>/themes/ (docs/THEMES.md)
   | 'light' | 'light-blue' | 'light-orange' | 'light-balanced' | 'adwaita-light' | 'breeze-light'
   | 'dark' | 'dark-gray' | 'dark-balanced' | 'adwaita-dark' | 'breeze-dark'
   | 'catppuccin-latte' | 'catppuccin-frappe' | 'catppuccin-macchiato' | 'catppuccin-mocha'

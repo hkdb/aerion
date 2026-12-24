@@ -11,8 +11,9 @@
   import { createComposerWindowApi } from '$lib/composerApi'
   import { getShowTitleBar, getNativeTitleBar, setShowTitleBar, setNativeTitleBar, setDarkComposerBody } from '$lib/stores/settings.svelte'
   import { initTheme, handleThemeChanged, handleSystemThemeEvent, handleMediaQueryChange, type ThemeMode } from '$lib/stores/theme.svelte'
+  import { initCustomThemes } from '$lib/stores/customThemes.svelte'
   // @ts-ignore - wailsjs imports
-  import { GetComposeMode, PrepareReply, GetDraft, CloseWindow, GetThemeMode, GetSystemTheme, GetShowTitleBar, GetNativeTitleBar, GetDarkComposerBody, RefreshWindowConstraints, NotifyStartupComplete } from '../wailsjs/go/app/ComposerApp.js'
+  import { GetComposeMode, PrepareReply, GetDraft, CloseWindow, GetThemeMode, GetSystemTheme, ListCustomThemes, GetShowTitleBar, GetNativeTitleBar, GetDarkComposerBody, RefreshWindowConstraints, NotifyStartupComplete } from '../wailsjs/go/app/ComposerApp.js'
   // @ts-ignore - wailsjs imports
   import { smtp, app } from '../wailsjs/go/models'
   // @ts-ignore - wailsjs runtime
@@ -59,6 +60,7 @@
   }
 
   let systemThemeMediaQuery: MediaQueryList | null = null
+  let unsubscribeCustomThemes: (() => void) | null = null
   function onSystemThemeMediaChange(e: MediaQueryListEvent) {
     handleMediaQueryChange(e.matches)
   }
@@ -73,6 +75,9 @@
     } catch (err) {
       console.error('Failed to load title bar settings:', err)
     }
+
+    // User theme files first, so a selected custom theme renders on first paint
+    unsubscribeCustomThemes = await initCustomThemes(ListCustomThemes)
 
     // Load saved theme mode from backend and apply (probes XDG portal)
     try {
@@ -149,6 +154,7 @@
   })
 
   onDestroy(() => {
+    unsubscribeCustomThemes?.()
     EventsOff('theme:changed')
     EventsOff('theme:system-preference')
     EventsOff('app:shutdown')

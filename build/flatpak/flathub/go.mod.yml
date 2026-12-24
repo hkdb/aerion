@@ -52,6 +52,11 @@
   strip-components: 3
   type: archive
   url: https://proxy.golang.org/github.com/emersion/go-webdav/@v/v0.7.0.zip
+- dest: vendor/github.com/fsnotify/fsnotify
+  sha256: 94e64824b23591b7aa504e3321d5ec3f57de88f4d49882eaefbbf6820dab746e
+  strip-components: 3
+  type: archive
+  url: https://proxy.golang.org/github.com/fsnotify/fsnotify/@v/v1.9.0.zip
 - dest: vendor/github.com/godbus/dbus/v5
   sha256: 5c6f37c725a481fb0f1e7866ae273429525d8cc6a6cace87da28e53370f5596a
   strip-components: 4
