@@ -61,6 +61,55 @@ func TestSanitizeWithRemoteImageBlocking_BlocksHTTP(t *testing.T) {
 	}
 }
 
+// Movable Ink style personalised image URLs carry literal spaces in the
+// query string; bluemonday would drop the whole src. The pre-pass encodes
+// them the way a browser does, so the image survives and gets blocked
+// like any other remote image.
+func TestSanitizeWithRemoteImageBlocking_EncodesWhitespaceInSrc(t *testing.T) {
+	s := NewSanitizer()
+	input := `<img width="280" src="https://mi.example.com/p/rp/abc.png?mi_u=X&amp;mi_ign=26 December 2026&amp;q=1" alt="Sale">`
+	result := s.SanitizeWithRemoteImageBlocking(input)
+
+	if !strings.Contains(result, `data-original-src="https://mi.example.com/p/rp/abc.png?mi_u=X`) ||
+		!strings.Contains(result, `mi_ign=26%20December%202026`) {
+		t.Fatalf("expected space-encoded URL kept in data-original-src, got: %s", result)
+	}
+	if !strings.Contains(result, `src="data:image/svg+xml`) {
+		t.Fatalf("expected remote image still blocked, got: %s", result)
+	}
+}
+
+func TestSanitize_EncodesWhitespaceInHref(t *testing.T) {
+	s := NewSanitizer()
+	input := `<a href="https://example.com/a b?c=d e">link</a>`
+	result := s.Sanitize(input)
+
+	if !strings.Contains(result, `href="https://example.com/a%20b?c=d%20e"`) {
+		t.Fatalf("expected space-encoded href, got: %s", result)
+	}
+}
+
+// The pre-pass must not create a path for scheme smuggling: non-http(s)
+// values are left alone and bluemonday's scheme allowlist still rejects them.
+func TestSanitize_WhitespaceNormalizationLeavesOtherSchemesToPolicy(t *testing.T) {
+	s := NewSanitizer()
+	for _, input := range []string{
+		"<a href=\"java\tscript:alert(1)\">x</a>",
+		`<a href="javascript :alert(1)">x</a>`,
+		"<img src=\"java\nscript:alert(1)\">",
+	} {
+		result := s.Sanitize(input)
+		if strings.Contains(strings.ToLower(result), "script:") {
+			t.Fatalf("expected dangerous scheme dropped for %q, got: %s", input, result)
+		}
+	}
+	// data: URLs keep bluemonday's own whitespace handling (base64 line breaks).
+	data := "<img src=\"data:image/png;base64,ab\ncd\">"
+	if !strings.Contains(s.Sanitize(data), `src="data:image/png;base64,abcd"`) {
+		t.Fatalf("expected data: URL untouched by the pre-pass, got: %s", s.Sanitize(data))
+	}
+}
+
 func TestSanitizeWithRemoteImageBlocking_AllowsCID(t *testing.T) {
 	s := NewSanitizer()
 	input := `<img src="cid:abc123">`
