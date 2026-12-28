@@ -2,7 +2,7 @@
   // Load offline icon data before anything else
   import './lib/iconify-offline'
 
-  import { onMount, untrack } from 'svelte'
+  import { onMount, tick, untrack } from 'svelte'
   import TitleBar from './lib/components/common/TitleBar.svelte'
   import Sidebar from './lib/components/sidebar/Sidebar.svelte'
   import MessageList from './lib/components/list/MessageList.svelte'
@@ -310,7 +310,7 @@
   // Jump to a conversation anywhere: switch the rail to mail, select its
   // folder, open it, highlight it in the list, persist. Used by notification
   // clicks and by the command launcher.
-  function navigateToConversation(accountId: string, folderId: string, threadId: string) {
+  async function navigateToConversation(accountId: string, folderId: string, threadId: string) {
     const folderInfo = findFolderById(accountId, folderId)
 
     // Switch the rail back to mail in case the user was on an extension
@@ -336,10 +336,14 @@
     selectedConversationAccountId = accountId
     selectedConversationFolderId = folderId
 
-    // Highlight the thread in the message list. The list keeps the request
-    // pending until its folder load lands, so no timing assumption here.
-    messageListRef?.selectThread(threadId)
-    void sidebarRef?.revealFolder(accountId, folderId)
+    // Make the target visible in the sidebar: inboxes live under Unified
+    // Inbox, anything else in the account tree (which expands as needed).
+    if (selectionSource === 'unified') {
+      void sidebarRef?.revealUnifiedAccount(folderId)
+    }
+    if (selectionSource === 'account') {
+      void sidebarRef?.revealFolder(accountId, folderId)
+    }
 
     saveUIState({
       selectedAccountId: accountId,
@@ -350,6 +354,13 @@
       selectedConversationAccountId: accountId,
       selectedConversationFolderId: folderId,
     })
+
+    // Highlight the thread in the message list only after the new folder
+    // props have flushed: a folder change has then already started its load,
+    // so the list parks the request and resolves it against the new rows
+    // instead of matching a same-id row in the list that is about to go.
+    await tick()
+    messageListRef?.selectThread(threadId)
   }
 
   onMount(async () => {
