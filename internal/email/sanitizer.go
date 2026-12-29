@@ -203,9 +203,33 @@ func (s *Sanitizer) Sanitize(html string) string {
 	html = removeScriptTags(html)
 	// <style> blocks are stripped by bluemonday; only inline style="" survives,
 	// restricted to the property allowlist in NewSanitizer.
+	html = normalizeURLWhitespace(html)
 
 	// Apply bluemonday sanitization
 	return s.policy.Sanitize(html)
+}
+
+// urlAttrWhitespaceRe finds src= / href= values on <img> and <a> that start
+// with http(s) and contain whitespace. Only the attribute value is captured.
+var urlAttrWhitespaceRe = regexp.MustCompile(`(?i)(<(?:img|a)\b[^>]*?\b(?:src|href)\s*=\s*)(["'])(\s*https?://[^"']*[ \t\r\n][^"']*)(["'])`)
+
+// normalizeURLWhitespace encodes whitespace inside http(s) src/href values
+// the way the WHATWG URL parser does (trim, drop tabs/newlines, space →
+// %20). bluemonday rejects any non-data: URL containing whitespace, which
+// drops the whole attribute; personalised image services (Movable Ink and
+// the like) routinely emit query strings with literal spaces that every
+// browser accepts. Only http(s) values are touched, and the scheme allowlist,
+// URL parse and relative-URL checks all still run afterwards.
+func normalizeURLWhitespace(html string) string {
+	return urlAttrWhitespaceRe.ReplaceAllStringFunc(html, func(match string) string {
+		m := urlAttrWhitespaceRe.FindStringSubmatch(match)
+		if len(m) < 5 {
+			return match
+		}
+		v := strings.TrimSpace(m[3])
+		v = strings.NewReplacer("\t", "", "\r", "", "\n", "", " ", "%20").Replace(v)
+		return m[1] + m[2] + v + m[4]
+	})
 }
 
 // SanitizeWithRemoteImageBlocking sanitizes HTML and replaces remote images with placeholders

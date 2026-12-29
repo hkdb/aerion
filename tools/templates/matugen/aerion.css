@@ -1,0 +1,26 @@
+/*
+ * Aerion theme template for matugen (also used by DankMaterialShell).
+ *
+ * Output goes into Aerion's themes folder (see docs/THEMES.md) and is read by
+ * Aerion's GTK theme adapter, so it uses the same libadwaita named colors
+ * and the same Material mapping DMS applies to every other GTK app. Light or
+ * dark is decided by Aerion from the background color, so one template
+ * serves both modes.
+ *
+ * Install: docs/THEMES.md → "Wallpaper-based theming".
+ */
+@define-color window_bg_color {{colors.surface_container.default.hex}};
+@define-color window_fg_color {{colors.on_surface.default.hex}};
+@define-color view_bg_color {{colors.surface_container_low.default.hex}};
+@define-color view_fg_color {{colors.on_surface.default.hex}};
+@define-color headerbar_bg_color {{colors.surface_container_high.default.hex}};
+@define-color headerbar_fg_color {{colors.on_surface.default.hex}};
+@define-color card_bg_color {{colors.surface_container_high.default.hex}};
+@define-color card_fg_color {{colors.on_surface.default.hex}};
+@define-color popover_bg_color {{colors.surface_container_high.default.hex}};
+@define-color popover_fg_color {{colors.on_surface.default.hex}};
+@define-color accent_bg_color {{colors.primary.default.hex}};
+@define-color accent_fg_color {{colors.on_primary.default.hex}};
+@define-color destructive_bg_color {{colors.error.default.hex}};
+@define-color destructive_fg_color {{colors.on_error.default.hex}};
+@define-color borders {{colors.outline_variant.default.hex}};

@@ -7,6 +7,7 @@ const APP_TO_DICT: Record<string, string> = {
   en: 'en',
   cs: 'cs',
   de: 'de',
+  es: 'es',
   fr: 'fr',
   it: 'it',
   nb: 'nb',

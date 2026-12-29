@@ -70,6 +70,9 @@
   let smtpSecurity = $state('starttls')
   let noOutgoingServer = $state(false)
   let smtpUsername = $state('')
+  // Mirrors the Server tab's "Same as incoming server" switch so validate()
+  // can tell "off with an empty username" from "on" (#551).
+  let smtpUseSameAsIncoming = $state(true)
   let smtpPassword = $state('')
   let smtpAuthMechanism = $state('auto')
   let replyForwardIdentityID = $state('')
@@ -144,6 +147,7 @@
       smtpSecurity = editAccount.smtpSecurity
       noOutgoingServer = editAccount.noOutgoingServer || false
       smtpUsername = editAccount.smtpUsername || ''
+      smtpUseSameAsIncoming = !editAccount.smtpUsername
       smtpPassword = ''  // never echo a stored password back; blank means "keep existing"
       smtpAuthMechanism = editAccount.smtpAuthMechanism || 'auto'
       replyForwardIdentityID = editAccount.replyForwardIdentityId || ''
@@ -229,6 +233,12 @@
     if (!displayName.trim()) errors.displayName = $_('account.displayNameRequired')
     if (!imapHost.trim()) errors.imapHost = $_('account.imapHostRequired')
     if (!smtpHost.trim()) errors.smtpHost = $_('account.smtpHostRequired')
+    // The switch has no persisted state of its own (empty SMTP username means
+    // "same as incoming"), so "off + empty" must be refused rather than saved
+    // and silently flipped back on (#551).
+    if (isGenericProvider && !noOutgoingServer && !smtpUseSameAsIncoming && !smtpUsername.trim()) {
+      errors.smtpUsername = $_('account.smtpUsernameRequired')
+    }
     if (imapPort < 1 || imapPort > 65535) errors.imapPort = $_('account.invalidPort')
     if (smtpPort < 1 || smtpPort > 65535) errors.smtpPort = $_('account.invalidPort')
 
@@ -534,6 +544,7 @@
               onNoOutgoingServerChange={(v) => noOutgoingServer = v}
               onSmtpUsernameChange={(v) => smtpUsername = v}
               onSmtpPasswordChange={(v) => smtpPassword = v}
+              onSmtpUseSameAsIncomingChange={(v) => smtpUseSameAsIncoming = v}
               onSmtpAuthMechanismChange={(v) => smtpAuthMechanism = v}
               onReplyForwardIdentityIDChange={(v) => replyForwardIdentityID = v}
               onSyncIntervalChange={(v) => syncInterval = v}

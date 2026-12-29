@@ -3,6 +3,7 @@
 import {certificate} from '../models';
 import {account} from '../models';
 import {carddav} from '../models';
+import {themes} from '../models';
 import {backend} from '../models';
 import {v1} from '../models';
 import {app} from '../models';
@@ -36,6 +37,10 @@ export function AddPGPKeyServer(arg1:string):Promise<void>;
 export function AddSpellcheckCustomWord(arg1:string):Promise<void>;
 
 export function Archive(arg1:Array<string>):Promise<void>;
+
+export function BroadcastCustomThemesChange(arg1:Array<themes.Theme>):Promise<void>;
+
+export function BroadcastSystemThemeChange(arg1:string):Promise<void>;
 
 export function BroadcastThemeChange(arg1:string):Promise<void>;
 
@@ -116,6 +121,8 @@ export function CancelContactSourceOAuthFlow():Promise<void>;
 export function CancelFolderSync(arg1:string,arg2:string):Promise<void>;
 
 export function CancelOAuthFlow():Promise<void>;
+
+export function CancelServerSearch():Promise<void>;
 
 export function CheckRecipientCerts(arg1:Array<string>):Promise<Record<string, boolean>>;
 
@@ -291,6 +298,8 @@ export function GetImageAllowlist():Promise<Array<settings.AllowlistEntry>>;
 
 export function GetInlineAttachments(arg1:string):Promise<Record<string, string>>;
 
+export function GetKeybindings():Promise<app.KeybindingsFile>;
+
 export function GetLanguage():Promise<string>;
 
 export function GetLastSeenVersion():Promise<string>;
@@ -441,6 +450,8 @@ export function ListAuthContextsForProvider(arg1:string):Promise<Array<app.AuthC
 
 export function ListContacts(arg1:number):Promise<Array<contact.Contact>>;
 
+export function ListCustomThemes():Promise<Array<themes.Theme>>;
+
 export function ListDrafts(arg1:string):Promise<Array<draft.Draft>>;
 
 export function ListEnabledExtensions():Promise<Array<string>>;
@@ -513,6 +524,8 @@ export function Preflight():Promise<void>;
 
 export function PrepareReply(arg1:string,arg2:string):Promise<smtp.ComposeMessage>;
 
+export function PreviewThemeMode(arg1:string):Promise<void>;
+
 export function ProcessPGPMessage(arg1:string):Promise<app.PGPViewResult>;
 
 export function ProcessSMIMEMessage(arg1:string):Promise<app.SMIMEViewResult>;
@@ -552,6 +565,8 @@ export function SaveEncryptedAttachmentAs(arg1:string,arg2:string):Promise<strin
 export function SavePendingOAuthTokens(arg1:string):Promise<void>;
 
 export function SaveUIState(arg1:appstate.UIState):Promise<void>;
+
+export function SearchAllMail(arg1:string,arg2:string,arg3:string,arg4:number,arg5:number):Promise<Array<message.ConversationSearchResult>>;
 
 export function SearchContacts(arg1:string,arg2:number):Promise<Array<contact.Contact>>;
 
@@ -661,6 +676,8 @@ export function StartCustomOAuthFlow(arg1:string,arg2:string,arg3:string,arg4:Ar
 
 export function StartOAuthFlow(arg1:string):Promise<void>;
 
+export function StartServerSearch(arg1:string,arg2:string,arg3:string):Promise<string>;
+
 export function SubscribeAllFolders(arg1:string):Promise<void>;
 
 export function SubscribeFolder(arg1:string,arg2:string):Promise<void>;
@@ -675,7 +692,11 @@ export function SyncContactSource(arg1:string):Promise<void>;
 
 export function SyncFolder(arg1:string,arg2:string):Promise<void>;
 
+export function SyncKeybindingsFile(arg1:string,arg2:Array<app.KeybindingEntry>):Promise<app.KeybindingsSyncResult>;
+
 export function SyncPendingDrafts(arg1:string):Promise<void>;
+
+export function TakeCustomThemeRejections():Promise<Array<themes.Rejection>>;
 
 export function TestCardDAVConnection(arg1:string,arg2:string,arg3:string):Promise<void>;
 

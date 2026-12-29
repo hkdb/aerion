@@ -84,6 +84,10 @@ func main() {
 		return
 	}
 
+	// Every outbound HTTP request (main window and --compose alike) must
+	// identify as Aerion; Go's default User-Agent gets IPs blocked (#557).
+	app.InstallHTTPUserAgent()
+
 	// Logging is initialised here, once, for both the main window and
 	// --compose mode (this runs before the composeMode branch).
 	logCfg := resolveLogConfig()

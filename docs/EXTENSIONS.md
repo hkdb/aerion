@@ -1330,7 +1330,7 @@ Aerion's testing style is integration-flavored: a real SQLite at `t.TempDir()` i
 
 Extension-specific UI lives under `extensions/<name>/frontend/`, NOT under `frontend/src/lib/components/`. Only host-owned UI (rail, settings dialog wiring) stays in `frontend/src/`. Keep new files under ~300 LOC.
 
-Rail switching is bound to `Ctrl+Tab` / `Ctrl+Shift+Tab` in [`App.svelte`](../frontend/src/App.svelte). The cycle order matches the rendered rail (Mail first, then enabled extensions in `Order` ASC). See [`docs/KEYBOARD_SHORTCUTS.md`](KEYBOARD_SHORTCUTS.md) for the full shortcut reference.
+Rail switching is bound to `Ctrl+Tab` / `` Ctrl+` `` by default (`global.next_extension` / `global.prev_extension` in `keybindings.toml`) in [`App.svelte`](../frontend/src/App.svelte). The cycle order matches the rendered rail (Mail first, then enabled extensions in `Order` ASC). See [`docs/KEYBOARD_SHORTCUTS.md`](KEYBOARD_SHORTCUTS.md) for the full shortcut reference.
 
 ### Generated Wails bindings
 
@@ -1508,11 +1508,11 @@ This pattern is anchored in [the lightweight-by-default motto](../README.md) —
 
 ### Keyboard bridge
 
-Shortcut KEY definitions live in [`frontend/src/lib/keyboard/shortcuts.ts`](../frontend/src/lib/keyboard/shortcuts.ts) — a **single source of truth** for "what key combo matches what action." Both mail's handler (`App.svelte`) and kit components import the same predicates (`KEY.LIST_NEXT`, `KEY.LIST_PREV`, `KEY.LIST_OPEN`, etc.) and reference them via `if (KEY.LIST_NEXT(e)) { ... }`.
+Shortcut KEY predicates live in [`frontend/src/lib/keyboard/shortcuts.ts`](../frontend/src/lib/keyboard/shortcuts.ts) and read their chords from the user-configurable keymap ([`actions.ts`](../frontend/src/lib/keyboard/actions.ts) holds the defaults, `keybindings.toml` the user's overrides). Both mail's handler (`App.svelte`) and kit components import the same predicates (`KEY.LIST_NEXT`, `KEY.LIST_PREV`, `KEY.LIST_OPEN`, etc.) and reference them via `if (KEY.LIST_NEXT(e)) { ... }`.
 
 The **implementations differ per layer** — mail dispatches via concrete component refs; kit components handle their own events locally via `tabindex=0` + DOM `keydown` listener + `e.stopPropagation()`. The bridge is the file of predicates, not shared dispatch logic.
 
-**Rebinding a key**: change the predicate in `shortcuts.ts`. Both mail and any kit consumer pick up the new binding automatically.
+**Rebinding a key**: change the action's defaults in `actions.ts` (users do it per machine in `keybindings.toml`). Both mail and any kit consumer pick up the new binding automatically.
 
 **Active-extension guard**: when an extension is the active rail pane, mail-domain shortcuts (Ctrl+R reply, Ctrl+K archive, Ctrl+J spam, Ctrl+L load-images, Ctrl+U mark-read, Ctrl+A, Ctrl+S, Ctrl+F) no-op via an `isMailActive()` check in `App.svelte`. Global shortcuts (Ctrl+Q quit, Ctrl+N compose, Ctrl+Tab rail-switch) fire regardless. Kit's keydown handlers run first when DOM-focused, so they see the events before the global handler does.
 
@@ -1878,33 +1878,43 @@ The host primitive's `aria.selectColor` and `aria.selectPresetColor` i18n keys a
 
 ### Extension keyboard shortcuts
 
-Extensions register their own pane-local keyboard shortcuts through a small registry. Mail's global key handler in `App.svelte` calls `dispatchExtensionShortcut(e)` before its own mail-domain switch; when the active rail pane is NOT mail, the dispatcher walks the active extension's registered predicates and invokes the first match.
+Extensions register their own pane-local keyboard shortcuts through a small registry. Mail's global key handler in `App.svelte` calls `dispatchExtensionShortcut(e)` before its own mail-domain dispatch; when the active rail pane is NOT mail, the dispatcher walks the active extension's registrations and invokes the first whose action matches the key.
+
+Every shortcut is an **action** with an id, default chords and a description. The host keeps all actions (core + extensions) in one keymap, and users remap any of them in `keybindings.toml` in the config directory (see [`docs/KEYBOARD_SHORTCUTS.md`](KEYBOARD_SHORTCUTS.md) → Customizing shortcuts). An extension therefore never matches keys itself — it declares actions and binds handlers to action ids.
 
 **Where things live**:
 
 | File | Owner | Purpose |
 |---|---|---|
-| [`frontend/src/lib/keyboard/shortcuts.ts`](../frontend/src/lib/keyboard/shortcuts.ts) | host | Predicates shared by mail AND the kit (`LIST_NEXT`, `LIST_DELETE`, `PANE_FOCUS_*`, etc.) + the composable mod-state helpers (`noMods`, `ctrlOrMeta`, `altOnly`). Exported so extensions compose their predicates against the same helpers. |
-| [`frontend/src/lib/stores/extensionShortcuts.svelte.ts`](../frontend/src/lib/stores/extensionShortcuts.svelte.ts) | host | The registry — `registerExtensionShortcut(extensionId, predicate, handler)` + `dispatchExtensionShortcut(e)`. |
-| `extensions/<name>/frontend/keyboard/shortcuts.ts` | extension | Predicates owned by that extension. Extension imports the host helpers and exports its own KEY namespace. |
+| [`frontend/src/lib/keyboard/actions.ts`](../frontend/src/lib/keyboard/actions.ts) | host | Core action table (`global.*`, `mail.*`, `list.*`, …). |
+| [`frontend/src/lib/keyboard/keymap.ts`](../frontend/src/lib/keyboard/keymap.ts) | host | The keymap: `registerActions(extensionId, defs)`, `matches(actionId, e)`, `resolveAction(e, scopes)`; loads the user's file at startup and generates/tops up its commented defaults. |
+| [`frontend/src/lib/keyboard/shortcuts.ts`](../frontend/src/lib/keyboard/shortcuts.ts) | host | `KEY.*` predicates over the keymap, shared by mail and the kit (`KEY.LIST_NEXT`, `KEY.LIST_DELETE`, `KEY.PANE_FOCUS_*`, …). |
+| [`frontend/src/lib/stores/extensionShortcuts.svelte.ts`](../frontend/src/lib/stores/extensionShortcuts.svelte.ts) | host | The registry — `registerExtensionShortcut(extensionId, actionId, handler)` + `dispatchExtensionShortcut(e)`. |
+| `extensions/<name>/frontend/keyboard/shortcuts.ts` | extension | The extension's action table, registered into the host keymap at module load; exports the ids as a `KEY` namespace. |
 
-**Defining an extension shortcut**:
+**Defining an extension's actions** — ids MUST be prefixed with the extension id (the host rejects anything else at load):
 
 ```ts
 // extensions/contacts/frontend/keyboard/shortcuts.ts
-import { noMods } from '$lib/keyboard/shortcuts'
+import { registerActions } from '$lib/keyboard/keymap'
+import type { ActionDef } from '$lib/keyboard/actions'
 
-/** `e` — edit the currently-focused contact. */
-export const CONTACT_EDIT = (e: KeyboardEvent): boolean =>
-  e.key === 'e' && noMods(e)
+export const ACTIONS: ActionDef[] = [
+  { id: 'contacts.edit', defaults: ['e'], description: 'Edit the focused contact' },
+  { id: 'contacts.new', defaults: ['Ctrl+n'], description: 'Open the new-contact dialog' },
+]
 
-export const KEY = { CONTACT_EDIT }
+registerActions('contacts', ACTIONS)   // runs at module load: panes are statically imported by App.svelte
+
+export const KEY = { CONTACT_EDIT: 'contacts.edit', CONTACT_NEW: 'contacts.new' } as const
 ```
 
-**Registering at component mount**:
+Because registration happens at module load, the extension's section (`[contacts]`) appears in the generated `keybindings.toml` with its descriptions as comments on the user's first run, and its overrides are validated with everyone else's.
+
+**Binding handlers at component mount**:
 
 ```ts
-import { onMount, onDestroy } from 'svelte'
+import { onDestroy } from 'svelte'
 import { registerExtensionShortcut } from '$lib/stores/extensionShortcuts.svelte'
 import { KEY } from '$extensions/contacts/frontend/keyboard/shortcuts'
 
@@ -1915,7 +1925,7 @@ const unreg = registerExtensionShortcut('contacts', KEY.CONTACT_EDIT, () => {
 onDestroy(unreg)
 ```
 
-The registration is scoped to the extension's id — the dispatcher only fires it when `getActiveExtension() === 'contacts'`. Multiple shortcuts per extension are supported and evaluated in registration order; first match wins.
+The registration is scoped to the extension's id — the dispatcher only fires it when `getActiveExtension() === 'contacts'`. Multiple registrations per extension are supported and evaluated in registration order; first match wins.
 
 **Important rules**:
 
@@ -1923,8 +1933,8 @@ The registration is scoped to the extension's id — the dispatcher only fires i
 - **Always call the returned Unregister** from `onDestroy` (or equivalent cleanup). Without it, repeated mount/unmount cycles pile up stale handlers.
 - **Inputs are excluded automatically**: the host dispatcher checks `inInput` before invoking extension shortcuts, so the shortcut doesn't fire while the user is typing in a text field.
 - **Dialog guard suppresses extension shortcuts too**: when a `ConfirmDialog` or other guarded dialog is open, the host handler bails before the dispatcher runs. Same as mail's behavior with its own dialogs.
-- **Mail-side shortcuts stay**. Extension shortcuts only run when the active rail pane is the extension. Mail's own shortcuts (`Ctrl+R`, `Ctrl+K`, `j/k` via window handler when no kit pane is focused, etc.) continue to fire when the rail pane is mail.
-- **Use shared helpers** from `$lib/keyboard/shortcuts` (`noMods`, `ctrlOrMeta`, `altOnly`) to define predicates. Match mail's modifier-checking conventions exactly — that's the 1-for-1 rule applied to keyboard.
+- **Mail-side shortcuts stay**. Extension shortcuts only run when the active rail pane is the extension. Mail's own actions (`mail.reply`, `mail.archive`, `list.next`, …) continue to fire when the rail pane is mail, so an extension default may reuse a chord mail uses (`Ctrl+N` opens a new event in Calendar and a new message in Mail).
+- **Chord syntax** is the same as the user file: `"Ctrl+Shift+A"`, `"Alt+J"`, `"e"`, `"ArrowLeft"`, `"F7"`. Modifiers not listed must be absent; `Ctrl` also matches Cmd. Defaults are validated at load (an invalid default is logged and skipped).
 
 **Why the registry instead of inline dispatch**: the registry shape is what lets the host's global key handler stay extension-agnostic. App.svelte doesn't need to know about every extension's shortcuts — it just defers to whichever extension is active. Adding a new extension means adding the extension's own shortcut file + registering at mount; no host changes.
 
@@ -1948,7 +1958,7 @@ When a future extension needs a primitive that doesn't exist yet (e.g., Calendar
 2. **Build the kit primitive to match that behavior exactly.** Where the host already has a working primitive in `ui/` (`Button`, `Input`, `Dialog`, `AlertDialog`, etc.), wrap it as a thin pass-through — see [`ConfirmDialog.svelte`](../frontend/src/lib/components/kit/ConfirmDialog.svelte) for the canonical example. Where the kit has to copy (j/k navigation, accent-bar selection, density), copy faithfully and reference the same `shortcuts.ts` predicates.
 3. **Don't reach into mail's components** (`frontend/src/lib/components/{list,sidebar,viewer}/`). Those are the live mail UI, not reusable primitives. Copy the pattern, don't import it.
 4. **If you find a bug in the host primitive that affects the kit, fix it at the host layer** so mail benefits too. Don't patch the kit wrapper — that creates drift that breaks the 1-for-1 contract. Same code paths, same behavior, same fixes.
-5. **Add new shortcut predicates to `shortcuts.ts`** if introducing new keys. Both mail and any kit consumer should reference the same predicate.
+5. **Add new actions to `actions.ts`** (and a `KEY.*` predicate in `shortcuts.ts` if the kit needs it) when introducing new keys. Both mail and any kit consumer should reference the same action.
 6. Document the component here with prop table + minimal usage example.
 7. **Verify the lightweight invariant**: with the new component built but no extension enabled, htop should show no Aerion/webkit2gtk activity. The kit must be lazily mounted only when an extension is active.
 

@@ -10,5 +10,6 @@ package email
 // as they are everywhere.
 func (s *Sanitizer) SanitizeForAppWindow(html string) string {
 	html = removeScriptTags(html)
+	html = normalizeURLWhitespace(html)
 	return BlockRemoteImages(s.appPolicy.Sanitize(html))
 }

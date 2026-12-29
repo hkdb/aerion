@@ -131,14 +131,14 @@ func (a *App) SetMessageListSortOrder(sortOrder string) error {
 	return a.settingsStore.SetMessageListSortOrder(sortOrder)
 }
 
-// GetThemeMode returns the current theme mode setting
-// Values: "system", "light", "light-blue", "light-orange", "dark", "dark-gray", "dark-balanced"
+// GetThemeMode returns the current theme mode setting: a theme id or a
+// "system-*" variant (see the ThemeMode constants in internal/settings).
 func (a *App) GetThemeMode() (string, error) {
 	return a.settingsStore.GetThemeMode()
 }
 
-// SetThemeMode sets the theme mode
-// Valid values: "system", "light", "light-blue", "light-orange", "dark", "dark-gray", "dark-balanced"
+// SetThemeMode sets the theme mode (validated against the ThemeMode constants
+// in internal/settings) and broadcasts it to detached composers.
 func (a *App) SetThemeMode(mode string) error {
 	if err := a.settingsStore.SetThemeMode(mode); err != nil {
 		return err
@@ -147,6 +147,17 @@ func (a *App) SetThemeMode(mode string) error {
 	// Broadcast theme change to all detached composer windows
 	a.BroadcastThemeChange(mode)
 
+	return nil
+}
+
+// PreviewThemeMode pushes a theme to detached composers without persisting
+// it, so the Settings dialog's live preview (and its Cancel revert) reaches
+// every window, not just the main one. Validated like SetThemeMode.
+func (a *App) PreviewThemeMode(mode string) error {
+	if !settings.IsValidThemeMode(mode) {
+		return fmt.Errorf("invalid theme mode: %s", mode)
+	}
+	a.BroadcastThemeChange(mode)
 	return nil
 }
 

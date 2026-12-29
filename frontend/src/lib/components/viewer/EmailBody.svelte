@@ -5,10 +5,12 @@
   import { getCached, setCache } from '../../stores/inlineAttachmentCache'
   import { isImageAllowedSync, refreshImageAllowlist } from '$lib/stores/imageAllowlist.svelte'
   import { setFocusedPane, focusPreviousPane, focusNextPane } from '$lib/stores/keyboard.svelte'
+  import { KEY } from '$lib/keyboard/shortcuts'
   import * as DropdownMenu from '$lib/components/ui/dropdown-menu'
   import { _ } from '$lib/i18n'
   import { toasts } from '$lib/stores/toast'
   import { getAlwaysLoadImages, getThemeMode } from '$lib/stores/settings.svelte'
+  import { getIsDarkActive } from '$lib/stores/theme.svelte'
 
   interface Props {
     messageId: string
@@ -50,10 +52,12 @@
   let hasRemoteImages = $derived(checkForRemoteImages(bodyHtml))
 
   // Outer iframe element bg: matches the dark-mail surface color (derived from
-  // active theme) when darken=true, otherwise white. Reactive to theme changes
-  // via getThemeMode() so the iframe outer color updates when user switches.
+  // active theme) when darken=true, otherwise white. Reactive to the resolved
+  // theme via getIsDarkActive() (not the mode): under a System mode the OS can
+  // flip light/dark without the mode changing, and the surround must follow.
   let iframeOuterBg = $derived.by(() => {
     void getThemeMode()
+    void getIsDarkActive()
     return darken ? getChromeBgHsl() : 'white'
   })
 
@@ -194,6 +198,17 @@
 `
 
     const iframeScript = `
+      // Email templates put height:100% (often inline + !important) on
+      // html/body; nested <html>/<body> tags merge their attributes onto
+      // ours. A body as tall as the viewport makes scrollHeight track the
+      // iframe height, so the auto-size loop below never settles. Inline
+      // !important outranks every stylesheet; this runs before the first
+      // measurement because the script sits at the end of <body>.
+      [document.documentElement, document.body].forEach(function (el) {
+        el.style.setProperty('height', 'auto', 'important');
+        el.style.setProperty('min-height', '0', 'important');
+      });
+
       function sendHeight() {
         var height = document.body.scrollHeight;
         window.parent.postMessage({ type: 'iframe-height', height: height }, '*');
@@ -431,21 +446,6 @@ ${processedHtml}
     } else if (event.data?.type === 'open-link') {
       handleLinkClick(event.data.url as string)
     } else if (event.data?.type === 'iframe-keydown') {
-      // Handle Alt+arrow/hjkl directly for pane navigation
-      if (event.data.altKey) {
-        const key = event.data.key
-        if (key === 'ArrowLeft' || key === 'h') {
-          focusPreviousPane()
-          // Dispatch event to let App.svelte handle focus
-          window.dispatchEvent(new CustomEvent('escape-iframe-focus'))
-          return
-        } else if (key === 'ArrowRight' || key === 'l') {
-          focusNextPane()
-          window.dispatchEvent(new CustomEvent('escape-iframe-focus'))
-          return
-        }
-      }
-      // For other shortcuts (Ctrl+, Escape), dispatch to window
       const syntheticEvent = new KeyboardEvent('keydown', {
         key: event.data.key,
         code: event.data.code,
@@ -456,6 +456,19 @@ ${processedHtml}
         bubbles: true,
         cancelable: true
       })
+      // Pane cycling is handled here directly (same keymap actions App uses)
+      // so focus can leave the iframe before App reacts.
+      if (KEY.PANE_FOCUS_PREV(syntheticEvent)) {
+        focusPreviousPane()
+        window.dispatchEvent(new CustomEvent('escape-iframe-focus'))
+        return
+      }
+      if (KEY.PANE_FOCUS_NEXT(syntheticEvent)) {
+        focusNextPane()
+        window.dispatchEvent(new CustomEvent('escape-iframe-focus'))
+        return
+      }
+      // Everything else (Ctrl+…, Escape) goes to the window handler
       window.dispatchEvent(syntheticEvent)
     } else if (event.data?.type === 'iframe-focus') {
       // Set focus to viewer pane when iframe is clicked/focused
@@ -637,6 +650,7 @@ ${processedHtml}
     const html = bodyHtml
     void imagesBlocked // dependency only
     void getThemeMode() // rebuild when theme changes so dark-mail invert re-derives
+    void getIsDarkActive() // …and when the OS flips light/dark under a System mode
     const applyDarken = darken
 
     if (iframeElement && html) {

@@ -197,6 +197,11 @@ func (p *Paths) ConfigFilePath() string {
 	return filepath.Join(p.Config, "config.toml")
 }
 
+// KeybindingsFilePath returns the path to the user's keyboard shortcut file.
+func (p *Paths) KeybindingsFilePath() string {
+	return filepath.Join(p.Config, "keybindings.toml")
+}
+
 // AttachmentsPath returns the path to the attachments directory
 func (p *Paths) AttachmentsPath() string {
 	return filepath.Join(p.Data, "attachments")

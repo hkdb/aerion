@@ -147,6 +147,17 @@ func TestSetGetThemeMode(t *testing.T) {
 		wantErr bool
 	}{
 		{name: "system", mode: "system"},
+		{name: "system-balanced", mode: "system-balanced"},
+		{name: "system-adwaita", mode: "system-adwaita"},
+		{name: "system-breeze", mode: "system-breeze"},
+		{name: "system-yaru", mode: "system-yaru"},
+		{name: "system-solarized", mode: "system-solarized"},
+		{name: "solarized-light", mode: "solarized-light"},
+		{name: "solarized-dark", mode: "solarized-dark"},
+		{name: "system-custom", mode: "system:github-light:dracula"},
+		{name: "user theme", mode: "custom/ocean"},
+		{name: "user theme pair", mode: "system:custom/day:custom/night"},
+		{name: "mixed pair", mode: "system:github-light:custom/night"},
 		{name: "light", mode: "light"},
 		{name: "light-blue", mode: "light-blue"},
 		{name: "light-orange", mode: "light-orange"},
@@ -155,6 +166,13 @@ func TestSetGetThemeMode(t *testing.T) {
 		{name: "dark-gray", mode: "dark-gray"},
 		{name: "dark-balanced", mode: "dark-balanced"},
 		{name: "invalid", mode: "invalid", wantErr: true},
+		{name: "custom unknown half", mode: "system:nope:dark", wantErr: true},
+		{name: "custom missing half", mode: "system:light", wantErr: true},
+		{name: "custom nested system", mode: "system:system:dark", wantErr: true},
+		{name: "custom extra part", mode: "system:light:dark:extra", wantErr: true},
+		{name: "user theme traversal", mode: "custom/../x", wantErr: true},
+		{name: "user theme empty", mode: "custom/", wantErr: true},
+		{name: "user theme bad char", mode: "custom/a:b", wantErr: true},
 	}
 
 	for _, tt := range tests {

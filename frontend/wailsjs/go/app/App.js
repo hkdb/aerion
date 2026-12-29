@@ -38,6 +38,14 @@ export function Archive(arg1) {
   return window['go']['app']['App']['Archive'](arg1);
 }
 
+export function BroadcastCustomThemesChange(arg1) {
+  return window['go']['app']['App']['BroadcastCustomThemesChange'](arg1);
+}
+
+export function BroadcastSystemThemeChange(arg1) {
+  return window['go']['app']['App']['BroadcastSystemThemeChange'](arg1);
+}
+
 export function BroadcastThemeChange(arg1) {
   return window['go']['app']['App']['BroadcastThemeChange'](arg1);
 }
@@ -196,6 +204,10 @@ export function CancelFolderSync(arg1, arg2) {
 
 export function CancelOAuthFlow() {
   return window['go']['app']['App']['CancelOAuthFlow']();
+}
+
+export function CancelServerSearch() {
+  return window['go']['app']['App']['CancelServerSearch']();
 }
 
 export function CheckRecipientCerts(arg1) {
@@ -546,6 +558,10 @@ export function GetInlineAttachments(arg1) {
   return window['go']['app']['App']['GetInlineAttachments'](arg1);
 }
 
+export function GetKeybindings() {
+  return window['go']['app']['App']['GetKeybindings']();
+}
+
 export function GetLanguage() {
   return window['go']['app']['App']['GetLanguage']();
 }
@@ -846,6 +862,10 @@ export function ListContacts(arg1) {
   return window['go']['app']['App']['ListContacts'](arg1);
 }
 
+export function ListCustomThemes() {
+  return window['go']['app']['App']['ListCustomThemes']();
+}
+
 export function ListDrafts(arg1) {
   return window['go']['app']['App']['ListDrafts'](arg1);
 }
@@ -990,6 +1010,10 @@ export function PrepareReply(arg1, arg2) {
   return window['go']['app']['App']['PrepareReply'](arg1, arg2);
 }
 
+export function PreviewThemeMode(arg1) {
+  return window['go']['app']['App']['PreviewThemeMode'](arg1);
+}
+
 export function ProcessPGPMessage(arg1) {
   return window['go']['app']['App']['ProcessPGPMessage'](arg1);
 }
@@ -1068,6 +1092,10 @@ export function SavePendingOAuthTokens(arg1) {
 
 export function SaveUIState(arg1) {
   return window['go']['app']['App']['SaveUIState'](arg1);
+}
+
+export function SearchAllMail(arg1, arg2, arg3, arg4, arg5) {
+  return window['go']['app']['App']['SearchAllMail'](arg1, arg2, arg3, arg4, arg5);
 }
 
 export function SearchContacts(arg1, arg2) {
@@ -1286,6 +1314,10 @@ export function StartOAuthFlow(arg1) {
   return window['go']['app']['App']['StartOAuthFlow'](arg1);
 }
 
+export function StartServerSearch(arg1, arg2, arg3) {
+  return window['go']['app']['App']['StartServerSearch'](arg1, arg2, arg3);
+}
+
 export function SubscribeAllFolders(arg1) {
   return window['go']['app']['App']['SubscribeAllFolders'](arg1);
 }
@@ -1314,8 +1346,16 @@ export function SyncFolder(arg1, arg2) {
   return window['go']['app']['App']['SyncFolder'](arg1, arg2);
 }
 
+export function SyncKeybindingsFile(arg1, arg2) {
+  return window['go']['app']['App']['SyncKeybindingsFile'](arg1, arg2);
+}
+
 export function SyncPendingDrafts(arg1) {
   return window['go']['app']['App']['SyncPendingDrafts'](arg1);
+}
+
+export function TakeCustomThemeRejections() {
+  return window['go']['app']['App']['TakeCustomThemeRejections']();
 }
 
 export function TestCardDAVConnection(arg1, arg2, arg3) {

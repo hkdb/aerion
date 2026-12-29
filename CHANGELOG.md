@@ -1,5 +1,28 @@
 # CHANGELOG
 
+**v0.3.8 - 12-29-2026**
+---
+
+- Keyboard shortcuts can now be customized. See [KEYBOARD_SHORTCUTS.md](https://github.com/hkdb/aerion/blob/main/docs/KEYBOARD_SHORTCUTS.md) - [#373](https://github.com/hkdb/aerion/issues/373)
+- Added a command launcher (`Ctrl+Shift+P`): jump to accounts and folders, open Settings, and search every folder of every account from one box, locally or on the server - related to #245
+- Added System Balanced, Adwaita, Breeze, Yaru and Solarized themes - [#279](https://github.com/hkdb/aerion/issues/279)
+- Added Solarized Light and Dark themes - [#279](https://github.com/hkdb/aerion/issues/279)
+- Added System (Custom) theme that switches between the user specified light & dark theme based on OS preference - [#284](https://github.com/hkdb/aerion/issues/284)
+- Detached composers now follow theme preview and switch in runtime
+- Open detached composers are now shutdown aware and prompts the user to choose between discard, save, or keep editing
+- Added custom themes: See [THEMES.md](https://github.com/hkdb/aerion/blob/main/docs/THEMES.md) - [#342](https://github.com/hkdb/aerion/issues/342) [#376](https://github.com/hkdb/aerion/issues/376)
+- Outgoing Message-IDs now use the sender's domain instead of "@aerion" - [#487](https://github.com/hkdb/aerion/issues/487)
+- Added Spanish (es) translation - @GonzaloRiera
+- Fixed replying to or forwarding a message you sent from an alias switching the From address to your default identity
+- Added better UI feedback for empty creds to the SMTP "Same as incoming server" config - [#551](https://github.com/hkdb/aerion/issues/551)
+- Fixed messages that set html/body height to 100% growing endlessly in the viewer, pinning the CPU or rendering blank
+- Fixed images and links whose URLs contain spaces being dropped from messages
+- Outbound HTTP requests (CardDAV, CalDAV, OAuth, key lookups) now identify as Aerion instead of Go-http-client, which Mailfence blocks - [#557](https://github.com/hkdb/aerion/issues/557)
+- Fixed blank lines disappearing from sent mail when pasted paragraphs carry inline styles - [#555](https://github.com/hkdb/aerion/issues/555)
+- Windows: fixed Aerion exiting when a file dialog opens; the WebView2 runtime 159 update made Wails v2 apps quit on a refused focus request - [#554](https://github.com/hkdb/aerion/issues/554)
+- Flatpak moved back to the GNOME 50 runtime: the GNOME 51 runtime's WebKitGTK left some systems with a blank white window - [#543](https://github.com/hkdb/aerion/issues/543), [#544](https://github.com/hkdb/aerion/issues/544)
+
+
 **v0.3.7 - 12-17-2026**
 ---
 

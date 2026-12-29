@@ -1,50 +1,29 @@
-// Contacts extension's keyboard shortcut predicates.
+// Contacts extension's keyboard actions.
 //
 // Lives inside the extension's own directory so the Contacts extension is
 // self-contained — adding/removing the extension doesn't require touching
-// host-side keyboard files. Mail and the kit consume their shared predicates
-// from `$lib/keyboard/shortcuts.ts`; extensions own theirs.
-//
-// Composable helpers (noMods, ctrlOrMeta, altOnly) are imported from the host
-// shortcuts file so the modifier-checking conventions match mail's exactly.
-// Predicates here get registered via registerExtensionShortcut at component
-// mount; the host's global key handler dispatches them via
-// dispatchExtensionShortcut when the Contacts extension is the active rail
-// pane.
+// host-side keyboard files. The action table is registered into the host
+// keymap at module load, which makes every action remappable under
+// [contacts] in keybindings.toml. Handlers are bound at component mount via
+// registerExtensionShortcut(extensionId, actionId, handler); the host
+// dispatches them only while Contacts is the active rail pane.
 
-import { noMods, ctrlOrMeta } from '$lib/keyboard/shortcuts'
+import { registerActions } from '$lib/keyboard/keymap'
+import type { ActionDef } from '$lib/keyboard/actions'
 
-/** `e` — edit the currently-focused contact. */
-export const CONTACT_EDIT = (e: KeyboardEvent): boolean =>
-  e.key === 'e' && noMods(e)
+export const ACTIONS: ActionDef[] = [
+  { id: 'contacts.edit', defaults: ['e'], description: 'Edit the focused contact' },
+  { id: 'contacts.new', defaults: ['Ctrl+n'], description: 'Open the new-contact dialog (pre-targeted to the focused address book)' },
+  { id: 'contacts.sync_all', defaults: ['Ctrl+Shift+a'], description: 'Sync every contact source (same chord as mail\'s "sync all accounts")' },
+  { id: 'contacts.sync_source', defaults: ['Ctrl+Shift+s'], description: 'Sync the contact source focused in the sidebar' },
+]
 
-/** `Ctrl/Cmd+N` — open the new-contact dialog, pre-targeted to the
- *  sidebar-focused addressbook (the dialog's own `autoFillFromSidebar`
- *  reads `contactsView.selectedSourceId` and falls back to local when
- *  the focused source isn't writable). Routed by the extension shortcut
- *  registry before App.svelte's mail-domain switch — only fires when
- *  contacts is the active rail. */
-export const CONTACT_NEW = (e: KeyboardEvent): boolean =>
-  e.key.toLowerCase() === 'n' && ctrlOrMeta(e) && !e.shiftKey && !e.altKey
+registerActions('contacts', ACTIONS)
 
-/** `Ctrl/Cmd+Shift+A` — sync every configured contact source. Mirrors
- *  mail's Ctrl+Shift+A "sync all accounts" and calendar's
- *  CALENDAR_SYNC_ALL — the same chord routes to whichever extension is
- *  the active rail. */
-export const CONTACT_SYNC_ALL = (e: KeyboardEvent): boolean =>
-  e.key.toLowerCase() === 'a' && ctrlOrMeta(e) && e.shiftKey
-
-/** `Ctrl/Cmd+Shift+S` — sync the contact source the sidebar currently
- *  has focused (resolved at dispatch time from contactsView.selectedSourceId).
- *  Built-in entries (All / local / local:manual / local:collected) have
- *  no remote to sync — the handler toasts a warning instead of calling
- *  the backend. */
-export const CONTACT_SYNC_FOCUSED = (e: KeyboardEvent): boolean =>
-  e.key.toLowerCase() === 's' && ctrlOrMeta(e) && e.shiftKey
-
+// Action ids, grouped for the pane component's registrations.
 export const KEY = {
-  CONTACT_EDIT,
-  CONTACT_NEW,
-  CONTACT_SYNC_ALL,
-  CONTACT_SYNC_FOCUSED,
-}
+  CONTACT_EDIT: 'contacts.edit',
+  CONTACT_NEW: 'contacts.new',
+  CONTACT_SYNC_ALL: 'contacts.sync_all',
+  CONTACT_SYNC_FOCUSED: 'contacts.sync_source',
+} as const

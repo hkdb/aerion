@@ -13,13 +13,16 @@ export type ComposerFormat = 'rich' | 'plain'
 export type MessageListDensity = 'micro' | 'compact' | 'standard' | 'large'
 export type MessageListSortOrder = 'newest' | 'oldest'
 export type ThemeMode =
-  | 'system'
+  | 'system' | 'system-balanced' | 'system-adwaita' | 'system-breeze' | 'system-yaru' | 'system-solarized'
+  | `system:${string}:${string}` // System (Custom): user-chosen light/dark pair
+  | `custom/${string}` // user theme file in <config>/themes/ (docs/THEMES.md)
   | 'light' | 'light-blue' | 'light-orange' | 'light-balanced' | 'adwaita-light' | 'breeze-light'
   | 'dark' | 'dark-gray' | 'dark-balanced' | 'adwaita-dark' | 'breeze-dark'
   | 'catppuccin-latte' | 'catppuccin-frappe' | 'catppuccin-macchiato' | 'catppuccin-mocha'
   | 'dracula' | 'github-light' | 'github-dark' | 'github-soft-dark' | 'tokyo-night'
   | 'nord-light' | 'nord-dark'
   | 'pop-light' | 'pop-dark'
+  | 'solarized-light' | 'solarized-dark'
   | 'yaru-light' | 'yaru-dark'
   | 'vs-code-light' | 'vs-code-dark'
 

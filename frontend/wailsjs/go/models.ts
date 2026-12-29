@@ -519,6 +519,58 @@ export namespace app {
 	        this.enabled = source["enabled"];
 	    }
 	}
+	export class KeybindingEntry {
+	    section: string;
+	    sectionDescription: string;
+	    key: string;
+	    description: string;
+	    defaultLine: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new KeybindingEntry(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.section = source["section"];
+	        this.sectionDescription = source["sectionDescription"];
+	        this.key = source["key"];
+	        this.description = source["description"];
+	        this.defaultLine = source["defaultLine"];
+	    }
+	}
+	export class KeybindingsFile {
+	    path: string;
+	    exists: boolean;
+	    bindings: Record<string, Array<string>>;
+	    warnings: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new KeybindingsFile(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.path = source["path"];
+	        this.exists = source["exists"];
+	        this.bindings = source["bindings"];
+	        this.warnings = source["warnings"];
+	    }
+	}
+	export class KeybindingsSyncResult {
+	    path: string;
+	    changed: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new KeybindingsSyncResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.path = source["path"];
+	        this.changed = source["changed"];
+	    }
+	}
 	export class LinkedAccountInfo {
 	    accountId: string;
 	    email: string;
@@ -2840,6 +2892,45 @@ export namespace sync {
 		    }
 		    return a;
 		}
+	}
+
+}
+
+export namespace themes {
+	
+	export class Rejection {
+	    file: string;
+	    reason: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Rejection(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.file = source["file"];
+	        this.reason = source["reason"];
+	    }
+	}
+	export class Theme {
+	    id: string;
+	    name: string;
+	    scheme: string;
+	    source: string;
+	    css: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Theme(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.name = source["name"];
+	        this.scheme = source["scheme"];
+	        this.source = source["source"];
+	        this.css = source["css"];
+	    }
 	}
 
 }

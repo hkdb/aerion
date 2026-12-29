@@ -6,6 +6,7 @@ import {smtp} from '../models';
 import {message} from '../models';
 import {pgp} from '../models';
 import {smime} from '../models';
+import {themes} from '../models';
 import {draft} from '../models';
 import {contact} from '../models';
 import {context} from '../models';
@@ -31,6 +32,8 @@ export function GetDefaultAddress(arg1:string,arg2:string):Promise<string>;
 export function GetDraft():Promise<smtp.ComposeMessage>;
 
 export function GetIdentities(arg1:string):Promise<Array<account.Identity>>;
+
+export function GetKeybindings():Promise<app.KeybindingsFile>;
 
 export function GetNativeTitleBar():Promise<boolean>;
 
@@ -65,6 +68,8 @@ export function ImportRecipientCert(arg1:string,arg2:string):Promise<void>;
 export function ImportRecipientPGPKey(arg1:string,arg2:string):Promise<void>;
 
 export function IsFlatpak():Promise<boolean>;
+
+export function ListCustomThemes():Promise<Array<themes.Theme>>;
 
 export function LogFrontend(arg1:string,arg2:string):Promise<void>;
 

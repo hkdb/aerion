@@ -71,6 +71,9 @@
   // takes precedence over the auto-select-first and session-restore writers,
   // which otherwise overwrite it (regression since the session restore).
   let pendingSelectThreadId: string | null = null
+  // Set when selectThread() had to wait for a load; the folder-change
+  // effect's session-state restore must not override that selection.
+  let externalSelectThreadId: string | null = null
   let lastLoadedFolderId = $state<string | null>(null) // Track folder changes
   let loadGeneration = $state(0) // Invalidates stale async results when folder changes mid-load (#200)
 
@@ -377,8 +380,13 @@
       // Restore the selection (keyboard-nav anchor) so j/k continue from
       // where the user left off instead of the auto-selected first row —
       // only if the thread still exists in the reloaded window.
-      // An external selection (notification click) wins over the restore.
+      // An external selection (notification click, launcher) wins over the
+      // restore. The load itself resolves and clears pendingSelectThreadId
+      // before this runs, so the external flag is what records it.
+      const external = externalSelectThreadId
+      externalSelectThreadId = null
       if (
+        !external &&
         !pendingSelectThreadId &&
         remembered.selectedThreadId &&
         conversations.some((c) => c.threadId === remembered.selectedThreadId)
@@ -1130,6 +1138,7 @@
     const index = activeList.findIndex(c => c.threadId === threadId)
     if (index < 0 || loading) {
       pendingSelectThreadId = threadId
+      externalSelectThreadId = threadId
       return
     }
     pendingSelectThreadId = null

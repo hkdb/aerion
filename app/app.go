@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/http"
 	"net/url"
 	"os/exec"
 	"runtime"
@@ -12,6 +11,8 @@ import (
 	goSync "sync"
 	"time"
 
+	extcalendarbe "github.com/hkdb/aerion/extensions/calendar/backend"
+	extcontactsbe "github.com/hkdb/aerion/extensions/contacts/backend"
 	"github.com/hkdb/aerion/internal/account"
 	"github.com/hkdb/aerion/internal/appstate"
 	"github.com/hkdb/aerion/internal/carddav"
@@ -21,8 +22,6 @@ import (
 	"github.com/hkdb/aerion/internal/credentials"
 	"github.com/hkdb/aerion/internal/database"
 	"github.com/hkdb/aerion/internal/draft"
-	extcalendarbe "github.com/hkdb/aerion/extensions/calendar/backend"
-	extcontactsbe "github.com/hkdb/aerion/extensions/contacts/backend"
 	extauth "github.com/hkdb/aerion/internal/extensions/auth"
 	extcompose "github.com/hkdb/aerion/internal/extensions/compose"
 	extmail "github.com/hkdb/aerion/internal/extensions/mail"
@@ -35,9 +34,9 @@ import (
 	"github.com/hkdb/aerion/internal/message"
 	"github.com/hkdb/aerion/internal/notification"
 	"github.com/hkdb/aerion/internal/oauth2"
+	"github.com/hkdb/aerion/internal/pgp"
 	"github.com/hkdb/aerion/internal/platform"
 	"github.com/hkdb/aerion/internal/settings"
-	"github.com/hkdb/aerion/internal/pgp"
 	"github.com/hkdb/aerion/internal/smime"
 	"github.com/hkdb/aerion/internal/sync"
 	"github.com/hkdb/aerion/internal/undo"
@@ -238,14 +237,14 @@ type App struct {
 	// into App via its Bridge struct (declared at the top of this struct
 	// definition); the *Extension field below is the lightweight lifecycle
 	// handle the host's knownExtensions Register loop iterates.
-	authBroker       *extauth.Broker      // coreapi.Auth impl for extensions
-	mailAPI          *extmail.API         // coreapi.Mail impl wrapping core stores
-	composerAPI      *extcompose.API      // coreapi.Composer impl wrapping OpenComposerWindow
-	uiRegistry       *extui.Registry      // coreapi.UI impl: rail tabs, account-setup hooks, ...
-	contactsExt      *extcontactsbe.Extension // Contacts lifecycle handle (manifest + Register only)
-	calendarExt      *extcalendarbe.Extension // Calendar lifecycle handle (manifest + Register only)
-	knownExtensions  []coreapi.Extension      // all first-party extensions, iterated by ListExtensions
-	extensionUnregs  []coreapi.Unregister     // teardown funcs returned from each Extension.Register
+	authBroker      *extauth.Broker          // coreapi.Auth impl for extensions
+	mailAPI         *extmail.API             // coreapi.Mail impl wrapping core stores
+	composerAPI     *extcompose.API          // coreapi.Composer impl wrapping OpenComposerWindow
+	uiRegistry      *extui.Registry          // coreapi.UI impl: rail tabs, account-setup hooks, ...
+	contactsExt     *extcontactsbe.Extension // Contacts lifecycle handle (manifest + Register only)
+	calendarExt     *extcalendarbe.Extension // Calendar lifecycle handle (manifest + Register only)
+	knownExtensions []coreapi.Extension      // all first-party extensions, iterated by ListExtensions
+	extensionUnregs []coreapi.Unregister     // teardown funcs returned from each Extension.Register
 
 	// coreapi.EventBus implementation, lazily constructed on first
 	// Core.Events() call (via eventBusInitOnce). Extensions consume via
@@ -331,7 +330,7 @@ type App struct {
 
 	// Draft IMAP sync goroutine tracking — cancel in-flight syncDraftToIMAP
 	draftSyncContexts map[string]context.CancelFunc // keyed by draft ID
-	draftSyncDone     map[string]chan struct{}       // closed when goroutine exits
+	draftSyncDone     map[string]chan struct{}      // closed when goroutine exits
 
 	// Sleep/wake detection for auto-sync on wake
 	sleepWakeMonitor platform.SleepWakeMonitor
@@ -341,6 +340,8 @@ type App struct {
 
 	// System theme detection (XDG Settings Portal on Linux)
 	themeMonitor platform.ThemeMonitor
+	customThemes customThemeCache  // accepted user theme files (see custom_themes.go)
+	serverSearch serverSearchState // single in-flight launcher server search (see search_server.go)
 
 	// Desktop notifications with click handling
 	notifier notification.Notifier
@@ -679,11 +680,15 @@ func (a *App) Startup(ctx context.Context) {
 	// address: IP-literal servers are name-checked and trustable too, which a
 	// shared tls.Config (SNI-based, empty for IPs) could not do. Installed once,
 	// before any sync runs.
-	davTransport := http.DefaultTransport.(*http.Transport).Clone()
+	// Cloned from the real transport (http.DefaultTransport is the User-Agent
+	// wrapper by now, see InstallHTTPUserAgent) and wrapped the same way so
+	// DAV and bearer traffic also identify as Aerion (#557).
+	davTransport := baseHTTPTransport.Clone()
 	davTransport.DialTLSContext = certificate.DialTLSContext(a.certStore)
-	davutil.SetDefaultBaseTransport(davTransport)
+	davRoundTripper := userAgentTransport{base: davTransport}
+	davutil.SetDefaultBaseTransport(davRoundTripper)
 
-	a.authBroker = extauth.NewBroker(a.credStore, a.oauth2Manager, davTransport)
+	a.authBroker = extauth.NewBroker(a.credStore, a.oauth2Manager, davRoundTripper)
 	a.mailAPI = extmail.NewAPI(a.messageStore, a.folderStore)
 	a.composerAPI = extcompose.NewAPI(a)
 	a.uiRegistry = extui.NewRegistry()
@@ -775,6 +780,9 @@ func (a *App) Startup(ctx context.Context) {
 
 	// Initialize IPC for multi-window support
 	a.initIPC(ctx)
+
+	// Watch user theme files after IPC exists so changes reach composers too
+	a.initCustomThemesWatcher(ctx)
 
 	// Initialize network connectivity monitor (event-driven, zero polling).
 	// Must be initialized before background sync so scheduler and IDLE
@@ -868,6 +876,9 @@ func (a *App) Startup(ctx context.Context) {
 
 	// Initialize autostart manager
 	a.autostartMgr = platform.NewAutostartManager()
+
+	// Windows: keep a native dialog's focus request from exiting the process (#554).
+	platform.InstallFocusGuard()
 
 	log.Info().Msg("Aerion started successfully")
 }
@@ -1034,7 +1045,8 @@ func (a *App) Shutdown(ctx context.Context) {
 			if err := a.ipcServer.Broadcast(msg); err != nil {
 				log.Debug().Err(err).Msg("Failed to broadcast shutdown to composer windows")
 			}
-			// Give composers a moment to save drafts
+			// Give the broadcast time to leave the socket before the server
+			// closes; composers decide for themselves what to do with it.
 			time.Sleep(500 * time.Millisecond)
 		}
 		_ = a.ipcServer.Stop()

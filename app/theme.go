@@ -49,6 +49,7 @@ func (a *App) processThemeEvents(ctx context.Context) {
 				return
 			}
 			wailsRuntime.EventsEmit(a.ctx, "theme:system-preference", string(theme))
+			a.BroadcastSystemThemeChange(string(theme))
 		}
 	}
 }

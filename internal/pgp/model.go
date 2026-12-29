@@ -20,39 +20,39 @@ const (
 
 // Key represents a user's imported PGP keypair
 type Key struct {
-	ID           string    `json:"id"`
-	AccountID    string    `json:"accountId"`
-	Email        string    `json:"email"`
+	ID        string `json:"id"`
+	AccountID string `json:"accountId"`
+	Email     string `json:"email"`
 	// Emails lists every address in the key's user IDs (lower-cased, sorted);
 	// Email is the one shown for the account this row belongs to.
-	Emails       []string  `json:"emails"`
-	KeyID        string    `json:"keyId"`        // 16-hex short key ID
-	Fingerprint  string    `json:"fingerprint"`  // 40-hex full fingerprint
-	UserID       string    `json:"userId"`        // "Name <email>" from key
-	Algorithm    string    `json:"algorithm"`
-	KeySize      int       `json:"keySize"`
+	Emails       []string   `json:"emails"`
+	KeyID        string     `json:"keyId"`       // 16-hex short key ID
+	Fingerprint  string     `json:"fingerprint"` // 40-hex full fingerprint
+	UserID       string     `json:"userId"`      // "Name <email>" from key
+	Algorithm    string     `json:"algorithm"`
+	KeySize      int        `json:"keySize"`
 	CreatedAtKey *time.Time `json:"createdAtKey,omitempty"`
 	ExpiresAtKey *time.Time `json:"expiresAtKey,omitempty"`
-	IsDefault    bool      `json:"isDefault"`
-	IsExpired    bool      `json:"isExpired"` // Computed, not stored
-	HasPrivate   bool      `json:"hasPrivate"` // Computed, not stored
-	CreatedAt    time.Time `json:"createdAt"`
+	IsDefault    bool       `json:"isDefault"`
+	IsExpired    bool       `json:"isExpired"`  // Computed, not stored
+	HasPrivate   bool       `json:"hasPrivate"` // Computed, not stored
+	CreatedAt    time.Time  `json:"createdAt"`
 }
 
 // SenderKey represents a cached public key from a signed message sender or WKD lookup
 type SenderKey struct {
-	ID           string    `json:"id"`
-	Email        string    `json:"email"`
-	KeyID        string    `json:"keyId"`
-	Fingerprint  string    `json:"fingerprint"`
-	UserID       string    `json:"userId"`
-	Algorithm    string    `json:"algorithm"`
-	KeySize      int       `json:"keySize"`
+	ID           string     `json:"id"`
+	Email        string     `json:"email"`
+	KeyID        string     `json:"keyId"`
+	Fingerprint  string     `json:"fingerprint"`
+	UserID       string     `json:"userId"`
+	Algorithm    string     `json:"algorithm"`
+	KeySize      int        `json:"keySize"`
 	CreatedAtKey *time.Time `json:"createdAtKey,omitempty"`
 	ExpiresAtKey *time.Time `json:"expiresAtKey,omitempty"`
-	Source       string    `json:"source"` // "message", "wkd", "manual"
-	CollectedAt  time.Time `json:"collectedAt"`
-	LastSeenAt   time.Time `json:"lastSeenAt"`
+	Source       string     `json:"source"` // "message", "wkd", "manual"
+	CollectedAt  time.Time  `json:"collectedAt"`
+	LastSeenAt   time.Time  `json:"lastSeenAt"`
 	// AddressVerified is false when the key was found by a lookup for Email
 	// but none of its user IDs carries that address; the user can trust it.
 	AddressVerified bool `json:"addressVerified"`

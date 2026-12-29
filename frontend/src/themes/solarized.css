@@ -1,0 +1,88 @@
+/* Solarized — Ethan Schoonover's 16-colour palette (ethanschoonover.com/solarized).
+   - Dark: base03/base02 as bg, base0/base1 as text
+   - Light: base3/base2 as bg, base00/base01 as text
+   Blue is the primary in both; the eight accent colours drive avatars.
+   Aerion-specific override: --ring matches --primary per Aerion convention. */
+@layer base {
+  /* Solarized Light — base3 bg, base00 text. */
+  [data-theme="solarized-light"] {
+    color-scheme: light;
+    --radius: 0.5rem;
+    --background: 44 87% 94%;              /* base3 #FDF6E3 */
+    --foreground: 196 13% 45%;             /* base00 #657B83 */
+    --card: 44 87% 94%;                    /* base3 */
+    --card-foreground: 196 13% 45%;
+    --popover: 44 87% 94%;                 /* base3 */
+    --popover-foreground: 196 13% 45%;
+    --primary: 205 69% 49%;                /* blue #268BD2 */
+    --primary-foreground: 44 87% 94%;      /* base3 */
+    --secondary: 46 42% 88%;               /* base2 #EEE8D5 */
+    --secondary-foreground: 194 14% 40%;   /* base01 #586E75 */
+    --muted: 46 42% 88%;                   /* base2 */
+    --muted-foreground: 194 14% 40%;       /* base01 */
+    --accent: 46 42% 88%;                  /* base2 */
+    --accent-foreground: 194 14% 40%;      /* base01 */
+    --destructive: 1 71% 52%;              /* red #DC322F */
+    --destructive-foreground: 44 87% 94%;  /* base3 */
+    --border: 46 35% 82%;                  /* base2, slightly darker */
+    --input: 46 35% 82%;
+    --ring: 205 69% 49%;                   /* blue */
+    /* Avatar palette: the eight Solarized accents, light text on each. */
+    --avatar-fg: 44 87% 94%;               /* base3 */
+    --avatar-1:  45 100% 35%;              /* yellow #B58900 */
+    --avatar-2:  18 80% 44%;               /* orange #CB4B16 */
+    --avatar-3:  1 71% 52%;                /* red #DC322F */
+    --avatar-4:  331 64% 52%;              /* magenta #D33682 */
+    --avatar-5:  237 43% 60%;              /* violet #6C71C4 */
+    --avatar-6:  205 69% 49%;              /* blue #268BD2 */
+    --avatar-7:  175 59% 40%;              /* cyan #2AA198 */
+    --avatar-8:  68 100% 30%;              /* green #859900 */
+    --avatar-9:  45 100% 35%;              /* yellow (repeat) */
+    --avatar-10: 18 80% 44%;               /* orange (repeat) */
+    --avatar-11: 1 71% 52%;                /* red (repeat) */
+    --avatar-12: 331 64% 52%;              /* magenta (repeat) */
+    --avatar-13: 237 43% 60%;              /* violet (repeat) */
+    --avatar-14: 205 69% 49%;              /* blue (repeat) */
+  }
+
+  /* Solarized Dark — base03 bg, base0 text. base02 lifts popovers and the
+     darkened mail surface (--dark-mail-bg-l) off the background. */
+  [data-theme="solarized-dark"] {
+    color-scheme: dark;
+    --dark-mail-bg-l: 14;                  /* base02 lightness */
+    --background: 192 100% 11%;            /* base03 #002B36 */
+    --foreground: 186 8% 55%;              /* base0 #839496 */
+    --card: 192 100% 11%;                  /* base03 */
+    --card-foreground: 186 8% 55%;
+    --popover: 192 81% 14%;                /* base02 #073642 */
+    --popover-foreground: 186 8% 55%;
+    --primary: 205 69% 49%;                /* blue #268BD2 */
+    --primary-foreground: 44 87% 94%;      /* base3 */
+    --secondary: 192 81% 14%;              /* base02 */
+    --secondary-foreground: 180 7% 60%;    /* base1 #93A1A1 */
+    --muted: 192 81% 14%;                  /* base02 */
+    --muted-foreground: 180 7% 60%;        /* base1 */
+    --accent: 192 81% 14%;                 /* base02 */
+    --accent-foreground: 180 7% 60%;       /* base1 */
+    --destructive: 1 71% 52%;              /* red #DC322F */
+    --destructive-foreground: 44 87% 94%;  /* base3 */
+    --border: 192 50% 20%;                 /* between base02 and base01 */
+    --input: 192 50% 20%;
+    --ring: 205 69% 49%;                   /* blue */
+    --avatar-fg: 44 87% 94%;               /* base3 */
+    --avatar-1:  45 100% 35%;              /* yellow */
+    --avatar-2:  18 80% 44%;               /* orange */
+    --avatar-3:  1 71% 52%;                /* red */
+    --avatar-4:  331 64% 52%;              /* magenta */
+    --avatar-5:  237 43% 60%;              /* violet */
+    --avatar-6:  205 69% 49%;              /* blue */
+    --avatar-7:  175 59% 40%;              /* cyan */
+    --avatar-8:  68 100% 30%;              /* green */
+    --avatar-9:  45 100% 35%;              /* yellow (repeat) */
+    --avatar-10: 18 80% 44%;               /* orange (repeat) */
+    --avatar-11: 1 71% 52%;                /* red (repeat) */
+    --avatar-12: 331 64% 52%;              /* magenta (repeat) */
+    --avatar-13: 237 43% 60%;              /* violet (repeat) */
+    --avatar-14: 205 69% 49%;              /* blue (repeat) */
+  }
+}

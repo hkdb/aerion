@@ -13,9 +13,11 @@
     /** Handler for clicks/touches outside the dialog. Call e.preventDefault()
      *  to prevent the dialog from closing on outside interaction. */
     onInteractOutside?: (e: Event) => void
+    /** Extra classes for the backdrop, e.g. a lighter scrim (`bg-black/40`). */
+    overlayClass?: string
   }
 
-  let { class: className, children, preventCloseAutoFocus = false, onInteractOutside }: Props = $props()
+  let { class: className, children, preventCloseAutoFocus = false, onInteractOutside, overlayClass }: Props = $props()
 
   function handleCloseAutoFocus(e: Event) {
     if (preventCloseAutoFocus) {
@@ -25,7 +27,7 @@
 </script>
 
 <DialogPrimitive.Portal>
-  <DialogOverlay />
+  <DialogOverlay class={overlayClass} />
   <div class="fixed inset-0 z-50 flex items-center justify-center pointer-events-none">
     <!-- preventScroll={false}: body scroll-lock disabled app-wide. The layout is
          fixed-height (body never scrolls) and the overlay already blocks the

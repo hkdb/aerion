@@ -309,7 +309,7 @@ type PGPViewResult struct {
 	PGPSignerEmail    string                `json:"pgpSignerEmail"`
 	PGPSignerKeyID    string                `json:"pgpSignerKeyId"`
 	PGPEncrypted      bool                  `json:"pgpEncrypted"`
-	ProtectedSubject  string                `json:"protectedSubject,omitempty"` // Subject recovered from the protected payload (#174)
+	ProtectedSubject  string                `json:"protectedSubject,omitempty"`  // Subject recovered from the protected payload (#174)
 	InlineAttachments map[string]string     `json:"inlineAttachments,omitempty"` // contentID → dataURL
 	Attachments       []DecryptedAttachment `json:"attachments,omitempty"`       // metadata for attachment list
 }

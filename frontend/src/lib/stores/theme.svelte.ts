@@ -9,6 +9,52 @@ import { getThemeMode, type ThemeMode } from './settings.svelte'
 
 export type { ThemeMode }
 
+/** The "System (…)" modes: follow the OS light/dark preference, but resolve to
+ *  the named family's light or dark palette. Plain "system" is the purple
+ *  default pair. To offer a new variant, add its pair here, the id to the
+ *  ThemeMode union, the backend constants, the i18n label and the picker. */
+export const SYSTEM_PAIRS: Partial<Record<ThemeMode, { light: ThemeMode; dark: ThemeMode }>> = {
+  'system': { light: 'light', dark: 'dark' },
+  'system-balanced': { light: 'light-balanced', dark: 'dark-balanced' },
+  'system-adwaita': { light: 'adwaita-light', dark: 'adwaita-dark' },
+  'system-breeze': { light: 'breeze-light', dark: 'breeze-dark' },
+  'system-yaru': { light: 'yaru-light', dark: 'yaru-dark' },
+  'system-solarized': { light: 'solarized-light', dark: 'solarized-dark' },
+}
+
+/** "System (Custom)": the user's own light/dark pair, carried inside the mode
+ *  value itself as `system:<light-id>:<dark-id>` so it travels through the
+ *  setting, the composer IPC broadcast and the live preview unchanged. */
+const CUSTOM_SYSTEM_PREFIX = 'system:'
+
+export function isCustomSystemMode(mode: string): boolean {
+  return mode.startsWith(CUSTOM_SYSTEM_PREFIX)
+}
+
+export function makeCustomSystemMode(light: ThemeMode, dark: ThemeMode): ThemeMode {
+  return `${CUSTOM_SYSTEM_PREFIX}${light}:${dark}` as ThemeMode
+}
+
+/** Returns the pair encoded in a custom mode, or null when it is malformed. */
+export function parseCustomSystemMode(mode: string): { light: ThemeMode; dark: ThemeMode } | null {
+  if (!isCustomSystemMode(mode)) return null
+  const parts = mode.split(':')
+  if (parts.length !== 3) return null
+  const [, light, dark] = parts
+  if (!light || !dark) return null
+  if (isSystemMode(light as ThemeMode) || isSystemMode(dark as ThemeMode)) return null
+  return { light: light as ThemeMode, dark: dark as ThemeMode }
+}
+
+export function isSystemMode(mode: ThemeMode): boolean {
+  return mode in SYSTEM_PAIRS || isCustomSystemMode(mode)
+}
+
+function resolveSystem(mode: ThemeMode, dark: boolean): ThemeMode {
+  const pair = SYSTEM_PAIRS[mode] ?? parseCustomSystemMode(mode) ?? SYSTEM_PAIRS.system!
+  return dark ? pair.dark : pair.light
+}
+
 // Internal state for portal-based system theme (XDG Settings Portal on Linux)
 let portalThemeAvailable = false
 let portalTheme: 'light' | 'dark' = 'light'
@@ -28,27 +74,34 @@ export function getIsDarkActive(): boolean {
  *  any `.dark mark`-style selectors keep working. */
 export function applyTheme(themeName: ThemeMode) {
   document.documentElement.setAttribute('data-theme', themeName)
+  refreshThemeClassification()
+}
+
+/** Re-read the effective `color-scheme` and mirror it as the `.dark` class.
+ *  Called after applyTheme and whenever the injected custom-theme stylesheet
+ *  changes, since a live-edited theme file can flip its own scheme. */
+export function refreshThemeClassification() {
   const scheme = getComputedStyle(document.documentElement).colorScheme.trim()
   const dark = scheme === 'dark'
   document.documentElement.classList.toggle('dark', dark)
   isDarkActive = dark
 }
 
-/** Resolve a ThemeMode (which may be 'system') to a concrete theme and apply it. */
+/** Resolve a ThemeMode (which may be a System variant) to a concrete theme and apply it. */
 export function applyThemeFromMode(mode: ThemeMode) {
-  if (mode !== 'system') {
+  if (!isSystemMode(mode)) {
     applyTheme(mode)
     return
   }
 
-  // System mode: use portal-based theme if available, otherwise fall back to matchMedia
+  // System modes: use portal-based theme if available, otherwise fall back to matchMedia
   if (portalThemeAvailable) {
-    applyTheme(portalTheme)
+    applyTheme(resolveSystem(mode, portalTheme === 'dark'))
     return
   }
 
   const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)')
-  applyTheme(mediaQuery.matches ? 'dark' : 'light')
+  applyTheme(resolveSystem(mode, mediaQuery.matches))
 }
 
 /**
@@ -79,22 +132,20 @@ export function handleSystemThemeEvent(newTheme: string) {
 
   portalThemeAvailable = true
   portalTheme = newTheme
-  if (getThemeMode() === 'system') {
-    applyTheme(portalTheme)
+  const mode = getThemeMode()
+  if (isSystemMode(mode)) {
+    applyTheme(resolveSystem(mode, portalTheme === 'dark'))
   }
 }
 
 /** Handle matchMedia 'change' events (fallback when portal is unavailable). */
 export function handleMediaQueryChange(matches: boolean) {
-  if (getThemeMode() !== 'system' || portalThemeAvailable) return
-  applyTheme(matches ? 'dark' : 'light')
+  const mode = getThemeMode()
+  if (!isSystemMode(mode) || portalThemeAvailable) return
+  applyTheme(resolveSystem(mode, matches))
 }
 
 /** Handle 'theme:changed' IPC events for composer windows. */
 export function handleThemeChanged(newTheme: string) {
-  if (newTheme === 'system') {
-    applyThemeFromMode('system')
-    return
-  }
-  applyTheme(newTheme as ThemeMode)
+  applyThemeFromMode(newTheme as ThemeMode)
 }

@@ -3,27 +3,26 @@
 // Extensions register their pane-local keyboard shortcuts here at component
 // mount; the host's global key handler (App.svelte's handleGlobalKeyDown)
 // dispatches via dispatchExtensionShortcut whenever the active rail pane is
-// NOT mail. This mirrors how mail dispatches its own switch-case shortcuts
-// from the same global handler — extensions get a symmetric path.
+// NOT mail. This mirrors how mail dispatches its own shortcuts from the same
+// global handler — extensions get a symmetric path.
 //
-// The handler always returns true/false from dispatch so the global key
-// handler knows whether to continue down its mail-side branch. Predicates
-// live in the extension's own
-// `extensions/<name>/frontend/keyboard/shortcuts.ts` file (with shared
-// helpers imported from `$lib/keyboard/shortcuts`).
+// A registration names an ACTION ID ("calendar.today"), not a key: the chords
+// come from the user-configurable keymap (keybindings.toml), with the
+// extension's defaults declared in its own
+// `extensions/<name>/frontend/keyboard/shortcuts.ts` via registerActions().
 //
 // Lifetime: callers register at onMount and call the returned Unregister at
 // onDestroy. The registry is window-global (single module-level map) — fine
 // for now since only one extension can be the active rail pane at a time.
 
 import { getActiveExtension } from './uiState.svelte'
+import { matches } from '$lib/keyboard/keymap'
 
-export type ShortcutPredicate = (e: KeyboardEvent) => boolean
 export type ShortcutHandler = (e: KeyboardEvent) => void
 export type Unregister = () => void
 
 interface Registration {
-  predicate: ShortcutPredicate
+  actionId: string
   handler: ShortcutHandler
 }
 
@@ -31,21 +30,21 @@ interface Registration {
 const registry = new Map<string, Registration[]>()
 
 /**
- * Register a keyboard shortcut scoped to an extension. The shortcut only
- * fires via dispatchExtensionShortcut when `getActiveExtension() === extensionId`.
+ * Register a handler for an extension action. It only fires via
+ * dispatchExtensionShortcut when `getActiveExtension() === extensionId`.
  *
  * Returns an Unregister function — call it from onDestroy / the component's
  * cleanup to avoid stale handlers piling up across mount/unmount cycles.
  *
- * Multiple shortcuts per extension are supported; they're evaluated in
+ * Multiple registrations per extension are supported; they're evaluated in
  * registration order, first match wins.
  */
 export function registerExtensionShortcut(
   extensionId: string,
-  predicate: ShortcutPredicate,
+  actionId: string,
   handler: ShortcutHandler,
 ): Unregister {
-  const reg: Registration = { predicate, handler }
+  const reg: Registration = { actionId, handler }
   const existing = registry.get(extensionId)
   if (existing) {
     existing.push(reg)
@@ -79,7 +78,7 @@ export function dispatchExtensionShortcut(e: KeyboardEvent): boolean {
   const list = registry.get(ext)
   if (!list) return false
   for (const reg of list) {
-    if (reg.predicate(e)) {
+    if (matches(reg.actionId, e)) {
       reg.handler(e)
       return true
     }

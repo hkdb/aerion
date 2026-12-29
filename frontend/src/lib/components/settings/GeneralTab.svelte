@@ -6,7 +6,9 @@
   import Switch from '$lib/components/ui/switch/Switch.svelte'
   import { _, setLocale } from '$lib/i18n'
   import { supportedLocales } from '$lib/i18n'
-  import { getIsDarkActive } from '$lib/stores/theme.svelte'
+  import { getIsDarkActive, SYSTEM_PAIRS, isCustomSystemMode, makeCustomSystemMode, parseCustomSystemMode } from '$lib/stores/theme.svelte'
+  import type { ThemeMode } from '$lib/stores/settings.svelte'
+  import { getCustomThemes } from '$lib/stores/customThemes.svelte'
 
   interface Props {
     markAsReadDelaySeconds: number
@@ -83,9 +85,18 @@
     nativeTitleBar ? 'native' : showTitleBar ? 'aerion' : 'disable'
   )
 
-  // Theme mode options
-  const themeModeOptions = $derived([
+  // Theme mode options: System entries, then light palettes, then dark palettes.
+  // The light/dark lists double as the sub-pickers for System (Custom).
+  const systemThemeOptions = $derived([
     { value: 'system', label: $_('settingsGeneral.themeSystem') },
+    { value: 'system-balanced', label: $_('settingsGeneral.themeSystemBalanced') },
+    { value: 'system-adwaita', label: $_('settingsGeneral.themeSystemAdwaita') },
+    { value: 'system-breeze', label: $_('settingsGeneral.themeSystemBreeze') },
+    { value: 'system-solarized', label: $_('settingsGeneral.themeSystemSolarized') },
+    { value: 'system-yaru', label: $_('settingsGeneral.themeSystemYaru') },
+    { value: 'system-custom', label: $_('settingsGeneral.themeSystemCustom') },
+  ])
+  const lightThemeOptions = $derived([
     { value: 'light', label: $_('settingsGeneral.themeLight') },
     { value: 'light-blue', label: $_('settingsGeneral.themeLightBlue') },
     { value: 'light-orange', label: $_('settingsGeneral.themeLightOrange') },
@@ -96,8 +107,12 @@
     { value: 'github-light', label: 'GitHub (Light)' },
     { value: 'nord-light', label: 'Nord (Light)' },
     { value: 'pop-light', label: 'Pop! (Light)' },
+    { value: 'solarized-light', label: 'Solarized (Light)' },
     { value: 'vs-code-light', label: 'VS Code (Light)' },
     { value: 'yaru-light', label: 'Yaru (Light)' },
+    ...customThemeOptions('light'),
+  ])
+  const darkThemeOptions = $derived([
     { value: 'dark', label: $_('settingsGeneral.themeDark') },
     { value: 'dark-gray', label: $_('settingsGeneral.themeDarkGray') },
     { value: 'dark-balanced', label: $_('settingsGeneral.themeDarkBalanced') },
@@ -111,10 +126,26 @@
     { value: 'github-soft-dark', label: 'GitHub (Soft Dark)' },
     { value: 'nord-dark', label: 'Nord (Dark)' },
     { value: 'pop-dark', label: 'Pop! (Dark)' },
+    { value: 'solarized-dark', label: 'Solarized (Dark)' },
     { value: 'tokyo-night', label: 'Tokyo Night' },
     { value: 'vs-code-dark', label: 'VS Code (Dark)' },
     { value: 'yaru-dark', label: 'Yaru (Dark)' },
+    ...customThemeOptions('dark'),
   ])
+  const themeModeOptions = $derived([...systemThemeOptions, ...lightThemeOptions, ...darkThemeOptions])
+
+  // User theme files (<config>/themes/*.css) join the list of their scheme,
+  // labelled by file name; the backend has already validated and sorted them.
+  function customThemeOptions(scheme: 'light' | 'dark') {
+    return getCustomThemes()
+      .filter(t => t.scheme === scheme)
+      .map(t => ({ value: t.id, label: t.name }))
+  }
+
+  // System (Custom) is stored as `system:<light>:<dark>`; the main picker shows
+  // it as the single 'system-custom' entry and the two sub-pickers edit the pair.
+  const pickerValue = $derived(isCustomSystemMode(themeMode) ? 'system-custom' : themeMode)
+  const customPair = $derived(parseCustomSystemMode(themeMode) ?? { light: 'light' as ThemeMode, dark: 'dark' as ThemeMode })
 
   function getDensityLabel(value: string): string {
     return densityOptions.find(opt => opt.value === value)?.label || value
@@ -135,8 +166,29 @@
   }
 
   function handleThemeChange(value: string) {
+    if (value === 'system-custom') {
+      // Seed the pair from the current fixed System variant when there is one.
+      const seed = SYSTEM_PAIRS[themeMode as ThemeMode] ?? customPair
+      value = makeCustomSystemMode(seed.light, seed.dark)
+    }
     themeMode = value
     onThemeChange?.(value)
+  }
+
+  function handleCustomLightChange(value: string) {
+    handleThemeChange(makeCustomSystemMode(value as ThemeMode, customPair.dark))
+  }
+
+  function handleCustomDarkChange(value: string) {
+    handleThemeChange(makeCustomSystemMode(customPair.light, value as ThemeMode))
+  }
+
+  function getLightThemeLabel(value: string): string {
+    return lightThemeOptions.find(opt => opt.value === value)?.label || value
+  }
+
+  function getDarkThemeLabel(value: string): string {
+    return darkThemeOptions.find(opt => opt.value === value)?.label || value
   }
 
   function handleTitleBarChange(value: string) {
@@ -245,10 +297,10 @@
 
     <div class="space-y-2">
       <Label>{$_('settingsGeneral.theme')}</Label>
-      <Select.Root value={themeMode} onValueChange={handleThemeChange}>
+      <Select.Root value={pickerValue} onValueChange={handleThemeChange}>
         <Select.Trigger>
           <Select.Value placeholder={$_('settingsGeneral.selectTheme')}>
-            {getThemeModeLabel(themeMode)}
+            {getThemeModeLabel(pickerValue)}
           </Select.Value>
         </Select.Trigger>
         <Select.Content>
@@ -260,6 +312,37 @@
       <p class="text-xs text-muted-foreground">
         {$_('settingsGeneral.themeHelp')}
       </p>
+      {#if isCustomSystemMode(themeMode)}
+        <!-- System (Custom): the light and dark halves of the pair, side by side -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pl-4 pt-1">
+          <div class="space-y-2">
+            <Label>{$_('settingsGeneral.themeCustomLight')}</Label>
+            <Select.Root value={customPair.light} onValueChange={handleCustomLightChange}>
+              <Select.Trigger>
+                <Select.Value>{getLightThemeLabel(customPair.light)}</Select.Value>
+              </Select.Trigger>
+              <Select.Content>
+                {#each lightThemeOptions as opt (opt.value)}
+                  <Select.Item value={opt.value} label={opt.label} />
+                {/each}
+              </Select.Content>
+            </Select.Root>
+          </div>
+          <div class="space-y-2">
+            <Label>{$_('settingsGeneral.themeCustomDark')}</Label>
+            <Select.Root value={customPair.dark} onValueChange={handleCustomDarkChange}>
+              <Select.Trigger>
+                <Select.Value>{getDarkThemeLabel(customPair.dark)}</Select.Value>
+              </Select.Trigger>
+              <Select.Content>
+                {#each darkThemeOptions as opt (opt.value)}
+                  <Select.Item value={opt.value} label={opt.label} />
+                {/each}
+              </Select.Content>
+            </Select.Root>
+          </div>
+        </div>
+      {/if}
     </div>
 
     <!-- Dark mail content — only relevant when a dark theme is active -->

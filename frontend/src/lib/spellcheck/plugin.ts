@@ -11,6 +11,8 @@ import type { Node as PMNode } from '@tiptap/pm/model'
 import { spellcheck } from './client'
 import { spellMenu } from './menu.svelte'
 import { addCustomWord } from './settings'
+import { bindings } from '$lib/keyboard/keymap'
+import { toProseMirror } from '$lib/keyboard/chord'
 
 const spellcheckKey = new PluginKey<DecorationSet>('spellcheck')
 
@@ -143,18 +145,23 @@ const DEBOUNCE_MS = 400
 export const Spellcheck = Extension.create({
   name: 'spellcheck',
   addKeyboardShortcuts() {
-    return {
-      // F7 (Word-style): open the suggestion menu for the misspelling nearest
-      // the cursor, keyboard-navigable, returning the caret afterward.
-      F7: () => {
-        const view = this.editor.view
-        const range = nearestMisspelling(view)
-        if (!range) return true
-        const coords = view.coordsAtPos(range.from)
-        openSpellMenu(view, range, { x: coords.left, y: coords.bottom }, true)
-        return true
-      },
+    // Default F7 (Word-style), remappable as editor.spellcheck_suggest: open
+    // the suggestion menu for the misspelling nearest the cursor,
+    // keyboard-navigable, returning the caret afterward.
+    const suggest = () => {
+      const view = this.editor.view
+      const range = nearestMisspelling(view)
+      if (!range) return true
+      const coords = view.coordsAtPos(range.from)
+      openSpellMenu(view, range, { x: coords.left, y: coords.bottom }, true)
+      return true
     }
+    const shortcuts: Record<string, () => boolean> = {}
+    for (const chord of bindings('editor.spellcheck_suggest')) {
+      const pm = toProseMirror(chord)
+      if (pm) shortcuts[pm] = suggest
+    }
+    return shortcuts
   },
   addProseMirrorPlugins() {
     return [

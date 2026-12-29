@@ -70,13 +70,14 @@ Although Linux is a first-class citizen here, it also works on:
 - Basic Local and IMAP Search
 - Notification that brings focus to the e-mail when clicked
 - Auto-Sync when system wakes from suspend
-- Multiple color themes (More to come...)
+- Multiple color themes, plus your own from a [custom themes](docs/THEMES.md)
 - PGP & S/MIME support
 - 1st party extension system with the following shipped:
     - Calendar (ALPHA) - Disabled by Default
     - Contacts (ALPHA) - Disabled by Default
 - Custom oAuth2 support for generic IMAP, SMTP, CarDAV, and CalDAV (Tested w/ [Stalwart](https://stalw.art))
 - [Keyboard Shortcuts](docs/KEYBOARD_SHORTCUTS.md)
+- Command Launcher - One box (Ctrl+Shift+P) to jump to accounts and folders, open Settings, and search every folder of every account
 
 
 ### 🚀 Installation
@@ -108,7 +109,10 @@ Aerion is CASA Tier 2 Certified by Google's preferred [authorized assessor](http
 - 2026-04-16 ~ CASA Tier 2 Certified
 - 2025-04-25 ~ Google Verified
 - 2026-06-22 ~ Extension System + Contacts + Calendar (ALPHA)
-
+- 2026-12-23 ~ Customizable shortcut keys
+- 2026-12-24 ~ Custom themes support
+- 2026-12-24 ~ Command launcher (Jump to different accounts, folders, settings, and search all accounts)
+ 
 
 ### 🧑🏻‍💻 Roadmap
 ---
@@ -120,7 +124,6 @@ Confirmed future features:
 
 Potential features in the future:
 
-- Customizable shortcut keys
 - Advance Search
 - AI Assisted Composition (Ollama)
 
@@ -1012,6 +1015,19 @@ Special thanks to translation contributors for making Aerion more accessible:
       </a><br>
       <sub>Deutsch (de)</sub><br>
       <sup><small><em>reviewer</em></small></sup>
+    </td>
+  </tr>
+</table>
+
+<table align="left">
+  <tr>
+    <td align="center" width="180">
+      <a href="https://github.com/GonzaloRiera">
+        <img src="https://github.com/GonzaloRiera.png" width="80"><br>
+        <sub><b>GonzaloRiera</b></sub>
+      </a><br>
+      <sub>Español (es)</sub><br>
+      <sub>&nbsp;</sub>
     </td>
   </tr>
 </table>

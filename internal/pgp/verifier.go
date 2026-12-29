@@ -355,4 +355,3 @@ func extractHeaderValue(headers []byte, name string) string {
 func extractHeader(headers []byte, name string) string {
 	return extractHeaderValue(headers, name)
 }
-

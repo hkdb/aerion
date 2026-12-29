@@ -10,6 +10,7 @@ import (
 
 	"github.com/hkdb/aerion/internal/database"
 	"github.com/hkdb/aerion/internal/logging"
+	"github.com/hkdb/aerion/internal/themes"
 	"github.com/rs/zerolog"
 	_ "modernc.org/sqlite"
 )
@@ -87,6 +88,12 @@ const DefaultMessageListSortOrder = SortOrderNewest
 // Theme mode values
 const (
 	ThemeModeSystem              = "system"
+	ThemeModeSystemBalanced      = "system-balanced"      // OS light/dark → Balanced pair
+	ThemeModeSystemAdwaita       = "system-adwaita"       // OS light/dark → Adwaita pair
+	ThemeModeSystemBreeze        = "system-breeze"        // OS light/dark → Breeze pair
+	ThemeModeSystemYaru          = "system-yaru"          // OS light/dark → Yaru pair
+	ThemeModeSystemSolarized     = "system-solarized"     // OS light/dark → Solarized pair
+	ThemeModeSystemCustomPrefix  = "system:"              // OS light/dark → user pair, "system:<light>:<dark>"
 	ThemeModeLight               = "light"                // Default light purple
 	ThemeModeLightBlue           = "light-blue"           // New
 	ThemeModeLightOrange         = "light-orange"         // New
@@ -111,6 +118,8 @@ const (
 	ThemeModeNordDark            = "nord-dark"            // Nord Dark
 	ThemeModePopLight            = "pop-light"            // Pop! Light
 	ThemeModePopDark             = "pop-dark"             // Pop! Dark
+	ThemeModeSolarizedLight      = "solarized-light"      // Solarized Light
+	ThemeModeSolarizedDark       = "solarized-dark"       // Solarized Dark
 	ThemeModeYaruLight           = "yaru-light"           // Yaru Light
 	ThemeModeYaruDark            = "yaru-dark"            // Yaru Dark
 	ThemeModeVSCodeLight         = "vs-code-light"        // VS Code Light
@@ -519,19 +528,67 @@ func (s *Store) GetThemeMode() (string, error) {
 	return value, nil
 }
 
-// SetThemeMode sets the theme mode
-func (s *Store) SetThemeMode(mode string) error {
+// isKnownThemeMode reports whether mode is one of the registered theme ids
+// (fixed System variants included).
+func isKnownThemeMode(mode string) bool {
 	switch mode {
-	case ThemeModeSystem, ThemeModeLight, ThemeModeLightBlue, ThemeModeLightOrange, ThemeModeLightBalanced,
+	case ThemeModeSystem, ThemeModeSystemBalanced, ThemeModeSystemAdwaita, ThemeModeSystemBreeze, ThemeModeSystemYaru, ThemeModeSystemSolarized,
+		ThemeModeLight, ThemeModeLightBlue, ThemeModeLightOrange, ThemeModeLightBalanced,
 		ThemeModeAdwaitaLight, ThemeModeBreezeLight,
 		ThemeModeDark, ThemeModeDarkGray, ThemeModeDarkBalanced, ThemeModeAdwaitaDark, ThemeModeBreezeDark,
 		ThemeModeCatppuccinLatte, ThemeModeCatppuccinFrappe, ThemeModeCatppuccinMacchiato, ThemeModeCatppuccinMocha,
 		ThemeModeDracula, ThemeModeGithubLight, ThemeModeGithubDark, ThemeModeGithubSoftDark, ThemeModeTokyoNight,
 		ThemeModeNordLight, ThemeModeNordDark, ThemeModePopLight, ThemeModePopDark,
+		ThemeModeSolarizedLight, ThemeModeSolarizedDark,
 		ThemeModeVSCodeLight, ThemeModeVSCodeDark, ThemeModeYaruLight, ThemeModeYaruDark:
+		return true
+	default:
+		return false
+	}
+}
+
+// isCustomSystemMode reports whether mode is a System (Custom) value,
+// "system:<light>:<dark>", with both halves concrete non-System theme ids
+// (built-in or user theme files; "custom/<name>" contains no colon).
+func isCustomSystemMode(mode string) bool {
+	if !strings.HasPrefix(mode, ThemeModeSystemCustomPrefix) {
+		return false
+	}
+	parts := strings.Split(mode, ":")
+	if len(parts) != 3 {
+		return false
+	}
+	for _, id := range parts[1:] {
+		if !isConcreteThemeMode(id) || strings.HasPrefix(id, ThemeModeSystem) {
+			return false
+		}
+	}
+	return true
+}
+
+// IsValidThemeMode reports whether mode is a registered theme id, a user
+// theme file id ("custom/<name>"), a fixed System variant, or a well-formed
+// System (Custom) pair. Shared by the persisting setter and the
+// non-persisting preview broadcast.
+func IsValidThemeMode(mode string) bool {
+	return isConcreteThemeMode(mode) || isCustomSystemMode(mode)
+}
+
+// isConcreteThemeMode accepts anything that resolves to one palette: a
+// built-in id, a fixed System variant, or a user theme file. User theme ids
+// are validated by shape only; a file that is missing at the time simply
+// renders the built-in default until it appears.
+func isConcreteThemeMode(mode string) bool {
+	return isKnownThemeMode(mode) || themes.IsCustomID(mode)
+}
+
+// SetThemeMode sets the theme mode
+func (s *Store) SetThemeMode(mode string) error {
+	switch {
+	case IsValidThemeMode(mode):
 		return s.Set(KeyThemeMode, mode)
 	default:
-		return fmt.Errorf("invalid theme mode: %s (must be 'system', 'light', 'light-blue', 'light-orange', 'light-balanced', 'adwaita-light', 'breeze-light', 'dark', 'dark-gray', 'dark-balanced', 'adwaita-dark', 'breeze-dark', 'catppuccin-latte', 'catppuccin-frappe', 'catppuccin-macchiato', 'catppuccin-mocha', 'dracula', 'github-light', 'github-dark', 'github-soft-dark', 'tokyo-night', 'nord-light', 'nord-dark', 'pop-light', 'pop-dark', 'vs-code-light', 'vs-code-dark', 'yaru-light', or 'yaru-dark')", mode)
+		return fmt.Errorf("invalid theme mode: %s (must be 'system:<light>:<dark>', 'system', 'system-balanced', 'system-adwaita', 'system-breeze', 'system-yaru', 'system-solarized', 'light', 'light-blue', 'light-orange', 'light-balanced', 'adwaita-light', 'breeze-light', 'dark', 'dark-gray', 'dark-balanced', 'adwaita-dark', 'breeze-dark', 'catppuccin-latte', 'catppuccin-frappe', 'catppuccin-macchiato', 'catppuccin-mocha', 'dracula', 'github-light', 'github-dark', 'github-soft-dark', 'tokyo-night', 'nord-light', 'nord-dark', 'pop-light', 'pop-dark', 'solarized-light', 'solarized-dark', 'vs-code-light', 'vs-code-dark', 'yaru-light', or 'yaru-dark')", mode)
 	}
 }
 

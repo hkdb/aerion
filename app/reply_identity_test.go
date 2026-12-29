@@ -9,7 +9,9 @@ import (
 
 // TestSelectReplyFromIdentity verifies the reply/forward From selection prefers
 // the identity the original message was addressed to (To/Cc/Bcc), then the
-// default identity, then the first — the fix for #325.
+// identity that sent it (replying to your own alias mail must not fall back to
+// the default address), then the default identity, then the first — #325 and
+// the alias-leak fix.
 func TestSelectReplyFromIdentity(t *testing.T) {
 	def := &account.Identity{Email: "me@x.com", IsDefault: true}
 	alias := &account.Identity{Email: "alias@x.com"}

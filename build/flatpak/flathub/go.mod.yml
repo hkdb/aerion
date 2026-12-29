@@ -7,6 +7,11 @@
   strip-components: 4
   type: archive
   url: https://proxy.golang.org/git.sr.ht/~jackmordaunt/go-toast/v2/@v/v2.0.3.zip
+- dest: vendor/github.com/BurntSushi/toml
+  sha256: 01f03d6c3f4bfee108bda3202407b54ac0c295b8302a1315512f12ac05011fd8
+  strip-components: 3
+  type: archive
+  url: https://proxy.golang.org/github.com/!burnt!sushi/toml/@v/v1.6.0.zip
 - dest: vendor/github.com/Microsoft/go-winio
   sha256: cd007bdb877a578efde2780bf5dd2f57dd557b5b08c3614597b820d0369ebb0f
   strip-components: 3
@@ -47,6 +52,11 @@
   strip-components: 3
   type: archive
   url: https://proxy.golang.org/github.com/emersion/go-webdav/@v/v0.7.0.zip
+- dest: vendor/github.com/fsnotify/fsnotify
+  sha256: 94e64824b23591b7aa504e3321d5ec3f57de88f4d49882eaefbbf6820dab746e
+  strip-components: 3
+  type: archive
+  url: https://proxy.golang.org/github.com/fsnotify/fsnotify/@v/v1.9.0.zip
 - dest: vendor/github.com/godbus/dbus/v5
   sha256: 5c6f37c725a481fb0f1e7866ae273429525d8cc6a6cace87da28e53370f5596a
   strip-components: 4

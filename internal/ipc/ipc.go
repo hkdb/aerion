@@ -68,6 +68,10 @@ type Server interface {
 type Client interface {
 	// Connect establishes a connection to the server.
 	// The token is sent as part of the authentication handshake.
+	// ctx governs the connection's lifetime: the read loop that delivers
+	// server messages to the OnMessage handler stops when ctx is cancelled,
+	// so pass a long-lived context, not a connect timeout (dialing and
+	// authentication have their own ConnectTimeout / AuthTimeout).
 	Connect(ctx context.Context, token string) error
 
 	// Close gracefully closes the connection.

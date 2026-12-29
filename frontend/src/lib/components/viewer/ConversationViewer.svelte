@@ -13,6 +13,7 @@
   import EmailBody, { type PrintableBody } from './EmailBody.svelte'
   import { toasts } from '$lib/stores/toast'
   import { setFocusedPane, isInputElement, isComposerOpen } from '$lib/stores/keyboard.svelte'
+  import { matches } from '$lib/keyboard/keymap'
   import { ConfirmDialog } from '$lib/components/ui/confirm-dialog'
   import MessageContextMenu from '$lib/components/common/MessageContextMenu.svelte'
   import { _ } from '$lib/i18n'
@@ -303,14 +304,16 @@
       // Only handle if viewer pane is focused
       if (!isFocused) return
 
-      // Handle Tab for message navigation. preventDefault is called only when
-      // we actually navigate, so at the first/last boundary native Tab passes
-      // through and the user can leave the viewer normally.
-      if (e.key === 'Tab' && conversation?.messages) {
+      // Message navigation (Tab / Shift+Tab by default). preventDefault is
+      // called only when we actually navigate, so at the first/last boundary
+      // the native key passes through and the user can leave the viewer.
+      const nextMessage = matches('viewer.next_message', e)
+      const prevMessage = !nextMessage && matches('viewer.prev_message', e)
+      if ((nextMessage || prevMessage) && conversation?.messages) {
         const messageIds = conversation.messages.map(m => m.id)
         const currentIndex = focusedMessageId ? messageIds.indexOf(focusedMessageId) : -1
 
-        if (e.shiftKey) {
+        if (prevMessage) {
           if (currentIndex > 0) {
             e.preventDefault()
             focusedMessageId = messageIds[currentIndex - 1]
@@ -338,7 +341,7 @@
       // Handle delete for focused message. Guard against the composer-mount
       // focus race (a keystroke fired between Reply click and TipTap focus)
       // and against any input/contenteditable having focus.
-      if (focusedMessageId && (e.key === 'Delete' || e.key === 'Backspace')) {
+      if (focusedMessageId && matches('viewer.delete', e)) {
         if (isComposerOpen()) return
         if (isInputElement(e.target) || isInputElement(document.activeElement)) return
         e.preventDefault()

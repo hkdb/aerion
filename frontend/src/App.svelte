@@ -2,7 +2,7 @@
   // Load offline icon data before anything else
   import './lib/iconify-offline'
 
-  import { onMount, untrack } from 'svelte'
+  import { onMount, tick, untrack } from 'svelte'
   import TitleBar from './lib/components/common/TitleBar.svelte'
   import Sidebar from './lib/components/sidebar/Sidebar.svelte'
   import MessageList from './lib/components/list/MessageList.svelte'
@@ -13,6 +13,7 @@
   import TermsDialog from './lib/components/TermsDialog.svelte'
   import OAuthMissingDialog from './lib/components/OAuthMissingDialog.svelte'
   import WhatsNewDialog from './lib/components/WhatsNewDialog.svelte'
+  import KeybindingsProblemsDialog from './lib/components/KeybindingsProblemsDialog.svelte'
   import CertificateDialog from './lib/components/settings/CertificateDialog.svelte'
   import ExtensionSettingsDialog from './lib/components/settings/ExtensionSettingsDialog.svelte'
   import ExtensionRail from './lib/components/rail/ExtensionRail.svelte'
@@ -20,12 +21,15 @@
   import CalendarPane from '$extensions/calendar/frontend/components/CalendarPane.svelte'
   import { refreshExtensionRegistry, getRailTabs } from '$lib/stores/extensionRegistry.svelte'
   import { KEY } from '$lib/keyboard/shortcuts'
+  import { matches, resolveAction, getKeymapProblems, getKeymapPath, type KeymapProblem } from '$lib/keyboard/keymap'
   import * as AlertDialog from '$lib/components/ui/alert-dialog'
   import { accountStore } from '$lib/stores/accounts.svelte'
   import { addToast } from '$lib/stores/toast'
   import { loadSettings, getThemeMode, getShowTitleBar, getNativeTitleBar, getComposerMode, getMailtoMode } from '$lib/stores/settings.svelte'
   import { loadImageAllowlist } from '$lib/stores/imageAllowlist.svelte'
   import { initTheme, applyThemeFromMode, handleSystemThemeEvent, handleMediaQueryChange } from '$lib/stores/theme.svelte'
+  import { isLauncherOpen, toggleLauncher } from '$lib/stores/launcher.svelte'
+  import CommandLauncher from './lib/components/launcher/CommandLauncher.svelte'
   import { loadUIState, saveUIState, paneConstraints, getActiveExtension, setActiveExtension } from '$lib/stores/uiState.svelte'
   import { setPendingDeepLink } from '$lib/stores/extensionDeepLink.svelte'
   import {
@@ -43,13 +47,13 @@
   import { dispatchExtensionShortcut } from '$lib/stores/extensionShortcuts.svelte'
   import { initLayout, getLayoutMode, getResponsiveView, showViewer, hideViewer, showSidebar, hideSidebar, isResponsive } from '$lib/stores/layout.svelte'
   // @ts-ignore - wailsjs path
-  import { PrepareReply, GetPendingMailto, GetDraft, MarkAsRead, MarkAsUnread, Star, Unstar, Archive, MarkAsSpam, MarkAsNotSpam, Undo, GetTermsAccepted, SetTermsAccepted, RefreshWindowConstraints, AcceptCertificate, GetStartHiddenActive, CloseWindow, QuitApp, OpenComposerWindow, GetSystemTheme, NotifyStartupComplete, GetOAuthBuildStatus, GetOAuthWarningDisabled, SetOAuthWarningDisabled, GetLastSeenVersion, SetLastSeenVersion, GetAppInfo } from '../wailsjs/go/app/App.js'
+  import { PrepareReply, GetPendingMailto, GetDraft, MarkAsRead, MarkAsUnread, Star, Unstar, Archive, MarkAsSpam, MarkAsNotSpam, Undo, GetTermsAccepted, SetTermsAccepted, RefreshWindowConstraints, AcceptCertificate, GetStartHiddenActive, CloseWindow, QuitApp, OpenComposerWindow, GetSystemTheme, NotifyStartupComplete, GetOAuthBuildStatus, GetOAuthWarningDisabled, SetOAuthWarningDisabled, GetLastSeenVersion, SetLastSeenVersion, GetAppInfo, TakeCustomThemeRejections } from '../wailsjs/go/app/App.js'
   // @ts-ignore - wailsjs path
   import { smtp, folder, certificate } from '../wailsjs/go/models'
   // @ts-ignore - wailsjs runtime
   import { WindowShow, WindowHide, EventsOn } from '../wailsjs/runtime/runtime'
   import { _ } from '$lib/i18n'
-  import { logger } from '$lib/logger' // TEMP: keypress-gate audit — remove in the fix commit
+  import { logger } from '$lib/logger'
 
   // Component refs for keyboard navigation. Plain `let` (not $state) is
   // intentional: svelte-check warns "Changing its value will not correctly
@@ -160,6 +164,11 @@
   let whatsNewVersion = $state('')
   let pendingWhatsNew = $state(false)
 
+  // keybindings.toml problem report (once per launch, nothing persisted)
+  let showKeybindingsDialog = $state(false)
+  let pendingKeybindingsProblems = $state(false)
+  let keybindingsProblems = $state<readonly KeymapProblem[]>([])
+
   // Certificate TOFU state (for background sync cert errors)
   let showCertDialog = $state(false)
   let pendingCertificate = $state<certificate.CertificateInfo | null>(null)
@@ -215,7 +224,7 @@
     showWhatsNewDialog = false
   }
 
-  // Reactive sequencing: Terms → OAuth warning → What's New.
+  // Reactive sequencing: Terms → OAuth warning → keybindings problems → What's New.
   // Each gates on the previous being closed so users see them one at a
   // time, never stacked.
   $effect(() => {
@@ -226,7 +235,14 @@
   })
 
   $effect(() => {
-    if (!showTermsDialog && !showOAuthMissingDialog && pendingWhatsNew && !showWhatsNewDialog) {
+    if (!showTermsDialog && !showOAuthMissingDialog && pendingKeybindingsProblems && !showKeybindingsDialog) {
+      showKeybindingsDialog = true
+      pendingKeybindingsProblems = false
+    }
+  })
+
+  $effect(() => {
+    if (!showTermsDialog && !showOAuthMissingDialog && !showKeybindingsDialog && !pendingKeybindingsProblems && pendingWhatsNew && !showWhatsNewDialog) {
       showWhatsNewDialog = true
       pendingWhatsNew = false
     }
@@ -291,43 +307,66 @@
     return searchTree(acc.folders)
   }
 
+  // Jump to a conversation anywhere: switch the rail to mail, select its
+  // folder, open it, highlight it in the list, persist. Used by notification
+  // clicks and by the command launcher.
+  async function navigateToConversation(accountId: string, folderId: string, threadId: string) {
+    const folderInfo = findFolderById(accountId, folderId)
+
+    // Switch the rail back to mail in case the user was on an extension
+    // tab — without this the message-list state below would update but
+    // stay hidden behind the extension pane.
+    setActiveExtension('mail')
+
+    // Navigate to the folder. An inbox highlights under Unified Inbox (where
+    // notifications land); any other folder highlights in the account tree,
+    // which also needs the account store's selection kept in step.
+    const folderType = folderInfo?.type || 'inbox'
+    selectedAccountId = accountId
+    selectedFolderId = folderId
+    selectedFolderName = folderInfo?.name || 'Inbox'
+    selectedFolderType = folderType
+    selectionSource = folderType === 'inbox' ? 'unified' : 'account'
+    if (selectionSource === 'account') {
+      accountStore.selectFolder(accountId, folderId, folderInfo?.path || '', folderInfo?.name || '')
+    }
+
+    // Select the conversation
+    selectedThreadId = threadId
+    selectedConversationAccountId = accountId
+    selectedConversationFolderId = folderId
+
+    // Make the target visible in the sidebar: inboxes live under Unified
+    // Inbox, anything else in the account tree (which expands as needed).
+    if (selectionSource === 'unified') {
+      void sidebarRef?.revealUnifiedAccount(folderId)
+    }
+    if (selectionSource === 'account') {
+      void sidebarRef?.revealFolder(accountId, folderId)
+    }
+
+    saveUIState({
+      selectedAccountId: accountId,
+      selectedFolderId: folderId,
+      selectedFolderName: folderInfo?.name || 'Inbox',
+      selectedFolderType: folderType,
+      selectedThreadId: threadId,
+      selectedConversationAccountId: accountId,
+      selectedConversationFolderId: folderId,
+    })
+
+    // Highlight the thread in the message list only after the new folder
+    // props have flushed: a folder change has then already started its load,
+    // so the list parks the request and resolves it against the new rows
+    // instead of matching a same-id row in the list that is about to go.
+    await tick()
+    messageListRef?.selectThread(threadId)
+  }
+
   onMount(async () => {
     // Listen for notification click events from backend
     EventsOn('notification:clicked', (data: { accountId: string; folderId: string; threadId: string }) => {
-      // Find folder info for display
-      const folderInfo = findFolderById(data.accountId, data.folderId)
-
-      // Switch the rail back to mail in case the user was on an extension
-      // tab when the notification fired — without this the message-list
-      // state below would update but stay hidden behind the extension pane.
-      setActiveExtension('mail')
-
-      // Navigate to the folder (use 'unified' source to highlight under Unified Inbox)
-      selectedAccountId = data.accountId
-      selectedFolderId = data.folderId
-      selectedFolderName = folderInfo?.name || 'Inbox'
-      selectedFolderType = folderInfo?.type || 'inbox'
-      selectionSource = 'unified'
-
-      // Select the conversation
-      selectedThreadId = data.threadId
-      selectedConversationAccountId = data.accountId
-      selectedConversationFolderId = data.folderId
-
-      // Highlight the thread in the message list. The list keeps the request
-      // pending until its folder load lands, so no timing assumption here.
-      messageListRef?.selectThread(data.threadId)
-
-      // Persist state
-      saveUIState({
-        selectedAccountId: data.accountId,
-        selectedFolderId: data.folderId,
-        selectedFolderName: folderInfo?.name || 'Inbox',
-        selectedFolderType: folderInfo?.type || 'inbox',
-        selectedThreadId: data.threadId,
-        selectedConversationAccountId: data.accountId,
-        selectedConversationFolderId: data.folderId,
-      })
+      navigateToConversation(data.accountId, data.folderId, data.threadId)
     })
 
     // Generic extension-routed notification clicks. The host switches the
@@ -445,6 +484,16 @@
       console.error('Failed to check What\'s New state:', err)
     }
 
+    // keybindings.toml was loaded in main.ts before mount; report anything
+    // it could not use (defaults stay in force for those actions).
+    keybindingsProblems = getKeymapProblems()
+    if (keybindingsProblems.length > 0) {
+      for (const p of keybindingsProblems) {
+        logger.warn(`keybindings.toml: [${p.section}] ${p.key} ${p.kind} ${p.detail}${p.other ? ' (' + p.other + ' keeps it)' : ''}`)
+      }
+      pendingKeybindingsProblems = true
+    }
+
     // Load persisted UI state
     const uiState = await loadUIState()
 
@@ -483,6 +532,21 @@
     EventsOn('theme:system-preference', (newTheme: string) => {
       handleSystemThemeEvent(newTheme)
     })
+
+    // A user theme file failed validation (docs/THEMES.md). Surface it: the
+    // default log level hides the warning and a silent rejection is undebuggable.
+    const toastThemeRejection = (r: { file: string; reason: string }) => {
+      addToast({
+        type: 'error',
+        message: $_('toast.customThemeRejected', { values: { file: r.file, reason: r.reason } }),
+      })
+    }
+    EventsOn('theme:custom-theme-rejected', toastThemeRejection)
+    // Files that were already broken when Aerion started were scanned before
+    // this listener existed; fetch them once so they are not silently missing.
+    TakeCustomThemeRejections()
+      .then((list) => (list ?? []).forEach(toastThemeRejection))
+      .catch(() => { /* log already has them */ })
 
     // Listen for system theme changes via matchMedia (fallback when portal unavailable)
     const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)')
@@ -545,6 +609,10 @@
     folderName: string,
     folderType: string
   ) {
+    // The account tree draws its highlight from the account store's selected
+    // folder (the sidebar's own handler sets it); keep it in step for jumps
+    // that originate here (launcher, notifications, restored state).
+    accountStore.selectFolder(accountId, folderId, folderPath, folderName)
     selectedAccountId = accountId
     selectedFolderId = folderId
     selectedFolderName = folderName
@@ -856,7 +924,52 @@
     }
   }
 
-  // Global keyboard shortcut handler
+  // Scopes the keymap resolves against in the main window: `global` always;
+  // `mail` and the focused pane's scope only while Mail is the active rail
+  // pane (extension panes handle their own keys and must not trigger hidden
+  // mail actions).
+  function activeKeymapScopes(focusedPane: FocusablePane): string[] {
+    if (getActiveExtension() !== 'mail') return ['global']
+    const pane = focusedPane === 'messageList' ? 'list' : focusedPane
+    return ['global', 'mail', pane]
+  }
+
+  // Ctrl+Tab / Ctrl+` cycle through rail items: Mail + enabled extensions.
+  // (Ctrl+Shift+Tab is intercepted by webkit2gtk before the keydown event
+  // reaches us, so backward defaults to Ctrl+`.)
+  function cycleRail(step: 1 | -1) {
+    const tabs = getRailTabs()
+    const order = ['mail', ...tabs.map(t => t.extensionId)]
+    if (order.length <= 1) return // only Mail — nothing to cycle
+    const idx = order.indexOf(getActiveExtension())
+    setActiveExtension(order[(idx + step + order.length) % order.length])
+  }
+
+  // Enter/Space on a DOM-focused button: let the button handle it only when
+  // it lives in the focused pane; otherwise the pane action below wins.
+  // Returns true when the button should keep the key.
+  function buttonOwnsKey(e: KeyboardEvent, focusedPane: FocusablePane): boolean {
+    if (document.activeElement?.tagName !== 'BUTTON') return false
+    const btn = document.activeElement as HTMLElement
+    const inMessageList = btn.closest('[data-pane="messageList"]')
+    const inViewer = btn.closest('[data-pane="viewer"]')
+    if ((focusedPane === 'messageList' && inMessageList) || (focusedPane === 'viewer' && inViewer)) {
+      return true
+    }
+    e.preventDefault()
+    return false
+  }
+
+  // Ids of the keyboard-focused or checked messages — the target set every
+  // bulk action (read/unread, archive, spam, star, trash) uses.
+  function actionTargetIds(): string[] {
+    if (messageListRef?.hasCheckedMessages()) return messageListRef.getCheckedMessageIds()
+    return messageListRef?.getSelectedMessageIds() ?? []
+  }
+
+  // Global keyboard shortcut handler. Key → action resolution goes through
+  // the user-configurable keymap (keybindings.toml); this function only
+  // decides WHEN an action may fire and WHAT it does.
   function handleGlobalKeyDown(e: KeyboardEvent) {
     // Track Left Alt press
     if (e.code === 'AltLeft') {
@@ -884,7 +997,7 @@
     // (bits-ui portals mount [role="menu"] only while open)
     if (document.querySelector('[role="menu"]')) return
 
-    // Alt+M/Alt+C toggle the message list's folder picker. While it's open the
+    // Move/Copy toggle the message list's folder picker. While it's open the
     // dialog guard below swallows all keys, so close/switch is handled here.
     if (messageListRef?.isFolderPickerOpen()) {
       if (KEY.LIST_MOVE_TO(e)) {
@@ -916,200 +1029,26 @@
       return
     }
 
-    // When composer is open, only handle Escape (composer handles its own shortcuts)
+    // When the composer is open it owns the keyboard (it has its own handler).
+    // Reply/forward chords are additionally prevented so the browser never
+    // sees them while the composer is up.
     if (showComposer) {
-      // Block compose/reply shortcuts that might conflict
-      if ((e.ctrlKey || e.metaKey) && ['r', 'f'].includes(e.key.toLowerCase())) {
+      if (matches('mail.reply', e) || matches('mail.reply_all', e) || matches('mail.forward', e)) {
         e.preventDefault()
-        return
       }
       return
     }
 
-    // Handle Ctrl/Cmd shortcuts.
-    //
-    // Layout: GLOBAL cases first (fire regardless of which rail pane is active),
-    // then a guard that returns when an extension is the active rail pane, then
-    // MAIL-DOMAIN cases (fire only on mail). The kit's components (extension UI)
-    // handle their own list/sidebar shortcuts via local tabindex+keydown +
-    // stopPropagation, so those events never reach this handler in the first
-    // place. The guard catches the case where Ctrl+R / Ctrl+K / etc. fire
-    // with no kit pane DOM-focused but an extension is the active rail pane —
-    // we don't want those acting on the (hidden) mail UI.
     const isMailActive = () => getActiveExtension() === 'mail'
-    if (e.ctrlKey || e.metaKey) {
-      // GLOBAL Ctrl/Cmd shortcuts — fire regardless of active rail pane.
-      switch (e.key.toLowerCase()) {
-        case 'q':
-          e.preventDefault()
-          handleQuit()
-          return
-        case 'tab':
-        case '`': {
-          // Cycle through rail items: Mail + enabled extensions.
-          // Ctrl+Tab        → forward
-          // Ctrl+`          → backward
-          // (Ctrl+Shift+Tab is intercepted by webkit2gtk before the
-          //  keydown event reaches us, so we use Ctrl+` for backward.)
-          e.preventDefault()
-          const tabs = getRailTabs()
-          const order = ['mail', ...tabs.map(t => t.extensionId)]
-          if (order.length <= 1) return // only Mail — nothing to cycle
-          const current = getActiveExtension()
-          const idx = order.indexOf(current)
-          const step = e.key === '`' ? -1 : 1
-          const next = (idx + step + order.length) % order.length
-          setActiveExtension(order[next])
-          return
-        }
-      }
+    const action = resolveAction(e, activeKeymapScopes(focusedPane), { leftAltHeld })
 
-      // Ctrl+S (no shift) — focus the active pane's search input.
-      // Mail dispatches to messageListRef; extensions dispatch via the
-      // pane-nav registry. Ctrl+Shift+S (sync folder) is mail-only and
-      // stays in the mail-domain switch below.
-      if (e.key.toLowerCase() === 's' && !e.shiftKey) {
-        e.preventDefault()
-        if (isMailActive()) {
-          messageListRef?.toggleSearchFocus()
-          setFocusedPane('messageList')
-          return
-        }
-        getPaneNav('messageList')?.focusSearch?.()
-        setFocusedPane('messageList')
-        return
-      }
-
-      // Below: MAIL-DOMAIN Ctrl/Cmd shortcuts. Guarded so they no-op when an
-      // extension is the active rail pane (otherwise Ctrl+R would silently
-      // reply to the hidden mail thread while the user is browsing contacts).
-      if (!isMailActive()) return
-
-      // MAIL-DOMAIN Ctrl/Cmd cases (guarded above).
-      switch (e.key.toLowerCase()) {
-        case 'n':
-          // Ctrl/Cmd+N — new mail composer. Mail-domain only: when an
-          // extension rail is active (e.g., calendar), that extension's
-          // shortcut registry handles Ctrl+N before we reach the global
-          // switch, opening its own "new X" dialog.
-          e.preventDefault()
-          handleCompose()
-          return
-        case 'r': {
-          if (!hasConversation) return
-          e.preventDefault()
-          if (focusedPane === 'viewer' && viewerRef?.hasFocusedMessage()) {
-            if (e.shiftKey) {
-              viewerRef.replyAll()
-              return
-            }
-            viewerRef.reply()
-            return
-          }
-          const msgId = getLastMessageId()
-          if (!msgId) return
-          handleReply(e.shiftKey ? 'reply-all' : 'reply', msgId, viewerRef?.isImagesLoaded(msgId) || false)
-          return
-        }
-        case 'f': {
-          if (!hasConversation) return
-          e.preventDefault()
-          if (focusedPane === 'viewer' && viewerRef?.hasFocusedMessage()) {
-            viewerRef.forward()
-            return
-          }
-          const msgId = getLastMessageId()
-          if (msgId) handleReply('forward', msgId, viewerRef?.isImagesLoaded(msgId) || false)
-          return
-        }
-        case 's':
-          // Ctrl+S (no shift) is handled globally above. Only Ctrl+Shift+S
-          // (sync current folder) is mail-domain and lives here.
-          if (!e.shiftKey) return
-          e.preventDefault()
-          messageListRef?.toggleFolderSync()
-          return
-        case 'a':
-          if (e.shiftKey) {
-            // Ctrl-Shift-A: Toggle sync all accounts (start sync or cancel if already running)
-            e.preventDefault()
-            sidebarRef?.toggleSync()
-            return
-          }
-          // Ctrl-A: Select all text in viewer, or select all messages in list
-          e.preventDefault()
-          if (focusedPane === 'viewer') {
-            viewerRef?.selectAllText()
-            return
-          }
-          messageListRef?.selectAll()
-          return
-        case 'l':
-          e.preventDefault()
-          if (e.shiftKey) {
-            // Ctrl-Shift-L: Open "Always Load" dropdown
-            viewerRef?.openAlwaysLoadDropdown()
-          } else {
-            // Ctrl-L: Load images for this message
-            viewerRef?.loadImages()
-          }
-          return
-        case 'u':
-          e.preventDefault()
-          if (messageListRef?.hasCheckedMessages()) {
-            const messageIds = messageListRef.getCheckedMessageIds()
-            if (e.shiftKey) {
-              handleBulkMarkUnread(messageIds)
-            } else {
-              handleBulkMarkRead(messageIds)
-            }
-          } else {
-            // Mark the keyboard-focused message as read/unread
-            const focusedIds = messageListRef?.getSelectedMessageIds() ?? []
-            if (focusedIds.length > 0) {
-              if (e.shiftKey) {
-                handleBulkMarkUnread(focusedIds)
-              } else {
-                handleBulkMarkRead(focusedIds)
-              }
-            }
-          }
-          return
-        case 'k':
-          e.preventDefault()
-          if (messageListRef?.hasCheckedMessages()) {
-            handleBulkArchive(messageListRef.getCheckedMessageIds())
-          } else {
-            // Archive the keyboard-focused message
-            const focusedIds = messageListRef?.getSelectedMessageIds() ?? []
-            if (focusedIds.length > 0) {
-              handleBulkArchive(focusedIds)
-            }
-          }
-          return
-        case 'j':
-          e.preventDefault()
-          if (messageListRef?.hasCheckedMessages()) {
-            handleBulkSpam(messageListRef.getCheckedMessageIds())
-          } else {
-            // Spam the keyboard-focused message
-            const focusedIds = messageListRef?.getSelectedMessageIds() ?? []
-            if (focusedIds.length > 0) {
-              handleBulkSpam(focusedIds)
-            }
-          }
-          return
-      }
-      return
-    }
-
-    // Right Alt or ContextMenu key: open context menu for focused item in current pane
-    // Left Alt + Right Alt: always open folder context menu regardless of pane
-    if (e.key === 'ContextMenu' || (e.key === 'Alt' && e.code === 'AltRight')) {
+    // Context menus work even while typing (the key is dedicated to it).
+    if (action === 'global.folder_context_menu' || action === 'global.context_menu') {
       e.preventDefault()
 
-      // Left Alt + Right Alt combo: always target the selected folder
-      if (leftAltHeld || focusedPane === 'sidebar') {
+      // Folder menu: the dedicated combo from any pane, or the plain key
+      // while the sidebar is the focused pane.
+      if (action === 'global.folder_context_menu' || focusedPane === 'sidebar') {
         if (!selectedFolderId) return
         const folderEl = document.querySelector(
           `[data-sidebar-item="folder"][data-folder-id="${selectedFolderId}"], ` +
@@ -1141,15 +1080,44 @@
       return
     }
 
-    // Handle Alt shortcuts (pane/folder navigation, always work)
-    if (e.altKey) {
-      // Pane navigation is meaningless in focus mode (other panes hidden)
-      if (focusMode !== 'off') return
+    // While typing in an input, only chords with Ctrl/Cmd or Alt fire; plain
+    // keys belong to the field.
+    if (inInput && !(e.ctrlKey || e.metaKey || e.altKey)) return
 
-      // Pane focus cycling (shared predicate — kit's pane components react to
-      // the same focusedPane store, so cycling works uniformly across mail
-      // and extensions).
-      if (KEY.PANE_FOCUS_PREV(e)) {
+    if (action === null) return
+
+    switch (action) {
+      // ---- global --------------------------------------------------------
+      case 'global.quit':
+        e.preventDefault()
+        handleQuit()
+        return
+      case 'global.next_extension':
+        e.preventDefault()
+        cycleRail(1)
+        return
+      case 'global.prev_extension':
+        e.preventDefault()
+        cycleRail(-1)
+        return
+      case 'global.command_palette':
+        e.preventDefault()
+        toggleLauncher()
+        return
+      case 'global.search':
+        // Mail dispatches to messageListRef; extensions via the pane-nav registry.
+        e.preventDefault()
+        if (isMailActive()) {
+          messageListRef?.toggleSearchFocus()
+          setFocusedPane('messageList')
+          return
+        }
+        getPaneNav('messageList')?.focusSearch?.()
+        setFocusedPane('messageList')
+        return
+      case 'global.pane_prev':
+        // Pane navigation is meaningless in focus mode (other panes hidden)
+        if (focusMode !== 'off') return
         e.preventDefault()
         if (isResponsive()) {
           const view = getResponsiveView()
@@ -1166,8 +1134,8 @@
         }
         focusPreviousPane()
         return
-      }
-      if (KEY.PANE_FOCUS_NEXT(e)) {
+      case 'global.pane_next':
+        if (focusMode !== 'off') return
         e.preventDefault()
         if (isResponsive()) {
           const view = getResponsiveView()
@@ -1183,14 +1151,11 @@
         }
         focusNextPane()
         return
-      }
-
-      // Sidebar item navigation (Alt+Up/Down/J/K). Dispatches to mail's
-      // concrete ref when mail is active; otherwise to the kit pane that
-      // registered as 'sidebar' via registerPaneNav. This way extensions
-      // get the same "global Alt+J/K navigates the sidebar regardless of
-      // which pane is currently DOM-focused" behavior mail has.
-      if (KEY.SIDEBAR_PREV(e)) {
+      // Sidebar navigation from any pane. Dispatches to mail's concrete ref
+      // when mail is active; otherwise to the kit pane registered as
+      // 'sidebar' via registerPaneNav, so extensions get the same behaviour.
+      case 'global.sidebar_prev':
+        if (focusMode !== 'off') return
         e.preventDefault()
         if (isMailActive()) {
           sidebarRef?.selectPreviousFolder()
@@ -1198,8 +1163,8 @@
         }
         getPaneNav('sidebar')?.navigatePrev?.()
         return
-      }
-      if (KEY.SIDEBAR_NEXT(e)) {
+      case 'global.sidebar_next':
+        if (focusMode !== 'off') return
         e.preventDefault()
         if (isMailActive()) {
           sidebarRef?.selectNextFolder()
@@ -1207,12 +1172,8 @@
         }
         getPaneNav('sidebar')?.navigateNext?.()
         return
-      }
-
-      // Alt+G / Alt+Shift+G — jump to the first sidebar item (All Inboxes
-      // when present) or the last visible one (last account header when all
-      // folder trees are collapsed).
-      if (KEY.SIDEBAR_FIRST(e)) {
+      case 'global.sidebar_first':
+        if (focusMode !== 'off') return
         e.preventDefault()
         if (isMailActive()) {
           sidebarRef?.selectFirstFolder()
@@ -1220,8 +1181,8 @@
         }
         getPaneNav('sidebar')?.navigateFirst?.()
         return
-      }
-      if (KEY.SIDEBAR_LAST(e)) {
+      case 'global.sidebar_last':
+        if (focusMode !== 'off') return
         e.preventDefault()
         if (isMailActive()) {
           sidebarRef?.selectLastFolder()
@@ -1229,215 +1190,156 @@
         }
         getPaneNav('sidebar')?.navigateLast?.()
         return
+      case 'global.sidebar_toggle':
+      case 'sidebar.toggle': {
+        if (focusMode !== 'off' && action === 'global.sidebar_toggle') return
+        if (action === 'sidebar.toggle' && buttonOwnsKey(e, focusedPane)) return
+        // Toggle expand/collapse for focused account header or selected folder with children
+        if (sidebarRef?.hasFocusedAccount()) {
+          e.preventDefault()
+          sidebarRef.toggleFocusedAccount()
+          return
+        }
+        if (sidebarRef?.hasSelectedFolderWithChildren()) {
+          e.preventDefault()
+          sidebarRef.toggleSelectedFolderCollapse()
+        }
+        return
       }
+      case 'global.back':
+        // Progressive: focus mode, then responsive overlays, then checkboxes,
+        // then the open conversation.
+        if (focusMode !== 'off') {
+          focusMode = 'off'
+          focusedMessageIdInFocus = null
+          return
+        }
+        if (isResponsive() && getResponsiveView() === 'viewer') {
+          hideViewer()
+          setFocusedPane('messageList')
+          return
+        }
+        if (isResponsive() && getResponsiveView() === 'sidebar') {
+          hideSidebar()
+          return
+        }
+        if (messageListRef?.hasCheckedMessages()) {
+          messageListRef.clearChecked()
+          return
+        }
+        if (selectedThreadId) {
+          selectedThreadId = null
+          selectedConversationFolderId = null
+          selectedConversationAccountId = null
+        }
+        return
 
-      // Alt+M / Alt+C — move/copy folder picker for the keyboard-focused
-      // message. Open path only: the picker sets the dialog guard, so the
-      // close/switch press is handled pre-guard near the top of this handler.
-      if (KEY.LIST_MOVE_TO(e)) {
-        if (!isMailActive()) return
+      // ---- mail ----------------------------------------------------------
+      case 'mail.compose':
+        e.preventDefault()
+        handleCompose()
+        return
+      case 'mail.reply':
+      case 'mail.reply_all': {
+        if (!hasConversation) return
+        e.preventDefault()
+        const all = action === 'mail.reply_all'
+        if (focusedPane === 'viewer' && viewerRef?.hasFocusedMessage()) {
+          if (all) {
+            viewerRef.replyAll()
+            return
+          }
+          viewerRef.reply()
+          return
+        }
+        const msgId = getLastMessageId()
+        if (!msgId) return
+        handleReply(all ? 'reply-all' : 'reply', msgId, viewerRef?.isImagesLoaded(msgId) || false)
+        return
+      }
+      case 'mail.forward': {
+        if (!hasConversation) return
+        e.preventDefault()
+        if (focusedPane === 'viewer' && viewerRef?.hasFocusedMessage()) {
+          viewerRef.forward()
+          return
+        }
+        const msgId = getLastMessageId()
+        if (msgId) handleReply('forward', msgId, viewerRef?.isImagesLoaded(msgId) || false)
+        return
+      }
+      case 'mail.sync_folder':
+        e.preventDefault()
+        messageListRef?.toggleFolderSync()
+        return
+      case 'mail.sync_all':
+        // Start sync of all accounts, or cancel if already running
+        e.preventDefault()
+        sidebarRef?.toggleSync()
+        return
+      case 'mail.load_images':
+        e.preventDefault()
+        viewerRef?.loadImages()
+        return
+      case 'mail.always_load_images':
+        e.preventDefault()
+        viewerRef?.openAlwaysLoadDropdown()
+        return
+      case 'mail.mark_read':
+      case 'mail.mark_unread': {
+        e.preventDefault()
+        const ids = actionTargetIds()
+        if (ids.length === 0) return
+        if (action === 'mail.mark_unread') {
+          handleBulkMarkUnread(ids)
+          return
+        }
+        handleBulkMarkRead(ids)
+        return
+      }
+      case 'mail.archive': {
+        e.preventDefault()
+        const ids = actionTargetIds()
+        if (ids.length > 0) handleBulkArchive(ids)
+        return
+      }
+      case 'mail.spam': {
+        e.preventDefault()
+        const ids = actionTargetIds()
+        if (ids.length > 0) handleBulkSpam(ids)
+        return
+      }
+      case 'mail.move_to':
+        // Open path only: the picker sets the dialog guard, so the
+        // close/switch press is handled pre-guard near the top of this handler.
+        if (focusMode !== 'off') return
         e.preventDefault()
         messageListRef?.toggleMoveToDialog()
         return
-      }
-      if (KEY.LIST_COPY_TO(e)) {
-        if (!isMailActive()) return
+      case 'mail.copy_to':
+        if (focusMode !== 'off') return
         e.preventDefault()
         messageListRef?.toggleCopyToDialog()
         return
-      }
-
-      // Alt+Enter — mail sidebar expand/collapse. Keep inline switch for
-      // single residual case.
-      switch (e.key) {
-        case 'Enter':
-          // Toggle expand/collapse for focused account header or selected folder with children
-          if (sidebarRef?.hasFocusedAccount()) {
-            e.preventDefault()
-            sidebarRef.toggleFocusedAccount()
-          } else if (sidebarRef?.hasSelectedFolderWithChildren()) {
-            e.preventDefault()
-            sidebarRef.toggleSelectedFolderCollapse()
-          }
-          return
-      }
-      return
-    }
-
-    // Skip single-key shortcuts if in input field
-    if (inInput) return
-
-    // Handle Escape (context-dependent, progressive)
-    // Focus mode first, then responsive overlays, then checkboxes, then conversation
-    if (e.key === 'Escape') {
-      if (focusMode !== 'off') {
-        focusMode = 'off'
-        focusedMessageIdInFocus = null
-        return
-      }
-      if (isResponsive() && getResponsiveView() === 'viewer') {
-        hideViewer()
-        setFocusedPane('messageList')
-        return
-      }
-      if (isResponsive() && getResponsiveView() === 'sidebar') {
-        hideSidebar()
-        return
-      }
-      if (messageListRef?.hasCheckedMessages()) {
-        // First: clear checkboxes
-        messageListRef.clearChecked()
-      } else if (selectedThreadId) {
-        // Second: close conversation viewer
-        selectedThreadId = null
-        selectedConversationFolderId = null
-        selectedConversationAccountId = null
-      }
-      return
-    }
-
-    // Handle pane-focused navigation shortcuts.
-    //
-    // Mail-domain: these run for the mail UI's focused pane. The kit's
-    // components handle their own list/sidebar navigation via local
-    // keydown + stopPropagation (so the events never reach this handler).
-    // Guard for safety in case an event slips through while an extension
-    // is the active rail pane.
-    if (KEY.LIST_PREV(e) || KEY.LIST_PREV_CHECK(e)) {
-      if (!isMailActive()) return
-      e.preventDefault()
-      if (focusedPane === 'sidebar') {
-        sidebarRef?.selectPreviousFolder()
-      } else if (focusedPane === 'messageList') {
-        if (e.shiftKey) {
-          messageListRef?.selectPreviousWithCheck()
-        } else {
-          messageListRef?.selectPrevious()
-        }
-      } else if (focusedPane === 'viewer') {
-        viewerRef?.scrollUp()
-      }
-      return
-    }
-    if (KEY.LIST_NEXT(e) || KEY.LIST_NEXT_CHECK(e)) {
-      if (!isMailActive()) return
-      e.preventDefault()
-      if (focusedPane === 'sidebar') {
-        sidebarRef?.selectNextFolder()
-      } else if (focusedPane === 'messageList') {
-        if (e.shiftKey) {
-          messageListRef?.selectNextWithCheck()
-        } else {
-          messageListRef?.selectNext()
-        }
-      } else if (focusedPane === 'viewer') {
-        viewerRef?.scrollDown()
-      }
-      return
-    }
-
-    // Enter and Space — domain-specific button-vs-pane disambiguation logic
-    // stays as inline switch (kit components handle their own Enter/Space
-    // locally so they don't depend on this dispatch).
-    switch (e.key) {
-      case 'Enter':
-        // Only let buttons handle Enter if they're in the focused pane
-        // This prevents sidebar buttons from intercepting Enter when messageList is focused
-        if (document.activeElement?.tagName === 'BUTTON') {
-          const btn = document.activeElement as HTMLElement
-          const inMessageList = btn.closest('[data-pane="messageList"]')
-          const inViewer = btn.closest('[data-pane="viewer"]')
-          // Only let button handle Enter if it's in the currently focused pane
-          if ((focusedPane === 'messageList' && inMessageList) ||
-              (focusedPane === 'viewer' && inViewer)) {
-            return
-          }
-          // Otherwise, prevent button click and handle with our logic
-          e.preventDefault()
-        }
-        if (focusedPane === 'sidebar' && sidebarRef?.hasFocusedAccount()) {
-          e.preventDefault()
-          sidebarRef.toggleFocusedAccount()
-        } else if (focusedPane === 'sidebar' && sidebarRef?.hasSelectedFolderWithChildren()) {
-          e.preventDefault()
-          sidebarRef.toggleSelectedFolderCollapse()
-        } else if (focusedPane === 'messageList') {
-          e.preventDefault()
-          messageListRef?.openSelected()
-        }
-        return
-      case ' ':  // Space - toggle checkbox on focused message, or expand/collapse account
-        // Only let buttons handle Space if they're in the focused pane
-        if (document.activeElement?.tagName === 'BUTTON') {
-          const btn = document.activeElement as HTMLElement
-          const inMessageList = btn.closest('[data-pane="messageList"]')
-          const inViewer = btn.closest('[data-pane="viewer"]')
-          if ((focusedPane === 'messageList' && inMessageList) ||
-              (focusedPane === 'viewer' && inViewer)) {
-            return
-          }
-          e.preventDefault()
-        }
-        e.preventDefault()
-        if (focusedPane === 'sidebar' && sidebarRef?.hasFocusedAccount()) {
-          sidebarRef.toggleFocusedAccount()
-        } else if (focusedPane === 'sidebar' && sidebarRef?.hasSelectedFolderWithChildren()) {
-          sidebarRef.toggleSelectedFolderCollapse()
-        } else if (focusedPane === 'messageList') {
-          messageListRef?.toggleCheck()
-        }
-        return
-    }
-
-    // g / Shift+G — jump to first / last loaded message (shared predicates —
-    // kit list panes consume the same KEY.LIST_FIRST/LIST_LAST locally)
-    if (KEY.LIST_FIRST(e)) {
-      if (!isMailActive()) return
-      if (focusedPane !== 'messageList') return
-      e.preventDefault()
-      messageListRef?.selectFirst()
-      return
-    }
-    if (KEY.LIST_LAST(e)) {
-      if (!isMailActive()) return
-      if (focusedPane !== 'messageList') return
-      e.preventDefault()
-      messageListRef?.selectLast()
-      return
-    }
-
-    // V — open the keyboard-focused conversation in the viewer (alias of
-    // Enter; shared predicate — kit list panes consume KEY.LIST_VIEW locally)
-    if (KEY.LIST_VIEW(e)) {
-      if (focusedPane === 'messageList') {
-        e.preventDefault()
-        messageListRef?.openSelected()
-      }
-      return
-    }
-
-    // Single-key shortcuts
-    switch (e.key) {
-      case 's':
+      case 'mail.star': {
         if (messageListRef?.hasCheckedMessages()) {
           handleBulkToggleStar(messageListRef.getCheckedMessageIds(), messageListRef.getCheckedHasUnstarred())
-        } else {
-          // Toggle star on the keyboard-focused message
-          const focusedIds = messageListRef?.getSelectedMessageIds() ?? []
-          if (focusedIds.length > 0) {
-            const isStarred = messageListRef?.isSelectedStarred() ?? false
-            handleBulkToggleStar(focusedIds, !isStarred)
-          }
+          return
         }
+        const focusedIds = messageListRef?.getSelectedMessageIds() ?? []
+        if (focusedIds.length === 0) return
+        const isStarred = messageListRef?.isSelectedStarred() ?? false
+        handleBulkToggleStar(focusedIds, !isStarred)
         return
-      case 'f':
+      }
+      case 'mail.focus_thread':
         // Toggle thread focus mode (only with a conversation open)
         if (!hasConversation) return
         e.preventDefault()
         toggleThreadFocus()
         return
-      case 'F': {
-        // Shift+F: toggle message focus on the currently Tab-focused message
+      case 'mail.focus_message': {
+        // Toggle message focus on the currently Tab-focused message
         // (falls back to last message if none focused)
         if (!hasConversation) return
         e.preventDefault()
@@ -1454,27 +1356,89 @@
         focusedMessageIdInFocus = targetId
         return
       }
-      case 'd': // alias of Delete: move focused/checked message(s) to Trash
-      case 'Backspace':
-      case 'Delete': {
+      case 'mail.trash':
+      case 'mail.delete_permanently': {
+        const permanent = action === 'mail.delete_permanently'
         if (focusedPane === 'viewer' && viewerRef?.hasFocusedMessage()) {
-          if (e.shiftKey) {
+          if (permanent) {
             viewerRef.deletePermanently()
             return
           }
           viewerRef.trash()
           return
         }
-        if (messageListRef?.hasCheckedMessages()) {
-          messageListRef.requestDelete(messageListRef.getCheckedMessageIds(), e.shiftKey)
-          return
-        }
-        const focusedMessageIds = messageListRef?.getSelectedMessageIds() ?? []
-        if (focusedMessageIds.length > 0) {
-          messageListRef?.requestDelete(focusedMessageIds, e.shiftKey)
-        }
+        const ids = actionTargetIds()
+        if (ids.length > 0) messageListRef?.requestDelete(ids, permanent)
         return
       }
+
+      // ---- sidebar pane --------------------------------------------------
+      case 'sidebar.prev':
+        e.preventDefault()
+        sidebarRef?.selectPreviousFolder()
+        return
+      case 'sidebar.next':
+        e.preventDefault()
+        sidebarRef?.selectNextFolder()
+        return
+
+      // ---- message list pane --------------------------------------------
+      case 'list.prev':
+        e.preventDefault()
+        messageListRef?.selectPrevious()
+        return
+      case 'list.next':
+        e.preventDefault()
+        messageListRef?.selectNext()
+        return
+      case 'list.prev_check':
+        e.preventDefault()
+        messageListRef?.selectPreviousWithCheck()
+        return
+      case 'list.next_check':
+        e.preventDefault()
+        messageListRef?.selectNextWithCheck()
+        return
+      case 'list.first':
+        e.preventDefault()
+        messageListRef?.selectFirst()
+        return
+      case 'list.last':
+        e.preventDefault()
+        messageListRef?.selectLast()
+        return
+      case 'list.open':
+        if (buttonOwnsKey(e, focusedPane)) return
+        e.preventDefault()
+        messageListRef?.openSelected()
+        return
+      case 'list.view':
+        e.preventDefault()
+        messageListRef?.openSelected()
+        return
+      case 'list.toggle_check':
+        if (buttonOwnsKey(e, focusedPane)) return
+        e.preventDefault()
+        messageListRef?.toggleCheck()
+        return
+      case 'list.select_all':
+        e.preventDefault()
+        messageListRef?.selectAll()
+        return
+
+      // ---- conversation viewer pane -------------------------------------
+      case 'viewer.scroll_up':
+        e.preventDefault()
+        viewerRef?.scrollUp()
+        return
+      case 'viewer.scroll_down':
+        e.preventDefault()
+        viewerRef?.scrollDown()
+        return
+      case 'viewer.select_all':
+        e.preventDefault()
+        viewerRef?.selectAllText()
+        return
     }
   }
 
@@ -1738,6 +1702,17 @@
 <!-- Per-extension settings dialog dispatcher (Settings → Extensions → Edit) -->
 <ExtensionSettingsDialog />
 
+{#if isLauncherOpen()}
+  <CommandLauncher
+    onOpenSettings={() => sidebarRef?.openSettings()}
+    onCompose={handleCompose}
+    onSelectUnifiedInbox={handleUnifiedInboxSelect}
+    onSelectAccountInbox={(accountId, f) => { handleUnifiedFolderSelect(accountId, f.id, f.path, f.name, f.type); void sidebarRef?.revealUnifiedAccount(f.id) }}
+    onSelectFolder={(accountId, f) => { handleFolderSelect(accountId, f.id, f.path, f.name, f.type); void sidebarRef?.revealFolder(accountId, f.id) }}
+    onOpenConversation={navigateToConversation}
+  />
+{/if}
+
 <!-- Composer Modal -->
 {#if showComposer && composerAccountId}
   <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
@@ -1771,6 +1746,14 @@
   bind:open={showOAuthMissingDialog}
   oauthStatus={oauthBuildStatus}
   onDismiss={dismissOAuthWarning}
+/>
+
+<!-- keybindings.toml problems found at startup; defaults stay in force. -->
+<KeybindingsProblemsDialog
+  bind:open={showKeybindingsDialog}
+  path={getKeymapPath()}
+  problems={keybindingsProblems}
+  onDismiss={() => (showKeybindingsDialog = false)}
 />
 
 <!-- Per-version release announcement. OK click records acknowledgement;

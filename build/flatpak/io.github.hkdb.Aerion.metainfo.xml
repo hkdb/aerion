@@ -8,6 +8,7 @@
   <summary xml:lang="ja">軽量なオープンソースのLinux向けメールクライアント</summary>
   <summary xml:lang="cs">Nenáročný open-source e-mailový klient pro Linux</summary>
   <summary xml:lang="de">Schlanker Open-Source-E-Mail-Client für Linux</summary>
+  <summary xml:lang="es">Cliente de correo ligero y de código abierto para Linux</summary>
   <summary xml:lang="fr">Client e-mail open-source léger pour Linux</summary>
   <summary xml:lang="it">Leggero client di posta elettronica open-source per Linux</summary>
   <summary xml:lang="nb">Lettvekt e-postklient for Linux med åpen kildekode</summary>
@@ -31,6 +32,10 @@
     <p xml:lang="de">
       Aerion ist ein moderner, schlanker E-Mail-Client, inspiriert von Geary, mit Fokus auf
       Ressourceneffizienz und eine übersichtliche Benutzeroberfläche.
+    </p>
+    <p xml:lang="es">
+      Aerion es un cliente de correo moderno y ligero inspirado en Geary, centrado en
+      la eficiencia de recursos y en una experiencia de uso limpia.
     </p>
     <p xml:lang="fr">
       Aerion est un client e-mail moderne et léger inspiré par Geary, axé sur 
@@ -74,6 +79,7 @@
     <p xml:lang="ja">機能:</p>
     <p xml:lang="cs">Funkce:</p>
     <p xml:lang="de">Funktionen:</p>
+    <p xml:lang="es">Funciones:</p>
     <p xml:lang="fr">Fonctionnalités :</p>
     <p xml:lang="it">Funzionalità:</p>
     <p xml:lang="nb">Funksjoner:</p>
@@ -90,6 +96,7 @@
       <li xml:lang="ja">単一の統合受信箱によるマルチアカウント対応</li>
       <li xml:lang="cs">Více e-mailových účtů se sjednocenou schránkou</li>
       <li xml:lang="de">Mehrere E-Mail-Konten mit einem gemeinsamen Posteingang</li>
+      <li xml:lang="es">Varias cuentas de correo con bandeja de entrada unificada</li>
       <li xml:lang="fr">Plusieurs comptes e-mail avec une boîte de réception unifiée</li>
       <li xml:lang="it">Account multipli con un'unica casella di posta elettronica unificata</li>
       <li xml:lang="nb">Bruk flere e-postkontoer med en felles innboks</li>
@@ -105,6 +112,7 @@
       <li xml:lang="ja">Gmail、Outlook、一般的なIMAP/SMTPサービスに対応</li>
       <li xml:lang="cs">Podpora Gmailu, Outlooku a obecného IMAP/SMTP</li>
       <li xml:lang="de">Unterstützung für Gmail, Outlook und generisches IMAP/SMTP</li>
+      <li xml:lang="es">Compatibilidad con Gmail, Outlook e IMAP/SMTP genérico</li>
       <li xml:lang="fr">Prise en charge de Gmail, Outlook et IMAP/SMTP générique</li>
       <li xml:lang="it">Supporta Gmail, Outlook e servizi IMAP/SMTP generici</li>
       <li xml:lang="nb">Støtte for Gmail, Outlook og øvrige tjenester via IMAP/SMTP</li>
@@ -120,6 +128,7 @@
       <li xml:lang="ja">スレッド表示によるメッセージ管理</li>
       <li xml:lang="cs">Zobrazení konverzačních vláken</li>
       <li xml:lang="de">Konversationsansicht (Threading)</li>
+      <li xml:lang="es">Vista de mensajes por conversación</li>
       <li xml:lang="fr">Affichage des messages par fil de discussion</li>
       <li xml:lang="it">Visualizzazione dei messaggi in discussioni</li>
       <li xml:lang="nb">Vise samtaler som tråder</li>
@@ -135,6 +144,7 @@
       <li xml:lang="ja">リッチテキストとTipTap対応のWYSIWYGエディター</li>
       <li xml:lang="cs">Vizuální (WYSIWYG) editor formátovaného textu využívající TipTap</li>
       <li xml:lang="de">WYSIWYG-Editor für Rich-Text mit TipTap-Unterstützung</li>
+      <li xml:lang="es">Editor de texto enriquecido WYSIWYG con TipTap</li>
       <li xml:lang="fr">Éditeur de message WYSIWYG en texte enrichi avec TipTap</li>
       <li xml:lang="it">Editor WYSIWYG con formato Rich Text e supporto TipTap</li>
       <li xml:lang="nb">Enkel WYSIWYG-skriving med rik tekst med TipTap</li>
@@ -150,6 +160,7 @@
       <li xml:lang="ja">連絡先の同期(CardDAV、Google、Microsoft)自動入力機能付き</li>
       <li xml:lang="cs">Synchronizace kontaktů (CardDAV, Google, Microsoft) pro automatické doplňování</li>
       <li xml:lang="de">Kontaktsynchronisation (CardDAV, Google, Microsoft) für automatische Vervollständigung</li>
+      <li xml:lang="es">Sincronización de contactos (CardDAV, Google, Microsoft) para el autocompletado</li>
       <li xml:lang="fr">Synchronisation des contacts (CardDAV, Google, Microsoft) pour l'auto-complétion</li>
       <li xml:lang="it">Sincronizzazione dei contatti (CardDAV, Google, Microsoft) tramite compilazione automatica</li>
       <li xml:lang="nb">Synkronisere kontakter via CardDAV, Google eller Microsoft for automatisk fullføring</li>
@@ -161,40 +172,75 @@
       <li xml:lang="zh-HK">聯絡人同步（CardDAV、Google、Microsoft）與自動完成</li>
       <li xml:lang="zh-TW">聯絡人同步（CardDAV、Google、Microsoft）與自動完成</li>
 
-      <li>Dark mode and multiple color themes</li>
-      <li xml:lang="ja">ダークモードと複数のカラーテーマ</li>
-      <li xml:lang="cs">Tmavý režim a několik barevných motivů</li>
-      <li xml:lang="de">Dunkelmodus und verschiedene Farbedesigns</li>
-      <li xml:lang="fr">Mode sombre et thèmes de couleurs multiples</li>
-      <li xml:lang="it">Modalità scura e molteplici temi colorati</li>
-      <li xml:lang="nb">Mørk modus og flere fargelagte temaer</li>
-      <li xml:lang="pl">Tryb ciemny oraz różnorodne motywy kolorystyczne</li>
-      <li xml:lang="pt-BR">Modo escuro e vários temas de cores</li>
-      <li xml:lang="tr">Koyu tema ve birden çok renk teması</li>
-      <li xml:lang="vi">Chế độ tối và nhiều giao diện màu sắc</li>
-      <li xml:lang="zh-CN">深色模式与多种颜色主题</li>
-      <li xml:lang="zh-HK">深色模式與多種色彩主題</li>
-      <li xml:lang="zh-TW">深色模式與多種色彩主題</li>
+      <li>Dark mode, multiple color themes, and your own custom themes</li>
+      <li xml:lang="ja">ダークモード、複数のカラーテーマ、独自のカスタムテーマ</li>
+      <li xml:lang="cs">Tmavý režim, několik barevných motivů a vlastní motivy</li>
+      <li xml:lang="de">Dunkelmodus, verschiedene Farbdesigns und eigene Themes</li>
+      <li xml:lang="es">Modo oscuro, varios temas de color y tus propios temas personalizados</li>
+      <li xml:lang="fr">Mode sombre, thèmes de couleurs multiples et vos propres thèmes personnalisés</li>
+      <li xml:lang="it">Modalità scura, molteplici temi colorati e temi personalizzati</li>
+      <li xml:lang="nb">Mørk modus, flere fargetemaer og dine egne tilpassede temaer</li>
+      <li xml:lang="pl">Tryb ciemny, różnorodne motywy kolorystyczne oraz własne motywy</li>
+      <li xml:lang="pt-BR">Modo escuro, vários temas de cores e seus próprios temas personalizados</li>
+      <li xml:lang="tr">Koyu tema, birden çok renk teması ve kendi özel temalarınız</li>
+      <li xml:lang="vi">Chế độ tối, nhiều giao diện màu sắc và giao diện tùy chỉnh của riêng bạn</li>
+      <li xml:lang="zh-CN">深色模式、多种颜色主题以及用户自定义主题</li>
+      <li xml:lang="zh-HK">深色模式、多種色彩主題以及使用者自訂主題</li>
+      <li xml:lang="zh-TW">深色模式、多種色彩主題以及使用者自訂主題</li>
 
-      <li>Keyboard-friendly navigation with vim-style shortcuts</li>
-      <li xml:lang="ja">Vimスタイルのショートカットによる高速なキーボード操作</li>
-      <li xml:lang="cs">Ovládání z klávesnice se zkratkami ve stylu Vim</li>
-      <li xml:lang="de">Tastaturfreundliche Navigation mit Tastenkürzeln im Vim-Stil</li>
-      <li xml:lang="fr">Navigation au clavier avec raccourcis de style Vim</li>
-      <li xml:lang="it">Navigazione rapida tramite tastiera con scorciatoie nello stile Vim</li>
-      <li xml:lang="nb">Tastaturvennlig navigasjon med Vim-aktige snarveier</li>
-      <li xml:lang="pl">Wygodna nawigacja klawiszowa ze skrótami w stylu Vima</li>
-      <li xml:lang="pt-BR">Navegação por teclado com atalhos no estilo Vim</li>
-      <li xml:lang="tr">Vim tarzı kısayollarla klavyeye uygun gezinme</li>
-      <li xml:lang="vi">Điều hướng thân thiện với bàn phím với phím tắt theo phong cách Vim</li>
-      <li xml:lang="zh-CN">支持 Vim 风格快捷键的键盘导航</li>
-      <li xml:lang="zh-HK">支援 Vim 風格快捷鍵的鍵盤導航</li>
-      <li xml:lang="zh-TW">支援 Vim 風格快捷鍵的鍵盤導航</li>
+      <li>Keyboard-friendly navigation with customizable, vim-style shortcuts</li>
+      <li xml:lang="ja">カスタマイズ可能なVimスタイルのショートカットによるキーボード操作</li>
+      <li xml:lang="cs">Ovládání z klávesnice s přizpůsobitelnými zkratkami ve stylu Vim</li>
+      <li xml:lang="de">Tastaturfreundliche Navigation mit anpassbaren Tastenkürzeln im Vim-Stil</li>
+      <li xml:lang="es">Navegación por teclado con atajos personalizables al estilo de Vim</li>
+      <li xml:lang="fr">Navigation au clavier avec raccourcis personnalisables de style Vim</li>
+      <li xml:lang="it">Navigazione rapida tramite tastiera con scorciatoie personalizzabili nello stile Vim</li>
+      <li xml:lang="nb">Tastaturvennlig navigasjon med tilpassbare Vim-aktige snarveier</li>
+      <li xml:lang="pl">Wygodna nawigacja klawiszowa z konfigurowalnymi skrótami w stylu Vima</li>
+      <li xml:lang="pt-BR">Navegação por teclado com atalhos personalizáveis no estilo Vim</li>
+      <li xml:lang="tr">Özelleştirilebilir Vim tarzı kısayollarla klavyeye uygun gezinme</li>
+      <li xml:lang="vi">Điều hướng thân thiện với bàn phím với phím tắt theo phong cách Vim có thể tùy chỉnh</li>
+      <li xml:lang="zh-CN">可更改的 Vim 风格键盘导航</li>
+      <li xml:lang="zh-HK">可更改的 Vim 風格鍵盤導航</li>
+      <li xml:lang="zh-TW">可更改的 Vim 風格鍵盤導航</li>
+
+      <li>Command launcher: jump to accounts and folders, open Settings, or search mail across all accounts from one box</li>
+      <li xml:lang="ja">コマンドランチャー：ひとつの入力欄からアカウントやフォルダーへ移動、設定を開く、全アカウントのメールを検索</li>
+      <li xml:lang="cs">Příkazový spouštěč: z jednoho pole přejdete na účty a složky, otevřete Nastavení nebo prohledáte poštu ve všech účtech</li>
+      <li xml:lang="de">Befehlsstarter: aus einem Eingabefeld zu Konten und Ordnern springen, die Einstellungen öffnen oder E-Mails in allen Konten durchsuchen</li>
+      <li xml:lang="es">Lanzador de comandos: desde un solo cuadro, salta a cuentas y carpetas, abre la Configuración o busca correo en todas las cuentas</li>
+      <li xml:lang="fr">Lanceur de commandes : depuis un seul champ, accédez aux comptes et dossiers, ouvrez les Paramètres ou recherchez des e-mails dans tous les comptes</li>
+      <li xml:lang="it">Avvio rapido comandi: da un'unica casella passa ad account e cartelle, apri le Impostazioni o cerca le e-mail in tutti gli account</li>
+      <li xml:lang="nb">Kommandostarter: hopp til kontoer og mapper, åpne Innstillinger eller søk i e-post på tvers av alle kontoer fra ett felt</li>
+      <li xml:lang="pl">Panel poleceń: z jednego pola przejdziesz do kont i folderów, otworzysz Ustawienia lub przeszukasz pocztę we wszystkich kontach</li>
+      <li xml:lang="pt-BR">Lançador de comandos: em uma única caixa, vá para contas e pastas, abra as Configurações ou pesquise e-mails em todas as contas</li>
+      <li xml:lang="tr">Komut başlatıcı: tek bir kutudan hesaplara ve klasörlere geçin, Ayarlar'ı açın veya tüm hesaplardaki e-postaları arayın</li>
+      <li xml:lang="vi">Trình khởi chạy lệnh: từ một ô duy nhất, chuyển đến tài khoản và thư mục, mở Cài đặt hoặc tìm kiếm thư trong mọi tài khoản</li>
+      <li xml:lang="zh-CN">命令启动器：在一个输入框中跳转到账户和文件夹、打开设置，或搜索所有账户里的电邮</li>
+      <li xml:lang="zh-HK">命令啟動器：在一個輸入框中跳至帳戶和資料夾、開啟設定，或搜尋所有帳戶裏的電郵</li>
+      <li xml:lang="zh-TW">命令啟動器：在一個輸入框中跳至帳戶和資料夾、開啟設定，或搜尋所有帳戶裡的電郵</li>
+
+      <li>Local and IMAP server search</li>
+      <li xml:lang="ja">ローカル検索とIMAPサーバー検索</li>
+      <li xml:lang="cs">Místní vyhledávání a vyhledávání na serveru IMAP</li>
+      <li xml:lang="de">Lokale Suche und Suche auf dem IMAP-Server</li>
+      <li xml:lang="es">Búsqueda local y en el servidor IMAP</li>
+      <li xml:lang="fr">Recherche locale et sur le serveur IMAP</li>
+      <li xml:lang="it">Ricerca locale e sul server IMAP</li>
+      <li xml:lang="nb">Lokalt søk og søk på IMAP-serveren</li>
+      <li xml:lang="pl">Wyszukiwanie lokalne oraz na serwerze IMAP</li>
+      <li xml:lang="pt-BR">Pesquisa local e no servidor IMAP</li>
+      <li xml:lang="tr">Yerel ve IMAP sunucusunda arama</li>
+      <li xml:lang="vi">Tìm kiếm cục bộ và trên máy chủ IMAP</li>
+      <li xml:lang="zh-CN">本地搜索与 IMAP 服务器搜索</li>
+      <li xml:lang="zh-HK">本機搜尋與 IMAP 伺服器搜尋</li>
+      <li xml:lang="zh-TW">本機搜尋與 IMAP 伺服器搜尋</li>
 
       <li>Detachable composer window</li>
       <li xml:lang="ja">分離可能なメッセージ作成ウィンドウ</li>
       <li xml:lang="cs">Oddělitelné okno pro psaní zprávy</li>
       <li xml:lang="de">Abdockbares Fenster zum Verfassen von E-Mails</li>
+      <li xml:lang="es">Ventana de redacción separable</li>
       <li xml:lang="fr">Fenêtre de rédaction détachable</li>
       <li xml:lang="it">Finestra di scrittura dei messaggi separabile</li>
       <li xml:lang="nb">Avtagbart vindu for skriving</li>
@@ -210,6 +256,7 @@
       <li xml:lang="ja">メールからの基本的なトラッキング要素の除去</li>
       <li xml:lang="cs">Základní odstraňování sledovacích prvků z e-mailů</li>
       <li xml:lang="de">Grundlegende Entfernung von Tracking-Elementen aus E-Mails</li>
+      <li xml:lang="es">Eliminación básica de rastreadores en los correos</li>
       <li xml:lang="fr">Suppression basique des éléments de suivi des e-mails</li>
       <li xml:lang="it">Rimozione basica degli elementi di tracciamento dalle email</li>
       <li xml:lang="nb">Fjerning av enkle sporingselementer fra e-poster</li>
@@ -225,6 +272,7 @@
       <li xml:lang="ja">PGPおよびS/MIME対応</li>
       <li xml:lang="cs">Podpora PGP a S/MIME</li>
       <li xml:lang="de">Unterstützung für PGP und S/MIME</li>
+      <li xml:lang="es">Compatibilidad con PGP y S/MIME</li>
       <li xml:lang="fr">Prise en charge de PGP et S/MIME</li>
       <li xml:lang="it">Supporto per PGP e S/MIME</li>
       <li xml:lang="nb">Støtte for PGP og S/MIME</li>
@@ -240,6 +288,7 @@
       <li xml:lang="ja">連絡先拡張機能(ALPHA)</li>
       <li xml:lang="cs">Rozšíření Kontakty (ALPHA)</li>
       <li xml:lang="de">Kontakte-Erweiterung (ALPHA)</li>
+      <li xml:lang="es">Extensión de Contactos (ALFA)</li>
       <li xml:lang="fr">Extension Contacts (ALPHA)</li>
       <li xml:lang="it">Estensione Contatti (ALPHA)</li>
       <li xml:lang="nb">Kontakter-utvidelse (ALPHA)</li>
@@ -255,6 +304,7 @@
       <li xml:lang="ja">カレンダー拡張機能(ALPHA)</li>
       <li xml:lang="cs">Rozšíření Kalendář (ALPHA)</li>
       <li xml:lang="de">Kalender-Erweiterung (ALPHA)</li>
+      <li xml:lang="es">Extensión de Calendario (ALFA)</li>
       <li xml:lang="fr">Extension Calendrier (ALPHA)</li>
       <li xml:lang="it">Estensione Calendario (ALPHA)</li>
       <li xml:lang="nb">Kalender-utvidelse (ALPHA)</li>
@@ -270,6 +320,7 @@
       <li xml:lang="ja">汎用IMAP、SMTP、CardDAV、CalDAV向けのカスタムOAuth対応</li>
       <li xml:lang="cs">Podpora vlastního OAuth pro obecný IMAP, SMTP, CardDAV a CalDAV</li>
       <li xml:lang="de">Unterstützung für benutzerdefiniertes OAuth für generisches IMAP, SMTP, CardDAV und CalDAV</li>
+      <li xml:lang="es">Compatibilidad con OAuth personalizado para IMAP, SMTP, CardDAV y CalDAV genéricos</li>
       <li xml:lang="fr">Prise en charge d'OAuth personnalisé pour IMAP, SMTP, CardDAV et CalDAV génériques</li>
       <li xml:lang="it">Supporto per OAuth personalizzato per IMAP, SMTP, CardDAV e CalDAV generici</li>
       <li xml:lang="nb">Støtte for tilpasset OAuth for generisk IMAP, SMTP, CardDAV og CalDAV</li>
@@ -292,6 +343,7 @@
       <caption xml:lang="ja">Aerionのメインウィンドウ。受信箱が表示されています</caption>
       <caption xml:lang="cs">Hlavní okno aplikace Aerion zobrazující schránku</caption>
       <caption xml:lang="de">Das Hauptfenster von Aerion mit dem Posteingang</caption>
+      <caption xml:lang="es">Ventana principal de Aerion con la bandeja de entrada</caption>
       <caption xml:lang="fr">Fenêtre principale d'Aerion affichant la boîte de réception</caption>
       <caption xml:lang="it">Finestra principale di Aerion mostrante la casella di posta</caption>
       <caption xml:lang="nb">Aerion-vindu som viser innboks</caption>
@@ -337,6 +389,10 @@
     <keyword xml:lang="de">E-Mail</keyword>
     <keyword xml:lang="de">Post</keyword>
     <keyword xml:lang="de">Nachrichten</keyword>
+
+    <keyword xml:lang="es">correo</keyword>
+    <keyword xml:lang="es">correo electrónico</keyword>
+    <keyword xml:lang="es">mensajes</keyword>
     
     <keyword xml:lang="fr">e-mail</keyword>
     <keyword xml:lang="fr">courriel</keyword>
@@ -375,6 +431,30 @@
   </provides>
 
   <releases>
+    <release version="0.3.8" date="2026-12-29">
+      <description>
+        <ul>
+          <li>Keyboard shortcuts can now be customized. See KEYBOARD_SHORTCUTS.md - #373</li>
+          <li>Added a command launcher (Ctrl+Shift+P): jump to accounts and folders, open Settings, and search every folder of every account from one box, locally or on the server - related to #245</li>
+          <li>Added System Balanced, Adwaita, Breeze, Yaru and Solarized themes - #279</li>
+          <li>Added Solarized Light and Dark themes - #279</li>
+          <li>Added System (Custom) theme that switches between the user specified light &amp; dark theme based on OS preference - #284</li>
+          <li>Detached composers now follow theme preview and switch in runtime</li>
+          <li>Open detached composers are now shutdown aware and prompts the user to choose between discard, save, or keep editing</li>
+          <li>Added custom themes: See THEMES.md - #342 #376</li>
+          <li>Outgoing Message-IDs now use the sender's domain instead of "@aerion" - #487</li>
+          <li>Added Spanish (es) translation - @GonzaloRiera</li>
+          <li>Fixed replying to or forwarding a message you sent from an alias switching the From address to your default identity</li>
+          <li>Added better UI feedback for empty creds to the SMTP "Same as incoming server" config - #551</li>
+          <li>Fixed messages that set html/body height to 100% growing endlessly in the viewer, pinning the CPU or rendering blank</li>
+          <li>Fixed images and links whose URLs contain spaces being dropped from messages</li>
+          <li>Outbound HTTP requests (CardDAV, CalDAV, OAuth, key lookups) now identify as Aerion instead of Go-http-client, which Mailfence blocks - #557</li>
+          <li>Fixed blank lines disappearing from sent mail when pasted paragraphs carry inline styles - #555</li>
+          <li>Windows: fixed Aerion exiting when a file dialog opens; the WebView2 runtime 159 update made Wails v2 apps quit on a refused focus request - #554</li>
+          <li>Flatpak moved back to the GNOME 50 runtime: the GNOME 51 runtime's WebKitGTK left some systems with a blank white window - #543, #544</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.3.7" date="2026-12-17">
       <description>
         <ul>

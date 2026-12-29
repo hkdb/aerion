@@ -48,7 +48,6 @@ var (
 	GoogleTestingClientSecret string
 )
 
-
 func init() {
 	if GoogleClientID != "" {
 		return

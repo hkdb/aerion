@@ -129,8 +129,11 @@ export function readFileAsDataUrl(file: File): Promise<string> {
 export function addParagraphStyles(html: string): string {
   const result = html
     // Convert empty paragraphs to <br> — TipTap uses <p></p> internally for
-    // Enter key performance, but <br> produces tighter spacing in email clients
-    .replace(/<p><\/p>/g, '<br>')
+    // Enter key performance, but <br> produces tighter spacing in email clients.
+    // Pasted paragraphs keep their inline style (PreserveStyles), so an empty
+    // one is <p style="…"></p>; left alone it would get margin:0 below and
+    // collapse to nothing in the recipient's client (#555).
+    .replace(/<p(\s[^>]*)?><\/p>/g, '<br>')
     // Add inline margin:0 to remaining (content) paragraphs for consistent
     // rendering across email clients
     .replace(/<p([ >])/g, (_, after) => `<p style="margin:0"${after}`)
