@@ -32,8 +32,6 @@
   })
 
   const CHANGELOG_URL = 'https://github.com/hkdb/aerion/blob/main/CHANGELOG.md'
-  // GitHub handles credited in the body; each renders as a link to the profile.
-  const SECURITY_REPORTERS = ['ByAldon', 'PineappleEmperor', 'satyakommula96']
 
   // External links go through the kit's single hardened opener (backend
   // allowlist, portal-first on Linux so links work inside the Flatpak).
