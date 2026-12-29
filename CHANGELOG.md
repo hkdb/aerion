@@ -1,6 +1,6 @@
 # CHANGELOG
 
-**v0.3.8 - 01-08-2027**
+**v0.3.8 - 12-29-2026**
 ---
 
 - Keyboard shortcuts can now be customized. See [KEYBOARD_SHORTCUTS.md](https://github.com/hkdb/aerion/blob/main/docs/KEYBOARD_SHORTCUTS.md) - [#373](https://github.com/hkdb/aerion/issues/373)

@@ -399,10 +399,27 @@
   </provides>
 
   <releases>
-    <release version="0.3.8" date="2027-01-08">
+    <release version="0.3.8" date="2026-12-29">
       <description>
         <ul>
-          <li></li>
+          <li>Keyboard shortcuts can now be customized. See KEYBOARD_SHORTCUTS.md - #373</li>
+          <li>Added a command launcher (Ctrl+Shift+P): jump to accounts and folders, open Settings, and search every folder of every account from one box, locally or on the server - related to #245</li>
+          <li>Added System Balanced, Adwaita, Breeze, Yaru and Solarized themes - #279</li>
+          <li>Added Solarized Light and Dark themes - #279</li>
+          <li>Added System (Custom) theme that switches between the user specified light &amp; dark theme based on OS preference - #284</li>
+          <li>Detached composers now follow theme preview and switch in runtime</li>
+          <li>Open detached composers are now shutdown aware and prompts the user to choose between discard, save, or keep editing</li>
+          <li>Added custom themes: See THEMES.md - #342 #376</li>
+          <li>Outgoing Message-IDs now use the sender's domain instead of "@aerion" - #487</li>
+          <li>Added Spanish (es) translation - @GonzaloRiera</li>
+          <li>Fixed replying to or forwarding a message you sent from an alias switching the From address to your default identity</li>
+          <li>Added better UI feedback for empty creds to the SMTP "Same as incoming server" config - #551</li>
+          <li>Fixed messages that set html/body height to 100% growing endlessly in the viewer, pinning the CPU or rendering blank</li>
+          <li>Fixed images and links whose URLs contain spaces being dropped from messages</li>
+          <li>Outbound HTTP requests (CardDAV, CalDAV, OAuth, key lookups) now identify as Aerion instead of Go-http-client, which Mailfence blocks - #557</li>
+          <li>Fixed blank lines disappearing from sent mail when pasted paragraphs carry inline styles - #555</li>
+          <li>Windows: fixed Aerion exiting when a file dialog opens; the WebView2 runtime 159 update made Wails v2 apps quit on a refused focus request - #554</li>
+          <li>Flatpak moved back to the GNOME 50 runtime: the GNOME 51 runtime's WebKitGTK left some systems with a blank white window - #543, #544</li>
         </ul>
       </description>
     </release>
