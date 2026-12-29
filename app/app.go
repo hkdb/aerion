@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/http"
 	"net/url"
 	"os/exec"
 	"runtime"
@@ -681,11 +680,15 @@ func (a *App) Startup(ctx context.Context) {
 	// address: IP-literal servers are name-checked and trustable too, which a
 	// shared tls.Config (SNI-based, empty for IPs) could not do. Installed once,
 	// before any sync runs.
-	davTransport := http.DefaultTransport.(*http.Transport).Clone()
+	// Cloned from the real transport (http.DefaultTransport is the User-Agent
+	// wrapper by now, see InstallHTTPUserAgent) and wrapped the same way so
+	// DAV and bearer traffic also identify as Aerion (#557).
+	davTransport := baseHTTPTransport.Clone()
 	davTransport.DialTLSContext = certificate.DialTLSContext(a.certStore)
-	davutil.SetDefaultBaseTransport(davTransport)
+	davRoundTripper := userAgentTransport{base: davTransport}
+	davutil.SetDefaultBaseTransport(davRoundTripper)
 
-	a.authBroker = extauth.NewBroker(a.credStore, a.oauth2Manager, davTransport)
+	a.authBroker = extauth.NewBroker(a.credStore, a.oauth2Manager, davRoundTripper)
 	a.mailAPI = extmail.NewAPI(a.messageStore, a.folderStore)
 	a.composerAPI = extcompose.NewAPI(a)
 	a.uiRegistry = extui.NewRegistry()
