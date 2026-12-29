@@ -60,23 +60,20 @@
       </div>
 
       <div class="space-y-4 max-h-[60vh] overflow-y-auto text-sm">
-        <p>🚀 Welcome to Aerion v0.3.7!</p>
+        <p>🚀 Welcome to Aerion v0.3.8!</p>
 
-        <p>v0.3.7 is a majority security release that also includes some small additions and fixes. Here are the highlights of the release:</p>
+        <p>Here are the highlights of the release:</p>
 
         <ul class="list-disc pl-6 space-y-1">
-          <li>⚗️ Pane borders only highlight on keyboard navigations now</li>
-          <li>✅ Added Spanish, Polish, and Brazillian Portuguese spell-check dictionaries</li>
-          <li>📖 Hovering over a sender or recipient will now show the address in hint</li>
-          <li>
-            ✏️ 29 security fixes - reported by
-            {#each SECURITY_REPORTERS as handle, i (handle)}{i === 0 ? ' ' : i === SECURITY_REPORTERS.length - 1 ? ', and ' : ', '}<button
-                type="button"
-                class="text-primary hover:underline focus:outline-none focus-visible:outline-none focus:ring-0"
-                onclick={() => openExternal(`https://github.com/${handle}`)}
-              >@{handle}</button>{/each}
+          <li>🚀 A new command launcher (Ctrl+Shift+P) that allows users to:
+            <ul class="list-disc pl-6 space-y-1">
+              <li>Switch focus to a different folder directly</li>
+              <li>Search e-mails in all accounts and folders</li>
+            </ul>
           </li>
-          <li>⏳ Calendar: Unified configurable time format (12 hr vs 24 hr)</li>
+          <li>⌨️ Keyboard shortcuts can now be customized</li>
+          <li>👔 Themes are now customizable and can be integrated with certain Linux desktop theming engines</li>
+          <li>📝 Spanish translation has been added</li>
           <li>🐛 Bug fixes and other improvements</li>
         </ul>
 
