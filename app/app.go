@@ -877,6 +877,9 @@ func (a *App) Startup(ctx context.Context) {
 	// Initialize autostart manager
 	a.autostartMgr = platform.NewAutostartManager()
 
+	// Windows: keep a native dialog's focus request from exiting the process (#554).
+	platform.InstallFocusGuard()
+
 	log.Info().Msg("Aerion started successfully")
 }
 

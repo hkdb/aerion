@@ -119,6 +119,9 @@ func NewComposerApp(config ComposerConfig) *ComposerApp {
 func (c *ComposerApp) Startup(ctx context.Context) {
 	c.ctx = ctx
 
+	// Windows: keep a native dialog's focus request from exiting the process (#554).
+	platform.InstallFocusGuard()
+
 	// Logging was initialised by main.go from the --log-level / --log-file
 	// flags the parent process forwarded when it spawned us.
 	log := logging.WithComponent("composer")

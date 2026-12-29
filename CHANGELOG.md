@@ -19,6 +19,7 @@
 - Fixed images and links whose URLs contain spaces being dropped from messages
 - Outbound HTTP requests (CardDAV, CalDAV, OAuth, key lookups) now identify as Aerion instead of Go-http-client, which Mailfence blocks - [#557](https://github.com/hkdb/aerion/issues/557)
 - Fixed blank lines disappearing from sent mail when pasted paragraphs carry inline styles - [#555](https://github.com/hkdb/aerion/issues/555)
+- Windows: fixed Aerion exiting when a file dialog opens; the WebView2 runtime 159 update made Wails v2 apps quit on a refused focus request - [#554](https://github.com/hkdb/aerion/issues/554)
 - Flatpak moved back to the GNOME 50 runtime: the GNOME 51 runtime's WebKitGTK left some systems with a blank white window - [#543](https://github.com/hkdb/aerion/issues/543), [#544](https://github.com/hkdb/aerion/issues/544)
 
 
