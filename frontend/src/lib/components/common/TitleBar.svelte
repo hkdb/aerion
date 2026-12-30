@@ -1,84 +1,123 @@
 <script lang="ts">
+  import { onMount } from 'svelte'
   import Icon from '@iconify/svelte'
   import { _ } from '$lib/i18n'
-  import { WindowMinimise, WindowToggleMaximise, Quit } from '../../../../wailsjs/runtime/runtime'
+  import { Environment, WindowIsMaximised, WindowMinimise, WindowToggleMaximise } from '../../../../wailsjs/runtime/runtime'
 
   interface Props {
-    onClose?: () => void
+    title?: string
+    icon?: string
+    onClose: () => void
   }
 
-  let { onClose }: Props = $props()
+  let { title = 'Aerion', icon = 'mdi:email-fast-outline', onClose }: Props = $props()
 
+  let isWindows = $state(false)
   let isMaximized = $state(false)
-  let isHovering = $state(false)
+  let resizeTimer: number
 
-  async function minimize() {
-    await WindowMinimise()
-  }
-
-  async function toggleMaximize() {
-    await WindowToggleMaximise()
-    isMaximized = !isMaximized
-  }
-
-  function close() {
-    if (onClose) {
-      onClose()
-    } else {
-      // For windows without custom onClose (e.g., composer), just quit directly
-      Quit()
+  async function syncMaximized() {
+    try {
+      isMaximized = await WindowIsMaximised()
+    } catch (err) {
+      console.error('Failed to read window state:', err)
     }
   }
+
+  // Wait for Wails to apply the toggle and coalesce OS resize events.
+  function scheduleSync() {
+    clearTimeout(resizeTimer)
+    resizeTimer = window.setTimeout(syncMaximized, 100)
+  }
+
+  function toggleMaximize() {
+    WindowToggleMaximise()
+    scheduleSync()
+  }
+
+  // Let the focused button handle activation before the mail pane shortcuts.
+  function handleControlKey(e: KeyboardEvent) {
+    if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return
+    if (e.key === 'Enter' || e.key === ' ') e.stopPropagation()
+  }
+
+  onMount(() => {
+    Environment()
+      .then(({ platform }) => { isWindows = platform === 'windows' })
+      .catch(err => console.error('Failed to detect window platform:', err))
+    void syncMaximized()
+    return () => clearTimeout(resizeTimer)
+  })
+
+  const caption = 'flex items-center justify-center w-[46px] h-full cursor-default focus-visible:-outline-offset-2'
+  const captionButton = `${caption} hover:bg-foreground/10 active:bg-foreground/20`
+  const closeButton = `${caption} hover:bg-[#c42b1c] hover:text-white active:bg-[#b02518]`
+  const trafficLight = 'flex items-center justify-center w-3 h-3 rounded-full transition-all hover:brightness-90 active:brightness-75'
 </script>
 
+<svelte:window onresize={scheduleSync} />
+
 <header class="h-10 flex items-center justify-between bg-muted/50 border-b border-border select-none shrink-0">
-  <!-- Drag region - left side with app title -->
-  <div class="flex-1 flex items-center gap-2 px-3 h-full" style="--wails-draggable: drag">
-    <Icon icon="mdi:email-fast-outline" class="w-5 h-5 text-primary" />
-    <span class="text-sm font-medium text-foreground">Aerion</span>
+  <div class="flex-1 min-w-0 flex items-center gap-2 px-3 h-full" style="--wails-draggable: drag">
+    <Icon {icon} class="w-5 h-5 shrink-0 text-primary" />
+    <span class="truncate text-sm font-medium text-foreground">{title}</span>
   </div>
 
-  <!-- Mac-style traffic light controls -->
   <div
-    class="flex items-center gap-2 px-3 h-full"
+    class="group flex items-center shrink-0 h-full {isWindows ? '' : 'gap-2 px-3'}"
     role="group"
     aria-label={$_('aria.windowControls')}
-    onmouseenter={() => isHovering = true}
-    onmouseleave={() => isHovering = false}
   >
-    <!-- Minimize (yellow) -->
     <button
-      class="w-3 h-3 rounded-full flex items-center justify-center transition-all bg-[#FEBC2E] hover:brightness-90 active:brightness-75"
-      onclick={minimize}
+      class={isWindows ? captionButton : `${trafficLight} bg-[#FEBC2E]`}
+      onclick={WindowMinimise}
+      onkeydown={handleControlKey}
       title={$_('window.minimize')}
       aria-label={$_('aria.minimizeWindow')}
     >
-      {#if isHovering}
-        <span class="text-[10px] font-bold text-black/60 leading-none">−</span>
+      {#if isWindows}
+        <svg width="10" height="10" viewBox="0 0 10 10" stroke="currentColor" aria-hidden="true">
+          <path d="M0 5.5h10" />
+        </svg>
+      {:else}
+        <span class="hidden group-hover:block text-[10px] font-bold text-black/60 leading-none">−</span>
       {/if}
     </button>
 
-    <!-- Maximize/Restore (green) -->
     <button
-      class="w-3 h-3 rounded-full flex items-center justify-center transition-all bg-[#28C840] hover:brightness-90 active:brightness-75"
+      class={isWindows ? captionButton : `${trafficLight} bg-[#28C840]`}
       onclick={toggleMaximize}
+      onkeydown={handleControlKey}
       title={isMaximized ? $_('window.restore') : $_('window.maximize')}
       aria-label={isMaximized ? $_('aria.restoreWindow') : $_('aria.maximizeWindow')}
     >
-      {#if isHovering}
-        <span class="text-[10px] font-bold text-black/60 leading-none">+</span>
+      {#if isWindows}
+        <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" aria-hidden="true">
+          {#if isMaximized}
+            <path d="M2.5 2v-.5a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H8" />
+            <rect x=".5" y="2.5" width="7" height="7" rx="1" />
+          {:else}
+            <rect x=".5" y=".5" width="9" height="9" rx="1" />
+          {/if}
+        </svg>
+      {:else}
+        <span class="hidden group-hover:block text-[10px] font-bold text-black/60 leading-none">+</span>
       {/if}
     </button>
 
-    <!-- Close (red) -->
     <button
-      class="w-3 h-3 rounded-full flex items-center justify-center transition-all bg-[#FF5F57] hover:brightness-90 active:brightness-75"
-      onclick={close}
+      class={isWindows ? closeButton : `${trafficLight} bg-[#FF5F57]`}
+      onclick={onClose}
+      onkeydown={handleControlKey}
       title={$_('window.close')}
       aria-label={$_('aria.closeWindow')}
     >
-      {#if isHovering}
-        <span class="text-[10px] font-bold text-black/60 leading-none">×</span>
+      {#if isWindows}
+        <svg width="10" height="10" viewBox="0 0 10 10" stroke="currentColor" aria-hidden="true">
+          <path d="M.5 .5l9 9m0-9-9 9" />
+        </svg>
+      {:else}
+        <span class="hidden group-hover:block text-[10px] font-bold text-black/60 leading-none">×</span>
       {/if}
     </button>
   </div>
