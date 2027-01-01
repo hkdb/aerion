@@ -34,6 +34,9 @@ const (
 	AuthMechAuto  AuthMechanism = "auto"
 	AuthMechPlain AuthMechanism = "plain"
 	AuthMechLogin AuthMechanism = "login"
+	// AuthMechNone skips authentication entirely. Only supported for SMTP;
+	// used for unauthenticated relays such as a localhost mail server.
+	AuthMechNone AuthMechanism = "none"
 )
 
 // Account represents an email account configuration
@@ -60,9 +63,11 @@ type Account struct {
 	SMTPSecurity SecurityType `json:"smtpSecurity"`
 
 	// SMTPAuthMechanism forces the outgoing password SASL mechanism
-	// ("plain"/"login"); "auto" (default) picks from the EHLO AUTH
-	// advertisement. Only consulted when SMTP uses separate credentials
-	// (SMTPUsername non-empty); with "same as incoming" credentials the
+	// ("plain"/"login"), skips SMTP authentication entirely ("none"), or
+	// picks from the EHLO AUTH advertisement ("auto", default). "none"
+	// applies even with "same as incoming" credentials; the plain/login
+	// values are only consulted when SMTP uses separate credentials
+	// (SMTPUsername non-empty) — with "same as incoming" credentials the
 	// effective SMTP mechanism follows IMAPAuthMechanism — see
 	// EffectiveSMTPAuthMechanism.
 	SMTPAuthMechanism AuthMechanism `json:"smtpAuthMechanism"`
@@ -127,11 +132,16 @@ type Account struct {
 	UpdatedAt time.Time `json:"updatedAt"`
 }
 
-// EffectiveSMTPAuthMechanism returns the auth mechanism SMTP should use. With
-// "same as incoming server" credentials (empty SMTPUsername) the whole auth
-// config follows the incoming side; with separate SMTP credentials the
-// account's own SMTP mechanism applies.
+// EffectiveSMTPAuthMechanism returns the auth mechanism SMTP should use. An
+// explicit "none" always disables SMTP authentication, regardless of whether
+// credentials are shared with the incoming server. Otherwise, with "same as
+// incoming server" credentials (empty SMTPUsername) the whole auth config
+// follows the incoming side; with separate SMTP credentials the account's own
+// SMTP mechanism applies.
 func (a *Account) EffectiveSMTPAuthMechanism() AuthMechanism {
+	if a.SMTPAuthMechanism == AuthMechNone {
+		return AuthMechNone
+	}
 	if a.SMTPUsername == "" {
 		return a.IMAPAuthMechanism
 	}

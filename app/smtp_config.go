@@ -19,7 +19,8 @@ func (ops *composeOps) getSMTPConfig(ctx context.Context, accountID string, acc 
 	smtpConfig.Host = acc.SMTPHost
 	smtpConfig.Port = acc.SMTPPort
 	smtpConfig.Security = smtp.SecurityType(acc.SMTPSecurity)
-	smtpConfig.AuthMechanism = string(acc.EffectiveSMTPAuthMechanism())
+	authMechanism := acc.EffectiveSMTPAuthMechanism()
+	smtpConfig.AuthMechanism = string(authMechanism)
 	smtpConfig.Username = acc.Username
 	// Shared mailboxes authenticate SMTP with the parent account's username
 	if acc.SharedMailboxParentID != "" {
@@ -36,6 +37,12 @@ func (ops *composeOps) getSMTPConfig(ctx context.Context, accountID string, acc 
 		smtpConfig.Username = acc.SMTPUsername
 	}
 	smtpConfig.TLSConfig = certificate.BuildTLSConfig(acc.SMTPHost, ops.certStore)
+
+	// No authentication: the server accepts mail without AUTH, so no
+	// credentials or OAuth token need to be fetched.
+	if authMechanism == account.AuthMechNone {
+		return smtpConfig, nil
+	}
 
 	// Handle authentication based on auth type
 	switch acc.AuthType {

@@ -23,6 +23,16 @@ func TestEffectiveSMTPAuthMechanism(t *testing.T) {
 			acc:  Account{IMAPAuthMechanism: AuthMechAuto, SMTPAuthMechanism: AuthMechAuto},
 			want: AuthMechAuto,
 		},
+		{
+			name: "none with same-as-incoming creds disables SMTP auth",
+			acc:  Account{IMAPAuthMechanism: AuthMechLogin, SMTPAuthMechanism: AuthMechNone},
+			want: AuthMechNone,
+		},
+		{
+			name: "none with separate creds disables SMTP auth",
+			acc:  Account{SMTPUsername: "smtp-user", IMAPAuthMechanism: AuthMechLogin, SMTPAuthMechanism: AuthMechNone},
+			want: AuthMechNone,
+		},
 	}
 
 	for _, tt := range tests {

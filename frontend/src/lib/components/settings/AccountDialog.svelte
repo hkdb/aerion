@@ -147,9 +147,9 @@
       smtpSecurity = editAccount.smtpSecurity
       noOutgoingServer = editAccount.noOutgoingServer || false
       smtpUsername = editAccount.smtpUsername || ''
-      smtpUseSameAsIncoming = !editAccount.smtpUsername
-      smtpPassword = ''  // never echo a stored password back; blank means "keep existing"
       smtpAuthMechanism = editAccount.smtpAuthMechanism || 'auto'
+      smtpUseSameAsIncoming = !editAccount.smtpUsername && smtpAuthMechanism !== 'none'
+      smtpPassword = ''  // never echo a stored password back; blank means "keep existing"
       replyForwardIdentityID = editAccount.replyForwardIdentityId || ''
       loadAllIdentityGroups()
       syncPeriodDays = String(editAccount.syncPeriodDays)
@@ -236,7 +236,7 @@
     // The switch has no persisted state of its own (empty SMTP username means
     // "same as incoming"), so "off + empty" must be refused rather than saved
     // and silently flipped back on (#551).
-    if (isGenericProvider && !noOutgoingServer && !smtpUseSameAsIncoming && !smtpUsername.trim()) {
+    if (isGenericProvider && !noOutgoingServer && !smtpUseSameAsIncoming && smtpAuthMechanism !== 'none' && !smtpUsername.trim()) {
       errors.smtpUsername = $_('account.smtpUsernameRequired')
     }
     if (imapPort < 1 || imapPort > 65535) errors.imapPort = $_('account.invalidPort')
